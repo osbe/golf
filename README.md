@@ -37,7 +37,6 @@ You can also tap three times instead of holding: start, power, snap.
 | G | Show the slope of the green |
 | V | Enlarge the map |
 | C | Scorecard |
-| R | 1986 view |
 | M | Sound |
 
 | Level | Snap | Wind |
@@ -51,10 +50,6 @@ Any player can be a person or the computer. Play 18 holes, either nine, or a sin
 **Light** in the menu sets the time and weather. Auto follows the round, from mist on the 1st to evening sun on the 18th. Or pick Mist, Clear, Evening or Grey for the whole round. The light changes the look and the sounds, not how the ball flies.
 
 ![Evening at Three Stones](docs/evening.jpg)
-
-The 1986 button redraws the game in the C64's sixteen colours:
-
-![The same hole in the 1986 view](docs/1986-view.jpg)
 
 ## How real is Nicklastorp?
 

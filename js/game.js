@@ -234,7 +234,7 @@ addEventListener('keydown', e => {
   if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
   if (k === ' ' || k === 'Enter') { if (k === 'Enter' && e.target.closest?.('button,canvas')) return; e.preventDefault(); if (!e.repeat) { if (phase === 'flight') held = true; press(); } return; }
   if (k.startsWith('Arrow')) { e.preventDefault(); keys[k] = 1; if (k === 'ArrowUp') clubStep(-1); if (k === 'ArrowDown') clubStep(1); return; }
-  if (!e.repeat) ({ g:() => $('bGrid').click(), v:() => big(), c:() => $('bCard').click(), r:() => $('bRetro').click(), m:() => { set.sound = +G.audio.toggle(); toast(set.sound ? 'Sound on' : 'Sound off'); segs(); }, Escape:() => big(false) }[k.length === 1 ? k.toLowerCase() : k] || (() => {}))();
+  if (!e.repeat) ({ g:() => $('bGrid').click(), v:() => big(), c:() => $('bCard').click(), m:() => { set.sound = +G.audio.toggle(); toast(set.sound ? 'Sound on' : 'Sound off'); segs(); }, Escape:() => big(false) }[k.length === 1 ? k.toLowerCase() : k] || (() => {}))();
 });
 addEventListener('keyup', e => { keys[e.key] = 0; if (e.key === ' ' || e.key === 'Enter') { if (e.key === ' ' && phase !== 'menu' && e.target.tagName === 'BUTTON' && !$('card').open) e.preventDefault(); release(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; release(); });
@@ -252,7 +252,6 @@ $('map').addEventListener('click', e => { const c = $('map'); if (!c.classList.c
 $('map').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); big(); } });
 $('bGrid').onclick = () => { S.showGrid = !S.showGrid; $('bGrid').setAttribute('aria-pressed', S.showGrid); };
 $('bCard').onclick = () => { if (R && !$('card').open) card('look'); };
-$('bRetro').onclick = () => { S.retro = !S.retro; $('bRetro').setAttribute('aria-pressed', S.retro); };
 $('bMenu').onclick = () => menu();
 for (const b of document.querySelectorAll('#hud button')) b.addEventListener('click', e => { if (e.detail) b.blur(); });
 

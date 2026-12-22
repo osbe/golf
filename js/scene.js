@@ -1,7 +1,7 @@
 // Everything that is drawn in 3D except the golfer: sky, sea, land, trees, flag, ball.
 {
 const T = THREE, L = h => new T.Color(h).convertSRGBToLinear(), V = (x, y, z) => new T.Vector3(x, y, z);
-const S = G.scene = { quality:2, retro:false, u:{} };
+const S = G.scene = { quality:2, u:{} };
 const U = S.u = { uTime:{ value:0 }, uSun:{ value:V(0, 1, 0) }, uSunC:{ value:L('#fff') }, uZen:{ value:L('#2f6fb5') }, uHor:{ value:L('#bcd6e6') }, uNoise:{ value:null }, uWind:{ value:new T.Vector2(1, .4) }, uMist:{ value:0 }, uDull:{ value:0 }, uCover:{ value:.3 }, uWarm:{ value:0 } };
 
 // Air: every material shares one haze, with mist that lies in the low ground and glows towards the sun.
@@ -69,7 +69,7 @@ S.init = el => {
     vertexShader:'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader:`varying vec3 vD;${SKY} void main(){ gl_FragColor=vec4(skyFull(normalize(vD)),1.);${OUT}}` }));
   S.sky.renderOrder = -2; S.sky.frustumCulled = false; sc.add(S.sky);
-  makeSea(); makeHills(); makeTrees(); makeTufts(); makeProps(); makeBirds(); makeRetro();
+  makeSea(); makeHills(); makeTrees(); makeTufts(); makeProps(); makeBirds();
 };
 
 // ---- Sea: mirrored scene + sky + sun glitter + shallows ----
@@ -440,36 +440,23 @@ S.burst = (p, kind, v = 1) => {
 };
 S.setBall = (x, y, z) => { S.ball.position.set(x, y, z); };
 
-// ---- 1986 view: 160 x 200 double-wide pixels and the C64's sixteen colours ----
-function makeRetro() {
-  S.lo = new T.WebGLRenderTarget(320, 200, { type:T.HalfFloatType, minFilter:T.NearestFilter, magFilter:T.NearestFilter });
-  const pal = ['#000000', '#ffffff', '#813338', '#75cec8', '#8e3c97', '#56ac4d', '#2e2c9b', '#edf171', '#8e5029', '#553800', '#c46c71', '#4a4a4a', '#7b7b7b', '#a9ff9f', '#706deb', '#b2b2b2'].map(h => { const c = new T.Color(h); return V(c.r, c.g, c.b); });
-  S.quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest:false, uniforms:{ t:{ value:S.lo.texture }, pal:{ value:pal }, res:{ value:new T.Vector2(320, 200) } }, vertexShader:'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader:`varying vec2 u; uniform sampler2D t; uniform vec3 pal[16]; uniform vec2 res;
-    void main(){ vec2 r=vec2(floor(res.x/2.),res.y), p=floor(u*r); vec3 c=texture2D(t,(p+.5)/r).rgb; c=c*.95/(c*.8+.55); c=pow(clamp(c,0.,1.),vec3(1./2.2)); float l=dot(c,vec3(.3,.59,.11)); c=clamp(l+(c-l)*(c.b>c.r*1.04&&c.b>c.g?3.2:1.5),0.,1.);
-      float b=mod(p.x,2.)*2.+mod(p.y,2.)*1.; b=(b==0.?0.:b==3.?1.:b==1.?3.:2.)/4.-.375; c+=b*.16;
-      float m=9.; vec3 o; for(int i=0;i<16;i++){ vec3 e=c-pal[i]; float d=dot(e*e,vec3(1.,1.5,.8)); if(d<m){ m=d; o=pal[i]; } } gl_FragColor=vec4(o,1.); }` }));
-  S.quad.frustumCulled = false; S.qs = new T.Scene(); S.qs.add(S.quad); S.qc = new T.Camera();
-}
-
 S.resize = () => {
   const el = S.r.domElement, w = el.clientWidth || 1, h = el.clientHeight || 1; S.r.setPixelRatio(Math.min(devicePixelRatio || 1, [1, 1.5, 2][S.quality]) * (S.scale || 1)); S.r.setSize(w, h, false);
   S.cam.aspect = w / h; S.cam.fov = w / h < 1 ? 58 : 46; S.cam.updateProjectionMatrix(); const k = S.quality > 1 ? .5 : .35; S.rt.setSize(Math.max(2, w * k | 0), Math.max(2, h * k | 0));
-  const H = 200, W = Math.max(80, Math.round(200 * w / h / 2) * 2); S.lo.setSize(W, H); S.quad.material.uniforms.res.value.set(W, H);
 };
 const m4 = new T.Matrix4(), col = new T.Color(), lowC = L('#3d8bff'), midC = L('#fff26a'), hiC = L('#ff3b30');
 S.render = (dt, wind) => {
   U.uTime.value += dt; const h = S.hole, c = S.cam, t = U.uTime.value; if (!h) return;
   S.sky.position.copy(c.position); S.sky.position.y = 0; S.hills.position.set(c.position.x, 0, c.position.z); S.sea.position.set(c.position.x, 0, c.position.z);
   // ball, flag and pole keep a minimum size on screen so they can be followed
-  const b = S.ball.position, d = c.position.distanceTo(b), px = 2 * Math.tan(c.fov * Math.PI / 360) / (S.retro ? 200 : S.r.domElement.clientHeight || 600), k = Math.max(1, d * px * (S.retro ? 1 : 2.1) / G.BALL_R); S.ball.scale.setScalar(k);
+  const b = S.ball.position, d = c.position.distanceTo(b), px = 2 * Math.tan(c.fov * Math.PI / 360) / (S.r.domElement.clientHeight || 600), k = Math.max(1, d * px * 2.1 / G.BALL_R); S.ball.scale.setScalar(k);
   const gy = Math.max(h.level(b.x, b.z), h.hAt(b.x, b.z)); S.blob.visible = S.ball.visible; S.blob.position.set(b.x, gy + .006, b.z); S.blob.scale.setScalar(G.BALL_R * k * (1 + (b.y - gy) * .1)); S.blob.material.opacity = .42 / (1 + (b.y - gy) * .12);
   const pd = c.position.distanceTo(S.pin.position), pk = Math.max(1, pd * px * .8 / .011); S.pole.scale.set(pk, 1, pk); const fk = Math.max(1, pd * px * 13 / .55); S.flag.scale.setScalar(Math.min(fk, 4)); S.pole.scale.y = 1 + (Math.min(fk, 4) - 1) * .12; S.flag.position.y = 2.04 * S.pole.scale.y;
   const sp = Math.hypot(wind.x, wind.z), blow = G.clamp(sp / 6, .12, 1); S.flag.rotation.y = Math.atan2(-wind.z, wind.x || 1e-6); const fp = S.flag.geometry.attributes.position;
   for (let i = 0; i < fp.count; i++) { const u = (i % 11) / 10; fp.setZ(i, Math.sin(u * 7 - t * (4 + sp)) * .05 * u * (.5 + blow)); fp.setX(i, u * .55 * (.35 + .65 * blow)); fp.setY(i, (.5 - Math.floor(i / 11) / 4) * .36 - u * u * .3 * (1 - blow)); } fp.needsUpdate = true; S.flag.geometry.computeVertexNormals();
   const f = S.focus || b; S.sun.target.position.copy(f); S.sun.position.copy(f).addScaledVector(U.uSun.value, 30);
   if (wind.x || wind.z) U.uWind.value.set(wind.x / 5, wind.z / 5); else U.uWind.value.set(.3, .2);
-  AIR[0] = S.retro ? 0 : S.mood.mist; flyBirds(t); S.birds.visible = !S.retro;
+  AIR[0] = S.mood.mist; flyBirds(t);
   if (S.aim.visible) { const a = S.aim.position, q = c.position.distanceTo(a); S.ring.scale.setScalar(Math.max(S.ring.userData.min || .25, q * .011)); S.beam.scale.set(q * px * 1.6, Math.max(1.5, q * .05), 1); S.beam.rotation.y = Math.atan2(c.position.x - a.x, c.position.z - a.z); }
   const tp = S.trail.geometry.attributes.position, P = S.path, n = Math.min(P.length, S.trN); S.trail.visible = n > 1;
   if (n > 1) { for (let i = 0; i < n; i++) { const p = P[i], q = P[Math.min(i + 1, n - 1)], o = P[Math.max(i - 1, 0)]; tmp.set(q.x - o.x, q.y - o.y, q.z - o.z); look.set(p.x - c.position.x, p.y - c.position.y, p.z - c.position.z); const l = look.length(); tmp.cross(look).normalize().multiplyScalar(Math.max(.004, l * px * 1.3) * (i / n * .8 + .2)); tp.setXYZ(i * 2, p.x + tmp.x, p.y + tmp.y, p.z + tmp.z); tp.setXYZ(i * 2 + 1, p.x - tmp.x, p.y - tmp.y, p.z - tmp.z); } tp.needsUpdate = true; S.trail.geometry.setDrawRange(0, (n - 1) * 6); }
@@ -478,6 +465,6 @@ S.render = (dt, wind) => {
   if (S.sprayOn > 0) { S.sprayOn -= dt; const a = S.spray.geometry.attributes.position; for (let i = 0; i < S.pn; i++) { S.pv[i * 3 + 1] -= 9.8 * dt; a.setXYZ(i, a.getX(i) + S.pv[i * 3] * dt, a.getY(i) + S.pv[i * 3 + 1] * dt, a.getZ(i) + S.pv[i * 3 + 2] * dt); } a.needsUpdate = true; }
   S.spray.visible = S.sprayOn > 0;
   const mir = S.quality > 0 && (!h.site || h.ponds.length > 0); S.seaU.uMirror.value = mir ? 1 : 0; if (mir) mirror();
-  if (S.retro) { const tm = S.r.toneMapping; S.r.toneMapping = T.NoToneMapping; S.r.setRenderTarget(S.lo); S.r.render(S.sc, c); S.r.setRenderTarget(null); S.r.render(S.qs, S.qc); S.r.toneMapping = tm; } else S.r.render(S.sc, c);
+  S.r.render(S.sc, c);
 };
 }
