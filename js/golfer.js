@@ -21,12 +21,12 @@ const cap = (bone, a, b, r0, r1, mat) => P.push({ b:id(bone), a, v:b.clone().sub
 const ell = (bone, c, r, mat) => P.push({ b:id(bone), c, r, mat });
 // materials: 0 skin 1 shirt 2 trousers 3 shoe 4 cap 5 glove 6 belt 7 hair
 ell('pelvis', V(-.005, .95, 0), V(.128, .115, .17), 2); ell('pelvis', V(-.045, .92, -.075), V(.1, .1, .09), 2); ell('pelvis', V(-.045, .92, .075), V(.1, .1, .09), 2); ell('pelvis', V(0, 1.035, 0), V(.12, .022, .155), 6);
-ell('thorax', V(.005, 1.12, 0), V(.115, .13, .15), 1); ell('thorax', V(0, 1.27, 0), V(.128, .18, .178), 1); cap('thorax', V(-.01, 1.41, -.13), V(-.01, 1.41, .13), .075, .075, 1); cap('thorax', V(0, 1.44, 0), V(.01, 1.485, 0), .07, .062, 1);
+ell('thorax', V(.005, 1.12, 0), V(.115, .13, .15), 1); ell('thorax', V(0, 1.27, 0), V(.128, .18, .178), 1); cap('thorax', V(-.012, 1.405, -.135), V(-.012, 1.405, .135), .068, .068, 1); cap('thorax', V(0, 1.44, 0), V(.01, 1.485, 0), .07, .062, 1);
 cap('head', V(.005, 1.48, 0), V(.02, 1.58, 0), .054, .054, 0); ell('head', V(.02, 1.675, 0), V(.1, .118, .076), 0); ell('head', V(.055, 1.61, 0), V(.055, .05, .05), 0); ell('head', V(.121, 1.655, 0), V(.018, .02, .013), 0);
 ell('head', V(-.025, 1.665, 0), V(.085, .085, .08), 7); ell('head', V(.012, 1.725, 0), V(.112, .078, .09), 4); ell('head', V(.015, 1.66, -.078), V(.018, .028, .012), 0); ell('head', V(.015, 1.66, .078), V(.018, .028, .012), 0);
 for (const s of ['L', 'R']) {
-  const j = k => J[k + s]; cap('ua' + s, j('sh'), mix3(j('sh'), j('el'), .72), .071, .058, 1); cap('ua' + s, mix3(j('sh'), j('el'), .7), j('el'), .045, .04, 0); cap('fa' + s, j('el'), mix3(j('el'), j('wr'), .35), .041, .043, 0); cap('fa' + s, mix3(j('el'), j('wr'), .35), j('wr'), .043, .027, 0);
-  ell('fa' + s, mix3(j('wr'), j('hd'), .75), V(.042, .045, .045), s === 'L' ? 5 : 0);
+  const j = k => J[k + s]; cap('ua' + s, j('sh'), mix3(j('sh'), j('el'), .68), .064, .056, 1); cap('ua' + s, mix3(j('sh'), j('el'), .7), j('el'), .045, .04, 0); cap('fa' + s, j('el'), mix3(j('el'), j('wr'), .35), .041, .043, 0); cap('fa' + s, mix3(j('el'), j('wr'), .35), j('wr'), .043, .027, 0);
+  ell('fa' + s, mix3(j('wr'), j('hd'), .5), V(.036, .042, .042), s === 'L' ? 5 : 0);
   cap('th' + s, j('hip'), j('kne'), .096, .068, 2); cap('sh' + s, j('kne'), mix3(j('kne'), j('ank'), .45), .067, .064, 2); cap('sh' + s, mix3(j('kne'), j('ank'), .45), mix3(j('kne'), j('ank'), .97), .064, .057, 2);
   cap('ft' + s, V(-.045, .045, j('ank').z), j('toe'), .046, .04, 3);
 }
@@ -46,8 +46,8 @@ function grow() {                   // surface nets: turn the shape field into a
     for (let q = 0; q < 8; q++) for (const w of [1, 2, 4]) if (!(q & w)) { const e = q | w, u = f(q & 1, q >> 1 & 1, q >> 2), v = f(e & 1, e >> 1 & 1, e >> 2); if (u < 0 !== v < 0) { const t = u / (u - v); a += (q & 1) + (w === 1 ? t : 0); b += (q >> 1 & 1) + (w === 2 ? t : 0); c += (q >> 2) + (w === 4 ? t : 0); n++; } }
     const x = o.x + (i + a / n) * s, y = o.y + (j + b / n) * s, z = o.z + (k + c / n) * s, e = .004; I[at(i, j, k)] = pos.length / 3; pos.push(x, y, z);
     const g = V(field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)).normalize(); nor.push(g.x, g.y, g.z);
-    const w = new Array(B.length).fill(0); let best = 9, m = 0; for (const p of P) { const d = prim(p, x, y, z); if (d < best) { best = d; m = p.mat; } w[p.b] = Math.max(w[p.b], Math.exp(-Math.max(d, -.01) * 42)); }
-    mat.push(m); const top = w.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]).slice(0, 4), sum = top.reduce((t, v) => t + v[0], 0); for (const [v, i] of top) { si.push(i); sw.push(v / sum); }
+    const w = new Array(B.length).fill(0); const by = new Array(8).fill(9); for (const p of P) { const d = prim(p, x, y, z); by[p.mat] = Math.min(by[p.mat], d); w[p.b] = Math.max(w[p.b], Math.exp(-Math.max(d, -.01) * 42)); }
+    const od = by.map((d, i) => [d, i]).sort((p, q) => p[0] - q[0]); mat.push(od[0][1], od[1][1], .5 * G.clamp(1 - (od[1][0] - od[0][0]) / .009)); const top = w.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]).slice(0, 4), sum = top.reduce((t, v) => t + v[0], 0); for (const [v, i] of top) { si.push(i); sw.push(v / sum); }
   }
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
     const v = F[at(i, j, k)] < 0, face = (a, b, c, d, fl) => idx.push(...(fl ? [a, b, c, a, c, d] : [a, c, b, a, d, c]));
@@ -63,6 +63,7 @@ const ik = (a, c, l1, l2, pole) => { // elbow or knee between two fixed ends; pu
   const d = c.clone().sub(a); let l = d.length(); const max = (l1 + l2) * .998; if (l > max) { d.multiplyScalar(max / l); l = max; c.copy(a).add(d); }
   d.divideScalar(l); const x = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(); return a.clone().addScaledVector(d, x).addScaledVector(p, h);
 };
+const HINGE = .62, LOW = .06, SPINE = .43, FEET = .085;   // share of the lean taken at the hips; lower back; upper back; ankles ahead of the hips
 const ease = t => t * t * (3 - 2 * t);
 const Go = G.golfer = { g:null, club:null };
 Go.init = () => {
@@ -76,60 +77,67 @@ Go.init = () => {
   Go.club = new T.Group(); Go.club.matrixAutoUpdate = false; Go.shaft = new T.Mesh(new T.CylinderGeometry(.0045, .0075, 1, 8).translate(0, .5, 0), steel); const gr = new T.Mesh(new T.CylinderGeometry(.011, .014, .28, 10).translate(0, .02, 0), grip);
   const wood = new T.Mesh(new T.SphereGeometry(1, 20, 14).scale(.058, .032, .052).translate(.03, 0, -.045), dark), iron = new T.Mesh(new T.BoxGeometry(.078, .05, .012, 4, 3, 1), steel), pt = new T.Mesh(new T.BoxGeometry(.11, .024, .026), steel);
   iron.geometry.translate(0, 0, -.004); { const p = iron.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) < 0) p.setY(i, p.getY(i) * (.55 + .3 * (p.getX(i) + .039) / .039)); iron.geometry.translate(.036, 0, 0); iron.geometry.computeVertexNormals(); }
-  pt.geometry.translate(.03, 0, 0); Go.heads = [wood, iron, pt]; Go.club.add(Go.shaft, gr, ...Go.heads); Go.club.traverse(o => o.castShadow = true); g.add(Go.club); G.scene.sc.add(g);
+  pt.geometry.translate(.03, 0, 0); Go.heads = [wood, iron, pt]; Go.fists = [-.015, .058].map((y, i) => { const f = new T.Group(), mt = new T.MeshLambertMaterial(); for (let k = 0; k < 4; k++) f.add(new T.Mesh(new T.SphereGeometry(1, 12, 8).scale(.031 - .001 * k, .0125, .029).translate((i ? -1 : 1) * .004, (k - 1.5) * .0185, .002), mt)); f.position.y = y; f.material = mt; return f; });
+  Go.club.add(Go.shaft, gr, ...Go.fists, ...Go.heads); Go.club.traverse(o => o.castShadow = true); g.add(Go.club); G.scene.sc.add(g);
   Go.dress(0);
 };
 Go.KIT = [['#f2f0ea', '#23324f', '#f2f0ea'], ['#c22f35', '#d9cfb8', '#ffffff'], ['#2467a8', '#e9e6df', '#1b2e4a'], ['#e0b11f', '#3a3d42', '#2b2b2b']]; // shirt, trousers, cap
 const SKIN = ['#d9a07c', '#8d5b3f', '#e3b594', '#b47a55'], HAIR = ['#5a3b22', '#1a1412', '#b08a4e', '#2a1c14'];
 Go.dress = n => {
   const k = Go.KIT[n % 4], c = [SKIN[n % 4], k[0], k[1], '#f4f4f2', k[2], '#fafafa', '#2b2320', HAIR[n % 4]].map(Go.L), a = Go.mesh.geometry.attributes.color, m = Go.mesh.geometry.userData.mat;
-  for (let i = 0; i < m.length; i++) a.setXYZ(i, c[m[i]].r, c[m[i]].g, c[m[i]].b); a.needsUpdate = true; Go.brim.material.color.copy(c[4]);
+  for (let i = 0; i < m.length / 3; i++) { const o = c[m[i * 3]].clone().lerp(c[m[i * 3 + 1]], m[i * 3 + 2]); a.setXYZ(i, o.r, o.g, o.b); } Go.fists[0].material.color.copy(c[5]); Go.fists[1].material.color.copy(c[0]); a.needsUpdate = true; Go.brim.material.color.copy(c[4]);
 };
 Go.setClub = c => {
   Go.c = c; Go.len = c.len; Go.heads.forEach((h, i) => { h.visible = i === (c.putter ? 2 : c.wood ? 0 : 1); h.position.y = c.len; h.rotation.set(0, 0, 0); }); Go.shaft.scale.y = c.len;
   // stand so the club head rests behind the ball
-  const hy = c.putter ? .80 : .765, reach = Math.sqrt(Math.max(.02, c.len * c.len - (hy - .03) ** 2)); Go.hand0 = V(-reach, hy, -.02); Go.d = reach + (c.putter ? .30 : .36); Go.tilt0 = c.putter ? .62 : .56;
+  // and the arms hang: hip hinge, knees soft, hands under the shoulders. Longer clubs: taller, wider, ball further forward.
+  const k = G.clamp((c.len - .84) / .21), putt = c.putter, at = Go.at = putt ? { tilt:.74, hy:.755, pel:.905, wide:.15, fwd:.03, lean:.02 } : { tilt:G.lerp(.70, .60, k), hy:G.lerp(.69, .745, k), pel:G.lerp(.89, .9, k), wide:G.lerp(.14, .225, k), fwd:G.lerp(.0, .11, k), lean:G.lerp(.03, .11, k) };
+  const hy = at.hy, reach = Math.sqrt(Math.max(.02, c.len * c.len - (hy - .03) ** 2)); Go.tilt0 = at.tilt; Go.hand0 = V(-reach, hy, putt ? -.01 : G.lerp(-.03, .02, k));
+  Go.d = reach + LOW * Math.sin(HINGE * at.tilt) + SPINE * Math.sin(at.tilt) + (putt ? .06 : G.lerp(.10, .15, k));   // pelvis to ball
   const lie = Math.atan2(reach, hy); for (const h of Go.heads) h.rotation.z = lie;
 };
 // place the group: x,z of the ball, height function, heading
-Go.place = (x, z, dir, hole) => { Go.g.position.set(x, hole.hAt(x, z), z); Go.g.rotation.y = -dir; const f = (lx, lz) => hole.hAt(x + lx * Math.cos(dir) - lz * Math.sin(dir), z + lx * Math.sin(dir) + lz * Math.cos(dir)) - Go.g.position.y; Go.fy = [G.clamp(f(-Go.d, -.2), -.25, .25), G.clamp(f(-Go.d, .2), -.25, .25)]; };
+Go.place = (x, z, dir, hole) => { Go.g.position.set(x, hole.hAt(x, z), z); Go.g.rotation.y = -dir; const f = (lx, lz) => hole.hAt(x + lx * Math.cos(dir) - lz * Math.sin(dir), z + lx * Math.sin(dir) + lz * Math.cos(dir)) - Go.g.position.y; Go.fy = [-1, 1].map(k => G.clamp(f(FEET - Go.d, Go.at.fwd + k * Go.at.wide), -.36, .36)); };
 
 // phase: 'back' u 0..1 · 'down' w 0..1 from the top reached at u · 'thru' w 0..1 · 'idle'
 Go.pose = (phase, u, w = 0, time = 0) => {
-  const putt = Go.c.putter; let q;
-  const K = s => putt ? { hip:0, sh:.3 * s, phi:.5 * s, psi:.62 * s, r:.56, sx:0, heel:0, tilt:Go.tilt0, rise:0 }
-    : { hip:.78 * ease(s), sh:1.62 * G.smooth(0, .95, s), phi:2.3 * s ** 1.05, psi:4.15 * (s * .62 + .38 * s * s) , r:G.lerp(.56, .54, s), sx:.035 * s, heel:0, tilt:Go.tilt0, rise:0 };
-  const hit = putt ? K(0) : { hip:-.62, sh:-.2, phi:-.02, psi:0, r:.57, sx:-.07, heel:.35, tilt:Go.tilt0 + .02, rise:.0 };
+  const putt = Go.c.putter, A = Go.at; let q;
+  const K = s => putt ? { hip:0, sh:.3 * s, phi:.5 * s, psi:.62 * s, r:.56, sx:0, heel:0, tilt:Go.tilt0, rise:0, lean:A.lean }
+    : { hip:.78 * ease(s), sh:1.62 * G.smooth(0, .95, s), phi:2.3 * s ** 1.05, psi:4.15 * (s * .62 + .38 * s * s) , r:G.lerp(.56, .54, s), sx:.035 * s, heel:0, tilt:Go.tilt0, rise:0, lean:A.lean };
+  const hit = putt ? K(0) : { hip:-.62, sh:-.2, phi:-.02, psi:0, r:.57, sx:-.07, heel:.35, tilt:Go.tilt0 + .02, rise:.012, lean:A.lean + .09 };
   const mix = (a, b, f) => { const o = {}; for (const k in a) o[k] = G.lerp(a[k], b[k], f(k)); return o; };
   if (phase === 'idle') { q = K(0); q.psi = putt ? 0 : .05 * Math.max(0, Math.sin(time * 1.7)); q.sh = .012 * Math.sin(time * 1.3); }
   else if (phase === 'back') q = K(u);
   else if (phase === 'down') q = mix(K(u), hit, k => ({ hip:w ** .75, sx:w ** .7, sh:ease(w), phi:w ** 1.5, psi:w ** 2.5, heel:w ** 2 }[k] ?? w));
-  else { const a = putt ? 1 : G.clamp(.2 + .85 * u), f = 1 - (1 - w) ** 2.6; const fin = putt ? { ...K(0), sh:-.26 * u, phi:-.45 * u, psi:-.55 * u } : { hip:-.62 - .95 * a, sh:-.2 - 1.75 * a, phi:-2.35 * a, psi:-4.1 * a, r:G.lerp(.57, .42, a), sx:-.07 - .06 * a, heel:.35 + .65 * a, tilt:G.lerp(Go.tilt0, .06, a), rise:.05 * a }; q = mix(hit, fin, k => k === 'psi' ? 1 - (1 - w) ** 2.2 : k === 'tilt' ? ease(w) : f); }
+  else { const a = putt ? 1 : G.clamp(.2 + .85 * u), f = 1 - (1 - w) ** 2.6; const fin = putt ? { ...K(0), sh:-.26 * u, phi:-.45 * u, psi:-.55 * u } : { hip:-.62 - .95 * a, sh:-.2 - 1.75 * a, phi:-2.35 * a, psi:-4.1 * a, r:G.lerp(.57, .42, a), sx:-.07 - .06 * a, heel:.35 + .65 * a, tilt:G.lerp(Go.tilt0, .06, a), rise:.05 * a, lean:G.lerp(A.lean + .09, -.02, a) }; q = mix(hit, fin, k => k === 'psi' ? 1 - (1 - w) ** 2.2 : k === 'tilt' ? ease(w) : f); }
 
-  const fy = Go.fy || [0, 0], base = Math.min(...fy) * .7, pel = V(-Go.d - .02, (putt ? .9 : .885) + q.rise + base, q.sx), rot = (a, x, y, z) => { // turn about y: + is the backswing
+  const fy = Go.fy || [0, 0], base = Math.min(...fy) * .9, stand = 1 - q.tilt / Go.tilt0, pel = V(-Go.d + .07 * Math.max(0, stand), A.pel + q.rise + base, A.fwd + q.sx), rot = (a, x, y, z) => { // turn about y: + is the backswing
     const c = Math.cos(a), s = Math.sin(a); return [x.clone().multiplyScalar(c).addScaledVector(z, s), y.clone(), z.clone().multiplyScalar(c).addScaledVector(x, -s)]; };
-  const [hx, , hz] = rot(q.hip, V(1, 0, 0), Y, V(0, 0, 1)), up = V(Math.sin(q.tilt), Math.cos(q.tilt), q.sx * -.6).normalize(), fw = V(Math.cos(q.tilt), -Math.sin(q.tilt), 0), side = fw.clone().cross(up).normalize(); fw.copy(up).cross(side).normalize();
-  const [tx, , tz] = rot(q.sh, fw, up, side), j = {};
-  const up0 = V(Math.sin(Go.tilt0), Math.cos(Go.tilt0), 0), top = pel.clone().addScaledVector(up, .43), top0 = V(-Go.d - .02, putt ? .9 : .885, 0).addScaledVector(up0, .43);
-  j.shL = top.clone().addScaledVector(tz, -.185).addScaledVector(tx, .02); j.shR = top.clone().addScaledVector(tz, .185).addScaledVector(tx, .02);
+  // The pelvis tips forward with the back, so the bend is at the hips and not in the waist.
+  const Zt = V(0, 0, 1), pt = q.tilt * HINGE, pu = V(Math.sin(pt), Math.cos(pt), 0), [hx, , hz] = rot(q.hip, V(Math.cos(pt), -Math.sin(pt), 0), pu, Zt);
+  const up = V(Math.sin(q.tilt), Math.cos(q.tilt), q.lean - q.sx * .6).normalize(), fw = V(Math.cos(q.tilt), -Math.sin(q.tilt), 0), side = fw.clone().cross(up).normalize(); fw.copy(up).cross(side).normalize();
+  const [tx, , tz] = rot(q.sh, fw, up, side), j = {}, low = pel.clone().addScaledVector(pu, LOW), top = low.clone().addScaledVector(up, SPINE);
+  const p0 = Go.tilt0 * HINGE, top0 = V(-Go.d + LOW * Math.sin(p0) + SPINE * Math.sin(Go.tilt0), A.pel + LOW * Math.cos(p0) + SPINE * Math.cos(Go.tilt0), A.fwd + A.lean * SPINE);
+  const reachIn = .035 * (1 - G.smooth(.2, 1.4, Math.abs(q.phi)));   // shoulders come forward a little to let the arms hang
+  j.shL = top.clone().addScaledVector(tz, -.185 + reachIn * .5).addScaledVector(tx, .015 + reachIn); j.shR = top.clone().addScaledVector(tz, .185 - reachIn * .5).addScaledVector(tx, .015 + reachIn);
   // hands swing on a tilted circle about the chest; the club hinges from them
   const dn = Go.hand0.clone().sub(top0), r0 = dn.length(); dn.normalize(); const Z = V(0, 0, 1), live = phase === 'thru' ? top.clone().lerp(top0, 1 - w * .9) : top0;
-  const hand = live.clone().addScaledVector(dn, Math.cos(q.phi) * r0 * q.r / .56).addScaledVector(Z, Math.sin(q.phi) * r0 * q.r / .56 - .02 * Math.cos(q.phi));
+  const hand = live.clone().addScaledVector(dn, Math.cos(q.phi) * r0 * q.r / .56).addScaledVector(Z, Math.sin(q.phi) * r0 * q.r / .56);
   if (phase === 'back' || phase === 'down') hand.addScaledVector(V(-1, 0, 0), .16 * G.smooth(.8, 2.3, q.phi)); else if (phase === 'thru') hand.addScaledVector(V(-1, 0, 0), .2 * G.smooth(.6, 2.3, -q.phi));
   const cd = V(-.03, .03, .035).sub(Go.hand0).normalize(), dir = cd.clone().multiplyScalar(Math.cos(q.psi)).addScaledVector(Z, Math.sin(q.psi)).normalize();
   // arms, reaching for the grip: left hand above right
-  const back = V(-.55, -.55, 0); j.poL = back.clone().add(V(0, 0, -.45)).addScaledVector(Y, -.2); j.poR = back.clone().add(V(0, 0, .45)).addScaledVector(Y, -.5);
+  j.poL = V(-.8, -.6, -.12); j.poR = V(-.8, -.9, .12);
   for (let i = 0; i < 3; i++) { for (const [s, o] of [['shL', .02], ['shR', -.05]]) { const w = hand.clone().addScaledVector(dir, -o), d = w.sub(j[s]), l = d.length(); if (l > .625) hand.addScaledVector(d, -(l - .625) / l); } }
   const arm = (s, off) => { const h = hand.clone().addScaledVector(dir, off), sh = j['sh' + s], v = h.clone().sub(sh).normalize(), wr = h.clone().addScaledVector(v, -.065); j['el' + s] = ik(sh, wr, .297, .27, j['po' + s]); j['wr' + s] = wr; };
   arm('L', -.02); arm('R', .055);
   // legs
-  const foot = (s, z, i) => { const L = s === 'L', hl = L ? 0 : q.heel; j['hip' + s] = pel.clone().addScaledVector(hz, L ? -.095 : .095).addScaledVector(Y, -.02);
-    j['ank' + s] = V(-Go.d + .02 + hl * .09, .09 + fy[i] + hl * .15, z - hl * .07); j['toe' + s] = V(-Go.d + .02 + .16, .042 + fy[i], z + (L ? -.05 : .04) - hl * .09); if (!L) j.toeR.x -= hl * .02;
+  const foot = (s, z, i) => { const L = s === 'L', hl = L ? 0 : q.heel; j['hip' + s] = pel.clone().addScaledVector(hz, L ? -.095 : .095).addScaledVector(pu, -.02);
+    const ax = FEET - Go.d; j['ank' + s] = V(ax + hl * .09, .09 + fy[i] + hl * .15, z - hl * .07); j['toe' + s] = V(ax + .165, .042 + fy[i], z + (L ? -.055 : .04) - hl * .09); if (!L) j.toeR.x -= hl * .02;
     const kf = hx.clone().multiplyScalar(.6).add(V(1, 0, L ? .1 : -.12)); j['kf' + s] = kf; j['kne' + s] = ik(j['hip' + s], j['ank' + s], .42, .42, kf); };
-  foot('L', -.2, 0); foot('R', .2, 1);
-  const headY = mix3(up, Y, .35).normalize(), neck = top.clone().addScaledVector(up, .07), eye = neck.clone().addScaledVector(up, .18), turn = phase === 'thru' ? G.smooth(.25, .85, w) : 0, see = V(0, 0, 0).lerp(V(0, 1.3, -30), putt ? turn * .1 : turn).sub(eye).normalize();
-  see.lerp(fw, .35 * (1 - turn)); const hx2 = see.addScaledVector(headY, -see.dot(headY)).normalize();
-  const M = bones(j, new T.Matrix4().makeBasis(hx, Y, hz).setPosition(pel.clone().addScaledVector(Y, .03)), new T.Matrix4().makeBasis(tx, up, tz).setPosition(pel.clone().addScaledVector(Y, .04)), new T.Matrix4().makeBasis(hx2, headY, hx2.clone().cross(headY)).setPosition(neck));
+  foot('L', A.fwd - A.wide, 0); foot('R', A.fwd + A.wide, 1);
+  const headY = mix3(up, Y, phase === 'thru' ? G.lerp(.12, .5, w) : .12).normalize(), neck = top.clone().addScaledVector(up, .07), eye = neck.clone().addScaledVector(up, .18), turn = phase === 'thru' ? G.smooth(.25, .85, w) : 0, see = V(0, 0, 0).lerp(V(0, 1.3, -30), putt ? turn * .1 : turn).sub(eye).normalize();
+  see.lerp(fw, .12 * (1 - turn)); const hx2 = see.addScaledVector(headY, -see.dot(headY)).normalize();
+  const M = bones(j, new T.Matrix4().makeBasis(hx, pu, hz).setPosition(pel.clone().addScaledVector(pu, .01)), new T.Matrix4().makeBasis(tx, up, tz).setPosition(low), new T.Matrix4().makeBasis(hx2, headY, hx2.clone().cross(headY)).setPosition(neck));
   B.forEach((n, i) => { Go.bones[i].matrix.copy(M[n]); Go.bones[i].matrixWorldNeedsUpdate = true; });
   const cz = cd.clone().multiplyScalar(-Math.sin(q.psi)).addScaledVector(Z, Math.cos(q.psi)), cx = cz.clone().cross(dir).normalize(); Go.club.matrix.makeBasis(cx, dir, cx.clone().cross(dir)).setPosition(hand); Go.club.matrixWorldNeedsUpdate = true;
 };
