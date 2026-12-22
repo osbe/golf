@@ -5,7 +5,7 @@ const { clamp, lerp, smooth, dist } = G, V = (x, y, z) => new THREE.Vector3(x, y
 const store = { get:k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set:(k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const LEVELS = [['Novice', 'No wind, and every shot flies straight. The blue tick shows the power that reaches the pin.', 0], ['Amateur', 'Snap timing matters: early hooks, late slices. Swing into the red for extra length, but it comes down fast. No wind.', .2], ['Professional', 'Wind that changes from hole to hole, and a tight snap.', .135]];
 const ROUNDS = [['18 holes', 0, 18], ['Front 9', 0, 9], ['Back 9', 9, 18], ['One hole', 0, 1]];
-const set = Object.assign({ names:['Player 1', 'Player 2', 'Player 3', 'Player 4'], kinds:['human', 'off', 'off', 'off'], level:0, course:0, tee:1, round:0, one:0, units:'yd', sound:1, qual:matchMedia('(pointer:coarse)').matches ? 1 : 2 }, store.get('islands-settings'));
+const set = Object.assign({ names:['Player 1', 'Player 2', 'Player 3', 'Player 4'], kinds:['human', 'off', 'off', 'off'], level:0, course:0, tee:1, round:0, one:0, sky:0, units:'yd', sound:1, qual:matchMedia('(pointer:coarse)').matches ? 1 : 2 }, store.get('islands-settings'));
 const course = () => G.COURSES[(R ? R.course : set.course) || 0];
 let R = null, hole = null, phase = 'menu', P = null, st = null, clubs = G.CLUBS, club, dir = 0, wind = { x:0, z:0 }, surf = 'tee', t = 0, sw = null, held = false, acc = 0, base = null, lastHole = -1;
 
@@ -102,12 +102,13 @@ const setPeg = () => { const b = P.ball, tee = surf === 'tee' && !P.strokes, y =
 const clubStep = d => { if (phase !== 'aim' || P.cpu) return; let i = club.i + d; if (surf !== 'green' && surf !== 'fringe') i = clamp(i, 0, 12); useClub(clamp(i, 0, clubs.length - 1)); G.audio.play('tick'); };
 
 // ---- Turns ----
-const loadHole = n => { hole = course().make(n, R ? R.seed : 3, R ? R.tee : set.tee); hole.course = course(); S.load(hole, n / 17); drawBase(); lastHole = R ? -1 : n + 100 * set.course; S.path = []; };
+const scape = () => G.audio.scene({ site:!!hole.site, wind:Math.hypot(wind.x, wind.z), mood:S.mood });
+const loadHole = n => { hole = course().make(n, R ? R.seed : 3, R ? R.tee : set.tee); hole.course = course(); S.load(hole, n / 17, set.sky, R ? R.seed : 3); scape(); drawBase(); lastHole = R ? -1 : n + 100 * set.course; S.path = []; };
 const windFor = n => { const r = G.rng(R.seed * 13 + n * 7), a = r() * 6.283, v = R.level === 2 ? 1 + r() * r() * 9 + r() * 2 : 0; return { x:Math.sin(a) * v, z:Math.cos(a) * v }; };
 const begin = resume => {
   body.className = 'intro'; phase = 'load'; P = null; hud0();
   setTimeout(() => {
-    loadHole(R.holes[R.i]); wind = windFor(hole.n);
+    loadHole(R.holes[R.i]); wind = windFor(hole.n); scape();
     if (!resume) for (const p of R.players) Object.assign(p, { ball:{ x:0, z:0 }, strokes:0, holed:false });
     P = R.players[0]; club = clubs[0]; dir = G.suggest(hole, { x:0, z:0 }).dir; surf = 'tee'; Go.setClub(club); Go.dress(P.kit); Go.place(0, 0, dir, hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); save();
     t = 0; phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${hole.n + 1}, ${hole.name}`, 0, 3000); if (resume) turn();
@@ -255,6 +256,7 @@ const seg = (id, list, cur, f) => { $(id).innerHTML = list.map((n, i) => `<butto
 const segs = () => {
   seg('course', G.COURSES.map(c => c.name), set.course, i => { if (set.course === i) return; set.course = i; $('start').textContent = 'Loading…'; setTimeout(() => { if (phase === 'menu') menu(); $('start').textContent = 'Tee off'; }, 40); }); seg('tee', G.TEES.map(t => t[1]), set.tee, i => set.tee = i); $('tees').hidden = !set.course; $('courseName').textContent = G.COURSES[set.course].name; listHoles();
   seg('level', LEVELS.map(l => l[0]), set.level, i => set.level = i); $('levelNote').textContent = LEVELS[set.level][1]; seg('round', ROUNDS.map(r => r[0]), set.round, i => set.round = i); $('pick').hidden = set.round !== 3;
+  $('skyNote').textContent = S.SKIES[set.sky][1]; seg('sky', S.SKIES.map(s => s[0]), set.sky, i => { if (set.sky === i) return; set.sky = i; setTimeout(() => { if (phase === 'menu') { lastHole = -1; menu(); } }, 40); });
   seg('units', ['Yards', 'Metres'], +(set.units === 'm'), i => set.units = i ? 'm' : 'yd'); seg('sound', ['Sound off', 'Sound on'], set.sound, i => { if (+G.audio.on !== i) G.audio.toggle(); set.sound = i; }); seg('qual', ['Fast', 'Balanced', 'Finest'], set.qual, i => { set.qual = S.quality = i; S.scale = 1; S.resize(); });
 };
 const rows = () => {
@@ -268,7 +270,7 @@ $('setup').onsubmit = e => {
   R = { level:set.level, course:set.course, tee:set.tee, holes, i:0, players, seed:1 + Math.random() * 9999 | 0 }; begin();
 };
 $('resume').onclick = () => { G.audio.start(); R = store.get('islands-round'); if (R) begin(true); };
-const menu = () => { if ($('card').open) { cardMode = null; $('card').close(); } R = null; { const n = G.COURSES[set.course].menu; if (lastHole !== n + 100 * set.course) loadHole(n); } wind = { x:2.5, z:1 }; P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; const s = store.get('islands-round'); $('resume').hidden = !(s && s.players); segs(); };
+const menu = () => { if ($('card').open) { cardMode = null; $('card').close(); } R = null; { const n = G.COURSES[set.course].menu; if (lastHole !== n + 100 * set.course) loadHole(n); } wind = { x:2.5, z:1 }; scape(); P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; const s = store.get('islands-round'); $('resume').hidden = !(s && s.players); segs(); };
 
 // ---- Start ----
 let last = 0, slow = 0, frames = 0;

@@ -46,6 +46,10 @@ You can also tap three times instead of holding: start, power, snap.
 
 Any player can be a person or the computer. Play 18 holes, either nine, or a single hole. The round is saved in your browser, and you can resume it from the menu.
 
+**Light** in the menu sets the time and weather. Auto follows the round, from mist on the 1st to evening sun on the 18th. Or pick Mist, Clear, Evening or Grey for the whole round. The light changes the look and the sounds, not how the ball flies.
+
+![Evening at Three Stones](docs/evening.jpg)
+
 The 1986 button redraws the game in the C64's sixteen colours:
 
 ![The same hole in the 1986 view](docs/1986-view.jpg)
@@ -88,7 +92,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/site.js`: holes cut from a real site, and the list of courses
 - `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
 - `js/physics.js`: clubs, ball flight, bounce, roll, and the computer player
-- `js/scene.js`: land, sea, sky, trees and flag
+- `js/scene.js`: land, sea, sky, light and mist, trees, birds and flag
 - `js/golfer.js`: the golfer and the swing
 - `js/game.js`: turns, controls, cameras and scorecard
 - `js/audio.js`: sounds, generated in code

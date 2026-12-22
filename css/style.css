@@ -64,7 +64,7 @@ fieldset{border:0;padding:0;margin:14px 0 0}legend{padding:0;margin-bottom:4px;f
 .seg{display:flex;gap:4px;margin-bottom:6px}
 .seg button{flex:1;background:#155640;color:#fff;padding:4px 6px}.seg button:hover{background:#1d6d52}
 .seg [aria-pressed=true],.seg [aria-pressed=true]:hover{background:var(--tile);color:var(--ink)}
-#levelNote{margin:0;font-size:15px;color:var(--soft)}
+#levelNote,#skyNote{margin:0;font-size:15px;color:var(--soft)}
 #pick{display:grid;gap:4px;margin-top:8px}
 .go{display:flex;gap:8px;margin-top:20px}.go button{flex:1;font-size:22px;min-height:52px}
 #start{background:var(--red);color:#fff}#start:hover{background:#d8193a}

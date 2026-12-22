@@ -2,20 +2,37 @@
 {
 const T = THREE, L = h => new T.Color(h).convertSRGBToLinear(), V = (x, y, z) => new T.Vector3(x, y, z);
 const S = G.scene = { quality:2, retro:false, u:{} };
-const U = S.u = { uTime:{ value:0 }, uSun:{ value:V(0, 1, 0) }, uSunC:{ value:L('#fff') }, uZen:{ value:L('#2f6fb5') }, uHor:{ value:L('#bcd6e6') }, uNoise:{ value:null }, uWind:{ value:new T.Vector2(1, .4) } };
+const U = S.u = { uTime:{ value:0 }, uSun:{ value:V(0, 1, 0) }, uSunC:{ value:L('#fff') }, uZen:{ value:L('#2f6fb5') }, uHor:{ value:L('#bcd6e6') }, uNoise:{ value:null }, uWind:{ value:new T.Vector2(1, .4) }, uMist:{ value:0 }, uDull:{ value:0 }, uCover:{ value:.3 }, uWarm:{ value:0 } };
+
+// Air: every material shares one haze, with mist that lies in the low ground and glows towards the sun.
+// The numbers sit in one array that all materials point to: mist, its floor and depth, sun direction, sun colour, clear sky.
+const AIR = S.air = new Float32Array(10);
+T.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying float vFogDepth; varying vec3 vAir;\n#endif';
+T.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogDepth=-mvPosition.z; vAir=mvPosition.xyz*mat3(viewMatrix);\n#endif';
+T.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
+uniform vec3 fogColor; uniform float fogDensity; uniform float uAir[10]; varying float vFogDepth; varying vec3 vAir;
+#endif`;
+T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+{ float l=length(vAir), a=clamp((cameraPosition.y-uAir[1])/uAir[2],-1.,8.), b=clamp((cameraPosition.y+vAir.y-uAir[1])/uAir[2],-1.,8.), q=b-a;
+  float low=abs(q)<.01?exp(-a):(exp(-a)-exp(-b))/q, thick=fogDensity*fogDensity*l*l+uAir[0]*.0075*max(l-14.,0.)*low;
+  float s=max(dot(vAir/max(l,.01),vec3(uAir[3],uAir[4],uAir[5])),0.);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+vec3(uAir[6],uAir[7],uAir[8])*.22*pow(s,9.)*uAir[9],1.-exp(-thick)); }
+#endif`;
+for (const s of Object.values(T.ShaderLib)) if (s.uniforms.fogDensity) s.uniforms.uAir = { value:AIR };
 
 const SKY = `
-uniform vec3 uSun,uSunC,uZen,uHor; uniform float uTime; uniform sampler2D uNoise; uniform vec2 uWind;
-vec3 skyBase(vec3 d){ float y=max(d.y,0.); vec3 c=mix(uHor,uZen,1.-pow(1.-y,2.6)); float s=max(dot(d,uSun),0.);
-  return c+uSunC*(.22*pow(s,9.)+.35*pow(s,90.)); }
+uniform vec3 uSun,uSunC,uZen,uHor; uniform float uTime,uMist,uDull,uCover,uWarm; uniform sampler2D uNoise; uniform vec2 uWind;
+vec3 skyBase(vec3 d){ float y=max(d.y,0.); vec3 c=mix(uHor,uZen,1.-pow(1.-y,2.6+5.*uWarm)); float s=max(dot(d,uSun),0.);
+  return c+uSunC*(.22*pow(s,9.)+.35*pow(s,90.)+.3*uWarm*pow(s,3.)*exp(-y*7.))*(1.-uDull); }
 vec3 skyFull(vec3 d){ vec3 c=skyBase(d); float s=max(dot(d,uSun),0.);
   if(d.y>.012){ vec2 p=d.xz/(d.y+.09)*.11+uTime*.0011*uWind; 
     float n=texture2D(uNoise,p).r*.55+texture2D(uNoise,p*2.7+.3).g*.28+texture2D(uNoise,p*7.1).b*.17;
-    float a=smoothstep(.5,.72,n)*smoothstep(.012,.16,d.y);
+    float a=smoothstep(.66-uCover*.5,.86-uCover*.42,n)*smoothstep(.012,.16,d.y);
     float n2=texture2D(uNoise,p+uSun.xz*.02).r*.55+texture2D(uNoise,p*2.7+.3+uSun.xz*.03).g*.28+.085;
-    vec3 k=mix(uHor*.72,vec3(1.)*.55+uSunC*.6,clamp(.62+(n-n2)*3.,0.,1.));
-    c=mix(c,k+uSunC*pow(s,12.)*.35,a*.88); }
-  return c+uSunC*9.*smoothstep(.99965,.9998,s); }`;
+    vec3 k=mix(uHor*.72,mix(vec3(1.)*.55+uSunC*.6,uHor*1.12,uDull),clamp(.62+(n-n2)*3.,0.,1.));
+    c=mix(c,k+uSunC*pow(s,12.)*.35*(1.-uDull),a*.88); }
+  c=mix(c,uHor+uSunC*.22*pow(s,9.)*(1.-uDull),uMist*exp(-max(d.y,0.)*5.));
+  return c+uSunC*9.*smoothstep(.99965,.9998,s)*(1.-uDull)*(1.-uMist*.6); }`;
 const OUT = '\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n';
 
 function noiseTexture(n = 256) {    // four seamless noises in one texture
@@ -52,7 +69,7 @@ S.init = el => {
     vertexShader:'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader:`varying vec3 vD;${SKY} void main(){ gl_FragColor=vec4(skyFull(normalize(vD)),1.);${OUT}}` }));
   S.sky.renderOrder = -2; S.sky.frustumCulled = false; sc.add(S.sky);
-  makeSea(); makeHills(); makeTrees(); makeTufts(); makeProps(); makeRetro();
+  makeSea(); makeHills(); makeTrees(); makeTufts(); makeProps(); makeBirds(); makeRetro();
 };
 
 // ---- Sea: mirrored scene + sky + sun glitter + shallows ----
@@ -78,7 +95,7 @@ function makeSea() {
       vec3 hv=normalize(e+uSun); float gl=pow(max(dot(normalize(n+vec3(g.x,0.,g.y)*2.),hv),0.),420.); c+=uSunC*gl*3.;
       float foam=smoothstep(.62,.8,texture2D(uNoise,vW.xz*.14+uTime*.012).b+.22*sin(uTime*.9+dep*9.)*.5)*smoothstep(.5,.05,dep);
       c=mix(c,vec3(.75)*uSunC,foam*.55*(1.-uPond));
-      c=mix(uHor,c,exp(-dist*dist*.00000035));
+      c=mix(uHor,c,exp(-dist*dist*.00000035-dist*.006*uMist));
       gl_FragColor=vec4(c,mix(.3,1.,smoothstep(0.,1.1,dep+foam)));${OUT}}` });
   S.sea = new T.Mesh(new T.CircleGeometry(5900, 48).rotateX(-Math.PI / 2), m); S.sea.renderOrder = 1; S.sc.add(S.sea); S.water = new T.Group(); S.wild = new T.Group(); S.sc.add(S.water, S.wild);
 }
@@ -106,18 +123,21 @@ function makeHills() {              // far headlands on the horizon
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   S.hills = new T.Mesh(g, new T.ShaderMaterial({ side:T.DoubleSide, uniforms:U, vertexShader:'varying float h; void main(){ h=position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader:`varying float h; uniform vec3 uHor,uZen; void main(){ gl_FragColor=vec4(mix(uHor*.93,mix(uHor,uZen,.55)*.62,smoothstep(-5.,150.,h)*.75+.12),1.);${OUT}}` }));
+    fragmentShader:`varying float h; uniform vec3 uHor,uZen; uniform float uMist,uDull; void main(){ gl_FragColor=vec4(mix(uHor*(.93+.07*uMist),mix(uHor,uZen,.55)*.62,(smoothstep(-5.,150.,h)*.75+.12)*(1.-.8*uMist)*(1.-.35*uDull)),1.);${OUT}}` }));
   S.sc.add(S.hills);
 }
 
 // ---- Land ----
+// shadows of the clouds, drifting with the wind
+const CLOUD = `float cloudy(vec2 p){ vec2 q=p*.00125-uWind*uTime*.0016; float n=texture2D(uNoise,q).r*.62+texture2D(uNoise,q*3.1+.4).g*.38; return smoothstep(.62-uCover*.3,.78-uCover*.3,n)*(1.-uDull)*min(1.,uCover*2.5); }`;
 function landMaterial() {
   const m = new T.MeshLambertMaterial(), u = S.landU = { ...U, uMask:{ value:null }, uDepth:{ value:null }, uMow:{ value:null }, uOrg:S.seaU.uOrg, uSize:S.seaU.uSize, uCut:{ value:new T.Vector2(1, 0) }, uGrid:{ value:0 }, uSite:{ value:0 } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW; uniform sampler2D uMask,uDepth,uMow,uNoise; uniform vec2 uOrg,uSize,uCut; uniform float uGrid,uSite; float gRough,gSand,gBeach;
+      varying vec3 vW; uniform sampler2D uMask,uDepth,uMow,uNoise; uniform vec2 uOrg,uSize,uCut,uWind; uniform float uGrid,uSite,uTime,uDull,uCover; float gRough,gSand,gBeach;
+      ${CLOUD}
       vec3 rgb(float r,float g,float b){ return pow(vec3(r,g,b)/255.,vec3(2.2)); }`)
     .replace('#include <map_fragment>', `
       vec2 uv=(vW.xz-uOrg)/uSize; vec4 d=(texture2D(uMask,uv)-.5)*16.; float dist=length(cameraPosition-vW);
@@ -127,6 +147,7 @@ function landMaterial() {
       vec3 rough=mix(rgb(62.,88.,38.),rgb(96.,108.,52.),a.g*.75+b.r*.35-.1)*(.72+.3*mid+.3*fine);
       vec3 deepc=mix(rgb(74.,88.,42.),rgb(128.,122.,72.),b.g*.8+a.b*.3-.15)*(.62+.45*mid+.3*fine);
       vec3 col=mix(rough,deepc,smoothstep(7.6,8.,d.x+(b.b-.5)*3.)*smoothstep(7.4,8.,d.y+(b.r-.5)*3.));
+      float gust=texture2D(uNoise,vW.xz*.013-uWind*uTime*.022).g-.5; col*=1.+gust*.55*min(1.,length(uWind))*exp(-dist*.004);   // wind running through the long grass
       gRough=1.; gSand=0.; gBeach=0.;
       vec3 semi=mix(rgb(72.,106.,44.),rgb(88.,118.,50.),b.g)*(.8+.2*mid+.2*fine);
       float k=smoothstep(w,-w,d.x-2.6+wob); col=mix(col,semi,k); gRough=mix(gRough,.45,k);
@@ -154,7 +175,7 @@ function landMaterial() {
         float pd=q.a*8.-3.+(c.g-.5)*.5; col=mix(col,mix(rgb(150.,138.,116.),rgb(182.,170.,146.),c.b)*(.8+.35*fine),smoothstep(.15,-.15,pd)*step(0.,d.y)*step(0.,d.x));
         float dd=q.b*8.-3.; col=mix(col,rgb(66.,72.,38.)*(.7+.5*fine),smoothstep(1.1,.5,dd)); col=mix(col,mix(rgb(38.,48.,44.),rgb(120.,146.,160.)*.5,.4+.3*b.r),smoothstep(.12,-.05,dd));
         float mud=smoothstep(.62,.5,q.g); col=mix(col,rgb(88.,78.,54.)*(.7+.4*fine),mud*.8); }
-      col*=mix(vec3(.4,.47,.58),vec3(1.),q.r);
+      col*=mix(mix(vec3(.4,.47,.58),vec3(.78),uDull),vec3(1.),q.r)*mix(vec3(1.),vec3(.5,.57,.68),cloudy(vW.xz));
       if(uGrid>.01&&d.y<1.){ vec2 g=abs(fract(vW.xz)-.5); vec2 gf=fwidth(vW.xz)*.8+.006; float l=max(smoothstep(.5-gf.x,.5,g.x),smoothstep(.5-gf.y,.5,g.y)); col=mix(col,vec3(.9),l*uGrid*.45*exp(-dist*.02)); }
       diffuseColor.rgb=col;`)
     .replace('#include <normal_fragment_maps>', `
@@ -168,14 +189,26 @@ function landMaterial() {
 // Mowing: stripes keep an even distance to the line of the hole, so they bend with it.
 const STRIPE = 5.5, stretch = l => { const q = l.map(p => [p[0], p[1]]), out = (a, b) => { const e = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] + (a[0] - b[0]) / e * 60, a[1] + (a[1] - b[1]) / e * 60]; }; q[0] = out(q[0], q[1]); q.push(out(q.at(-1), q.at(-2))); return q; };
 const cutD = (cuts, x, z) => { let d = 1e9; for (const l of cuts) for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], dx = l[i][0] - ax, dz = l[i][1] - az, t = G.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)); d = Math.min(d, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2); } return Math.sqrt(d); };
-S.load = (hole, t) => {             // build the drawn land for one hole; t 0..1 is the time of day
-  const sc = S.sc, h = hole; S.hole = h;
-  // Light: morning, high noon, golden evening.
-  const el = G.lerp(.42, .85, Math.sin(Math.min(1, t * 1.06) * Math.PI)) - (t > .8 ? (t - .8) * 1 : 0), az = h.site ? 1.9 + t * 2.3 - h.north : -2.25 + t * .7, warm = G.clamp(1 - (el - .2) * 2.1) * (t < .5 ? .55 : 1);
+// The light of the hole. sky: 0 follows the round from morning to evening, 1 mist, 2 clear, 3 evening, 4 grey.
+S.SKIES = [['Auto', 'Follows the round: mist on the 1st, evening sun on the 18th.'], ['Mist', 'Early morning, with mist in the low ground.'], ['Clear', 'Midday sun and a few clouds.'], ['Evening', 'Low golden sun and long shadows.'], ['Grey', 'Overcast, with soft light.']];
+const light = (h, t, sky, seed) => {
+  const r = G.rng(seed * 31 + 5)(); let el, mist = 0, dull = 0, cover = .2 + r * .5, warm;
+  if (sky) t = [0, .02, .42, 1, .5][sky];
+  el = G.lerp(.3, .85, Math.sin(Math.min(1, t * 1.02 + .02) * Math.PI)) - (t > .8 ? (t - .8) * .4 : 0);
+  if (sky === 1) { mist = 1; el = .3; cover = .1; } else if (sky === 2) cover = .28; else if (sky === 3) { el = .23; cover = .34; mist = .1; } else if (sky === 4) { dull = 1; cover = 1; mist = .16; } else mist = .6 * G.smooth(.2, 0, t) + .12 * G.smooth(.85, 1, t);
+  warm = G.clamp(1.25 - (el - .2) * 2.4) * (t < .5 ? .5 : 1) * (1 - dull);
+  const az = h.site ? 1.9 + t * 2.3 - h.north : -2.25 + t * 1.68, mix = (a, b, c, m) => L(a).lerp(L(b), warm).lerp(L(c), dull).lerp(L(m), mist * .7);
+  S.mood = { t, mist, dull, cover, warm, sky }; U.uMist.value = mist; U.uDull.value = dull; U.uCover.value = cover; U.uWarm.value = t > .5 ? warm : 0;
   U.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-  U.uSunC.value.copy(L('#fff3dd')).lerp(L('#ffc98a'), warm); U.uZen.value.copy(L('#2a6cbd')).lerp(L('#4a76ad'), warm); U.uHor.value.copy(L('#a6cdea')).lerp(L('#ecd3b4'), warm);
-  S.sun.color.copy(U.uSunC.value); S.sun.intensity = 2.5; S.hemi.color.copy(L('#a9c9ee')).lerp(L('#c9c2cf'), warm); S.hemi.groundColor.copy(L('#5e6b3c')); S.hemi.intensity = 1.05;
-  sc.fog.color.copy(U.uHor.value);
+  U.uSunC.value.copy(mix('#fff3dd', '#ffb56a', '#dfe3e6', '#ffe0b0')); U.uZen.value.copy(mix('#2a6cbd', '#3f74c0', '#8b98a4', '#6f9fd0')); U.uHor.value.copy(mix('#a6cdea', '#f6cfa2', '#b9c2c8', '#e9e4d8'));
+  S.sun.color.copy(U.uSunC.value); S.sun.intensity = 2.5 * (1 + 1.1 * G.smooth(.5, .2, el)) * (1 - .82 * dull) * (1 - .25 * mist);   // a low sun still lights the grass S.hemi.color.copy(mix('#a9c9ee', '#b9c3e6', '#cfd6dc', '#dadcdc')); S.hemi.groundColor.copy(L('#5e6b3c')); S.hemi.intensity = 1.05 + .85 * dull + .3 * mist + .3 * G.smooth(.5, .2, el);
+  S.sc.fog.color.copy(U.uHor.value); S.sc.fog.density = .00085 + .0005 * dull + .0004 * mist;
+  // mist fills the low ground: its floor is the lowest tenth of the land, or the sea
+  const lo = h.site ? Float32Array.from(h.H).sort()[h.H.length * .1 | 0] : 0, u = U.uSun.value, c = U.uSunC.value; AIR.set([mist, lo, h.site ? 7 : 8, u.x, u.y, u.z, c.r, c.g, c.b, 1 - dull]);
+};
+S.load = (hole, t, sky = 0, seed = 3) => {             // build the drawn land for one hole; t 0..1 is the time of day
+  const sc = S.sc, h = hole; S.hole = h;
+  light(h, t, sky, seed);
   if (S.land) { sc.remove(S.land); S.land.geometry.dispose(); S.landU.uMask.value.dispose(); S.landU.uDepth.value.dispose(); S.landU.uMow.value.dispose(); }
   const n = h.H.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = new Uint32Array((h.nx - 1) * (h.nz - 1) * 6); let o = 0;
   for (let j = 0, k = 0; j < h.nz; j++) for (let i = 0; i < h.nx; i++, k++) {
@@ -208,17 +241,55 @@ S.load = (hole, t) => {             // build the drawn land for one hole; t 0..1
   S.landM = S.landM || landMaterial(); S.landU.uMask.value = mask; S.landU.uMow.value = mow; S.landU.uDepth.value = S.seaU.uDepth.value = depth; S.landU.uOrg.value.set(h.x0, h.z0); S.landU.uSize.value.set(h.w, h.d);
   const cut = .5 + h.n * .9; S.landU.uCut.value.set(Math.cos(cut), Math.sin(cut));
   S.land = new T.Mesh(g, S.landM); S.land.receiveShadow = true; sc.add(S.land); S.landU.uSite.value = +!!h.site; S.seaU.uPond.value = +!!h.site; S.sea.visible = S.hills.visible = !h.site; S.seaU.uPlane.value = 0; dress(h);
-  placeTrees(h); placePin(h);
+  placeTrees(h); placePin(h); placeBirds(h);
 };
+
+// ---- Birds: gulls over the islands, swallows and a few crows at home on land ----
+const BIRDS = 22;
+function makeBirds() {
+  const pos = [], col = [], tri = (c, ...v) => { pos.push(...v); for (let i = 0; i < 3; i++) col.push(...c); }, w = [1, 1, 1], tip = [.25, .25, .27];
+  for (const s of [-1, 1]) { // x is across the wings, z is forward
+    tri(w, 0, .03, .13, s * .3, .05, .16, 0, .03, -.08); tri(w, s * .3, .05, .16, s * .28, .05, -.03, 0, .03, -.08); tri(tip, s * .3, .05, .16, s * .68, .02, -.04, s * .28, .05, -.03);
+    tri(w, 0, .06, .1, s * .055, 0, .05, 0, .02, .3); tri(w, 0, .06, .1, 0, .03, -.3, s * .055, 0, .05); tri([.8, .8, .8], s * .055, 0, .05, 0, -.05, .03, 0, .02, .3); tri([.8, .8, .8], s * .055, 0, .05, 0, .03, -.3, 0, -.05, .03); tri(w, 0, .03, -.2, s * .07, .03, -.36, 0, .03, -.32);
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  g.setAttribute('aFlap', S.flap = new T.InstancedBufferAttribute(new Float32Array(BIRDS), 1));
+  const m = new T.MeshLambertMaterial({ vertexColors:true, side:T.DoubleSide });
+  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFlap;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float a=abs(transformed.x); transformed.y+=a*aFlap*(.6+a*.7); transformed.x*=1.-.25*aFlap*aFlap; }'); };
+  S.birds = new T.InstancedMesh(g, m, BIRDS); S.birds.frustumCulled = false; S.birds.setColorAt(0, new T.Color(1, 1, 1)); S.sc.add(S.birds);
+}
+function placeBirds(h) {
+  const r = G.rng(h.n * 17 + 3), way = h.site ? h.way : h.line(); S.flock = [];
+  const n = S.mood.dull ? 9 : S.mood.mist > .6 ? 11 : BIRDS;
+  for (let i = 0; i < n; i++) {
+    const swallow = h.site && i < n * .7, crow = h.site && !swallow, a = way[r() * way.length | 0], g = swallow ? i / 6 | 0 : i, q = G.rng(h.n * 91 + g * 7 + 1);   // swallows hunt in small groups
+    const cx = a[0] + (r() - .5) * 120, cz = a[1] + (r() - .5) * 120, b = way[g % way.length];
+    S.flock.push(swallow ? { x:b[0] + (q() - .5) * 70, z:b[1] + (q() - .5) * 70, R:14 + r() * 22, y:4 + r() * 9, v:9 + r() * 4, s:.42, f:15, p:r() * 6.28, d:q() < .5 ? -1 : 1, w:1 } : { x:cx, z:cz, R:28 + r() * 50, y:(crow ? 20 : 11) + r() * 24, v:crow ? 7 : 8, s:crow ? 1.25 : 1.7, f:crow ? 9 : 6, p:r() * 6.28, d:r() < .5 ? -1 : 1, w:0 });
+    S.birds.setColorAt(i, new T.Color(...(swallow ? [.05, .06, .11] : crow ? [.035, .035, .04] : [.95, .95, .95])));
+  }
+  for (const b of S.flock) b.g = Math.max(h.hAt(b.x, b.z), h.site ? -99 : 0);
+  S.birds.count = n; S.birds.instanceColor.needsUpdate = true;
+}
+const bq = new T.Quaternion(), be = new T.Euler(0, 0, 0, 'YXZ'), bs = V(), bp = V();
+function flyBirds(t) {
+  S.flock.forEach((b, i) => {
+    const a = b.p + b.d * t * b.v / b.R, k = b.w ? .45 * Math.sin(a * 2 + b.p) : .15 * Math.sin(a * 3), R = b.R * (1 + k), glide = G.smooth(-.1, .5, Math.sin(t * (b.w ? 1.3 : .5) + b.p * 5));
+    const dk = b.w ? .9 * Math.cos(a * 2 + b.p) : .45 * Math.cos(a * 3), dx = b.d * (-Math.sin(a) * (1 + k) + Math.cos(a) * dk), dz = b.d * (Math.cos(a) * (1 + k) + Math.sin(a) * dk);
+    bp.set(b.x + Math.cos(a) * R, b.g + b.y + Math.sin(t * (b.w ? .9 : .3) + b.p * 3) * (b.w ? 2.2 : 3), b.z + Math.sin(a) * R);
+    be.set(0, Math.atan2(dx, dz), b.d * (b.w ? .55 : .3)); m4.compose(bp, bq.setFromEuler(be), bs.setScalar(b.s)); S.birds.setMatrixAt(i, m4);
+    S.flap.array[i] = G.lerp(Math.sin(t * b.f + b.p * 9) * .75, .16, glide);
+  }); S.birds.instanceMatrix.needsUpdate = S.flap.needsUpdate = true;
+}
 
 // ---- Trees: a trunk and a few hundred leaf cards ----
 const flatNormals = f => f.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
 function sway(mat, amt) {
   mat.onBeforeCompile = s => {
-    s.uniforms.uTime = U.uTime; s.uniforms.uWind = U.uWind;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec2 uWind;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    for (const k of ['uTime', 'uWind', 'uNoise', 'uDull', 'uCover']) s.uniforms[k] = U[k];
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime,uDull,uCover; uniform vec2 uWind; uniform sampler2D uNoise;\n' + CLOUD).replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
-      { vec3 o=instanceMatrix[3].xyz; float f=sin(uTime*1.7+o.x*.6+o.z*.4+position.y*.8)+.5*sin(uTime*4.1+position.x*3.+o.x); transformed.xz+=uWind*f*${amt}; }
+      { vec3 o=instanceMatrix[3].xyz; float f=sin(uTime*1.7+o.x*.6+o.z*.4+position.y*.8)+.5*sin(uTime*4.1+position.x*3.+o.x); float gust=.45+1.1*smoothstep(-.3,1.,sin(uTime*.55-dot(o.xz,uWind)*.05)+.5*sin(uTime*.23+o.x*.02)); transformed.xz+=uWind*(f*.8+.7)*gust*${amt};
+        vColor.rgb*=mix(vec3(1.),vec3(.52,.58,.68),cloudy(o.xz)); }
       #endif`);
     s.fragmentShader = flatNormals(s.fragmentShader);
   };
@@ -397,7 +468,8 @@ S.render = (dt, wind) => {
   const sp = Math.hypot(wind.x, wind.z), blow = G.clamp(sp / 6, .12, 1); S.flag.rotation.y = Math.atan2(-wind.z, wind.x || 1e-6); const fp = S.flag.geometry.attributes.position;
   for (let i = 0; i < fp.count; i++) { const u = (i % 11) / 10; fp.setZ(i, Math.sin(u * 7 - t * (4 + sp)) * .05 * u * (.5 + blow)); fp.setX(i, u * .55 * (.35 + .65 * blow)); fp.setY(i, (.5 - Math.floor(i / 11) / 4) * .36 - u * u * .3 * (1 - blow)); } fp.needsUpdate = true; S.flag.geometry.computeVertexNormals();
   const f = S.focus || b; S.sun.target.position.copy(f); S.sun.position.copy(f).addScaledVector(U.uSun.value, 30);
-  U.uWind.value.set(wind.x / 5 || .3, wind.z / 5 || .2);
+  if (wind.x || wind.z) U.uWind.value.set(wind.x / 5, wind.z / 5); else U.uWind.value.set(.3, .2);
+  AIR[0] = S.retro ? 0 : S.mood.mist; flyBirds(t); S.birds.visible = !S.retro;
   if (S.aim.visible) { const a = S.aim.position, q = c.position.distanceTo(a); S.ring.scale.setScalar(Math.max(.25, q * .011)); S.beam.scale.set(q * px * 1.6, Math.max(1.5, q * .05), 1); S.beam.rotation.y = Math.atan2(c.position.x - a.x, c.position.z - a.z); }
   const tp = S.trail.geometry.attributes.position, P = S.path, n = Math.min(P.length, S.trN); S.trail.visible = n > 1;
   if (n > 1) { for (let i = 0; i < n; i++) { const p = P[i], q = P[Math.min(i + 1, n - 1)], o = P[Math.max(i - 1, 0)]; tmp.set(q.x - o.x, q.y - o.y, q.z - o.z); look.set(p.x - c.position.x, p.y - c.position.y, p.z - c.position.z); const l = look.length(); tmp.cross(look).normalize().multiplyScalar(Math.max(.004, l * px * 1.3) * (i / n * .8 + .2)); tp.setXYZ(i * 2, p.x + tmp.x, p.y + tmp.y, p.z + tmp.z); tp.setXYZ(i * 2 + 1, p.x - tmp.x, p.y - tmp.y, p.z - tmp.z); } tp.needsUpdate = true; S.trail.geometry.setDrawRange(0, (n - 1) * 6); }
