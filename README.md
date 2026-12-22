@@ -21,20 +21,23 @@ Then open http://localhost:8000. three.js and the fonts load from the web, so yo
 
 ## Play
 
-1. **Aim** with the left and right arrows, or drag the view. You can also enlarge the map and tap a spot.
+1. **Aim** with the left and right arrows, or drag the view. A crosshair a few metres ahead shows the line, but not where the ball will land.
 2. **Pick a club** with the up and down arrows. The distance shown is the carry from your lie.
 3. **Hold** Space or the Swing button for the backswing, and **let go** at the power you want.
 4. **Tap** again as the marker crosses the yellow line. Early hooks, late slices. Putts and Novice shots have no snap.
 
 How far you swing sets the tempo. A short backswing comes down slowly, so the snap is easy. Swing past full, into the red, for up to 10% more length: the club comes down fast, the snap is hard to time, and a miss bends more. Novice has no red area, as there is no snap to risk.
 
-**Around the green**, the game hands you a chip when there is a smooth way in: a low shot with a slow swing that lands early and rolls out. The ring shows where to land it. There are three, for short, medium and long, so you can use most of the meter. Over sand, water or long grass you get a wedge instead, and you can always change club.
+**The rangefinder** is the button next to the pin distance. It lifts and zooms the view. Click any spot, the flag or a tree to read its distance from your ball and how far up or down it is. Drag to look around. Tapping the enlarged map measures too.
+
+**Around the green**, the game hands you a chip when there is a smooth way in: a low shot with a slow swing that lands early and rolls out. There are three, for short, medium and long, so you can use most of the meter. Over sand, water or long grass you get a wedge instead, and you can always change club.
 
 You can also tap three times instead of holding: start, power, snap.
 
 | Key | Action |
 | --- | --- |
 | G | Show the slope of the green |
+| R | Rangefinder |
 | V | Enlarge the map |
 | C | Scorecard |
 | M | Sound |

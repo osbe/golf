@@ -24,7 +24,12 @@ body.menu #hud,body.intro #deck,body.intro #meter,body.intro #tools,body.intro #
 #wind,#pinBox{right:14px;padding:6px 14px 6px 8px}
 #wind{top:14px;display:flex;align-items:center;gap:8px;min-width:112px}
 #wind svg{width:42px}#wind circle{fill:var(--deep)}#wind path{fill:var(--yellow)}
-#pinBox{top:76px;min-width:112px;padding-left:14px}
+#pinBox{top:76px;min-width:112px;padding-left:6px;display:flex;align-items:center;gap:10px}
+#bRange{width:44px;padding:0;background:#155640;display:grid;place-items:center}#bRange:hover{background:#1d6d52}#bRange svg{width:28px;fill:none;stroke:#fff;stroke-width:1.8}
+#bRange[aria-pressed=true]{background:var(--yellow)}#bRange[aria-pressed=true] svg{stroke:var(--ink)}
+body.range #view{cursor:crosshair}
+#spot{position:absolute;width:0;height:0;z-index:4}#spot i{position:absolute;width:26px;height:26px;margin:-13px;border:2px solid var(--yellow);border-radius:50%;box-shadow:0 0 4px #000a,inset 0 0 4px #000a}#spot i:after{content:'';position:absolute;inset:9px;border-radius:50%;background:var(--yellow)}
+#spot div{position:absolute;bottom:22px;left:0;transform:translateX(-50%);background:var(--board);color:#fff;border-radius:4px;padding:4px 12px;white-space:nowrap;text-align:center;box-shadow:0 2px 10px #0006}#spot strong{display:block;font-size:26px;line-height:1.1}#spot span{font-size:14px;line-height:1.2;color:var(--soft);display:block}
 #map{position:absolute;left:14px;bottom:14px;height:min(34vh,250px);width:auto;border-radius:4px;box-shadow:0 2px 10px #0005;background:#1d5a72;cursor:zoom-in}
 #map.big{height:min(82vh,calc((100vw - 28px)*2));left:50%;top:9vh;bottom:auto;transform:translateX(-50%);z-index:5;cursor:crosshair}
 #tools{position:absolute;right:14px;top:138px;display:grid;gap:6px;justify-items:end}
@@ -95,5 +100,5 @@ tbody td{background:var(--tile);color:var(--ink)}td.u{color:var(--red)}td.sum{ba
   #setup{padding:20px 18px}.seg button{font-size:16px}
  th,td{font-size:17px;min-width:24px;padding:0 2px}
 }
-@media(max-height:560px){#who{top:14px;left:212px}#tools{top:14px;right:140px;grid-auto-flow:column}#map{height:42vh}#meter{height:46vh}#hint{bottom:88px}}
+@media(max-height:560px){#who{top:14px;left:212px}#tools{top:14px;right:196px;grid-auto-flow:column}#map{height:42vh}#meter{height:46vh}#hint{bottom:88px}}
 @media(prefers-reduced-motion:reduce){#hud,#toast{transition:none}}

@@ -414,9 +414,9 @@ function makeProps() {
   S.peg = new T.Mesh(new T.CylinderGeometry(.006, .003, .05, 8).translate(0, -.025, 0), std('#f1e2c0')); sc.add(S.peg);
   S.marks = [-2.4, 2.4].map(x => { const m = new T.Mesh(new T.SphereGeometry(.075, 16, 12), std('#d3122e')); m.userData.x = x; m.castShadow = true; sc.add(m); return m; });
   S.fx = new T.Group(); sc.add(S.fx);
-  // aim: ring on the ground with a soft upright line
+  // aim: a crosshair on the grass a few metres ahead
   const am = (o, extra) => new T.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:o, depthWrite:false, side:T.DoubleSide, fog:false, ...extra });
-  S.aim = new T.Group(); S.ring = new T.Mesh(new T.RingGeometry(.8, 1, 40).rotateX(-Math.PI / 2), am(.95, { depthTest:false })); S.beam = new T.Mesh(new T.PlaneGeometry(1, 1).translate(0, .5, 0), am(.75)); S.aim.add(S.ring, S.beam); S.fx.add(S.aim);
+  S.aim = new T.Group(); { const m = am(.95, { depthTest:false }); S.aim.add(new T.Mesh(new T.RingGeometry(.2, .245, 40).rotateX(-Math.PI / 2), m)); for (let k = 0; k < 4; k++) S.aim.add(new T.Mesh(new T.PlaneGeometry(.045, .2).translate(0, .25, 0).rotateZ(k * Math.PI / 2).rotateX(-Math.PI / 2), m)); } S.fx.add(S.aim);
   S.pline = new T.Mesh(new T.PlaneGeometry(.018, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), am(.6, { polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-8 })); S.fx.add(S.pline);
   // tracer ribbon
   S.trN = 700; const tg = new T.BufferGeometry(), ti = []; tg.setAttribute('position', new T.BufferAttribute(new Float32Array(S.trN * 6), 3)); for (let i = 0; i < S.trN - 1; i++) ti.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); tg.setIndex(ti);
@@ -457,7 +457,6 @@ S.render = (dt, wind) => {
   const f = S.focus || b; S.sun.target.position.copy(f); S.sun.position.copy(f).addScaledVector(U.uSun.value, 30);
   if (wind.x || wind.z) U.uWind.value.set(wind.x / 5, wind.z / 5); else U.uWind.value.set(.3, .2);
   AIR[0] = S.mood.mist; flyBirds(t);
-  if (S.aim.visible) { const a = S.aim.position, q = c.position.distanceTo(a); S.ring.scale.setScalar(Math.max(S.ring.userData.min || .25, q * .011)); S.beam.scale.set(q * px * 1.6, Math.max(1.5, q * .05), 1); S.beam.rotation.y = Math.atan2(c.position.x - a.x, c.position.z - a.z); }
   const tp = S.trail.geometry.attributes.position, P = S.path, n = Math.min(P.length, S.trN); S.trail.visible = n > 1;
   if (n > 1) { for (let i = 0; i < n; i++) { const p = P[i], q = P[Math.min(i + 1, n - 1)], o = P[Math.max(i - 1, 0)]; tmp.set(q.x - o.x, q.y - o.y, q.z - o.z); look.set(p.x - c.position.x, p.y - c.position.y, p.z - c.position.z); const l = look.length(); tmp.cross(look).normalize().multiplyScalar(Math.max(.004, l * px * 1.3) * (i / n * .8 + .2)); tp.setXYZ(i * 2, p.x + tmp.x, p.y + tmp.y, p.z + tmp.z); tp.setXYZ(i * 2 + 1, p.x - tmp.x, p.y - tmp.y, p.z - tmp.z); } tp.needsUpdate = true; S.trail.geometry.setDrawRange(0, (n - 1) * 6); }
   S.landU.uGrid.value += ((S.showGrid ? 1 : 0) - S.landU.uGrid.value) * Math.min(1, dt * 5); S.beads.count = 0;
