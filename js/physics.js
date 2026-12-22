@@ -43,6 +43,10 @@ G.liePower = (club, surf) => {
   if (surf === 'bunker') k -= club.wood ? .3 : club.wedge ? -.1 : .05;
   return k;
 };
+// Tempo: a short backswing comes down slowly, a swing past full comes down in a rush.
+// The marker falls from the power to the snap line in dur seconds; rate is its speed, 1 at exactly full power.
+G.SNAP = -.18;
+G.tempo = p => { const dur = .95 - .1 * G.smooth(.7, 1, p) - .3 * G.clamp((p - 1) / .1), v = (p - G.SNAP) / dur; return { dur, v, rate:v / ((1 - G.SNAP) / .85) }; };
 // err: -1 early (hook) .. 1 late (slice). dir: heading in radians, 0 is up the hole.
 G.launch = ({ x, z, dir, club, power, err = 0, surf = 'fairway', rnd = () => .5, hole }) => {
   const y = hole.hAt(x, z) + R, lie = G.SURF[surf], wob = () => (rnd() + rnd() + rnd() - 1.5) * 1.3;
@@ -187,7 +191,8 @@ G.think = (hole, ball, wind, rnd, skill) => {  // a computer player's shot
     for (const i of [3, 6, 9]) for (let a = -8; a <= 8; a++) for (const k of [.22, .4, .65]) attempt(G.CLUBS[i], sug.dir + a * .19, k);
   }
   // Off the green, play the best few ideas again with human error and keep the one that holds up.
-  if (surf !== 'green') { best = { v:99 }; for (const o of ideas.sort((a, b) => a.v - b.v).slice(0, 6)) { let v = 0; for (let k = 0; k < 6; k++) { const r = G.rng(k * 13 + 3); v += value({ club:o.club, dir:o.dir + n(r) * wide, power:G.clamp(o.power * (1 + n(r) * .06), .02, 1.05), err:n(r) * .45 }, r) / 6; } if (v < best.v) best = { ...o, v }; } }
-  return { ...best, club:best.club || sug.club, dir:(best.dir ?? sug.dir) + n(rnd) * wide, power:G.clamp((best.power ?? .8) * (1 + n(rnd) * .06), .02, 1.05), err:n(rnd) * .45 };
+  if (surf !== 'green') { best = { v:99 }; for (const o of ideas.sort((a, b) => a.v - b.v).slice(0, 6)) { let v = 0; for (let k = 0; k < 6; k++) { const r = G.rng(k * 13 + 3); v += value({ club:o.club, dir:o.dir + n(r) * wide, power:G.clamp(o.power * (1 + n(r) * .06), .02, 1.05), err:n(r) * .45 * G.tempo(o.power).rate }, r) / 6; } if (v < best.v) best = { ...o, v }; } }
+  const power = G.clamp((best.power ?? .8) * (1 + n(rnd) * .06), .02, 1.05);
+  return { ...best, club:best.club || sug.club, dir:(best.dir ?? sug.dir) + n(rnd) * wide, power, err:G.clamp(n(rnd) * .45 * G.tempo(power).rate, -1, 1) };
 };
 }

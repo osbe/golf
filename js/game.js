@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), S = G.scene, Go = G.golfer, body = document.body;
 const { clamp, lerp, smooth, dist } = G, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const store = { get:k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set:(k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
-const LEVELS = [['Novice', 'No wind, and every shot flies straight. The blue tick shows the power that reaches the pin.', 0], ['Amateur', 'Snap timing matters: early hooks, late slices. No wind.', .2], ['Professional', 'Wind that changes from hole to hole, and a tight snap.', .135]];
+const LEVELS = [['Novice', 'No wind, and every shot flies straight. The blue tick shows the power that reaches the pin.', 0], ['Amateur', 'Snap timing matters: early hooks, late slices. Swing into the red for extra length, but it comes down fast. No wind.', .2], ['Professional', 'Wind that changes from hole to hole, and a tight snap.', .135]];
 const ROUNDS = [['18 holes', 0, 18], ['Front 9', 0, 9], ['Back 9', 9, 18], ['One hole', 0, 1]];
 const set = Object.assign({ names:['Player 1', 'Player 2', 'Player 3', 'Player 4'], kinds:['human', 'off', 'off', 'off'], level:0, course:0, tee:1, round:0, one:0, units:'yd', sound:1, qual:matchMedia('(pointer:coarse)').matches ? 1 : 2 }, store.get('islands-settings'));
 const course = () => G.COURSES[(R ? R.course : set.course) || 0];
@@ -86,9 +86,9 @@ const hud = () => {
   $('clubN').textContent = club.name; const r = club.putter ? club.range : reach(), lie = G.liePower(club, surf); $('clubD').textContent = club.putter ? near(r) + ' at full' : D(r) + (lie < .99 ? `, ${Math.round(lie * 100)}%` : ' carry');
   for (let i = 1; i < 5; i++) $('t' + i).textContent = club.putter ? near(r * i / 4) : D(r * i / 4);
   const pin = club.putter ? (d + clamp(up * 11, -d * .5, d) + .3) / club.range : d / r; $('mPin').hidden = !(R.level === 0 && pin < 1.08); $('mPin').style.bottom = pct(pin);
-  $('mSnap').hidden = $('tS').hidden = !!club.putter || R.level === 0; const q = [.3, .115, .075][R.level]; $('mSnap').style.bottom = pct(SN); $('mSnap').style.height = q / 1.37 * 100 * .5 + '%';
+  $('mSnap').hidden = $('tS').hidden = !!club.putter || R.level === 0; $('mSnap').style.bottom = pct(SN); $('mSnap').style.height = 2 * PURE * LEVELS[R.level][2] * G.tempo(1).v / 1.37 * 100 + '%'; $('mOver').hidden = !!club.putter || R.level === 0;
 };
-const SN = -.18, pct = v => (v + .25) / 1.37 * 100 + '%';
+const SN = G.SNAP, PURE = .17, pct = v => (v + .25) / 1.37 * 100 + '%';
 const aimHud = () => {
   const off = Math.atan2(Math.sin(dir - G.heading(P.ball, hole.pin)), Math.cos(dir - G.heading(P.ball, hole.pin))), a = Math.abs(off * 57.3); $('aimD').textContent = a < .1 ? 'At pin' : a.toFixed(1) + '° ' + (off < 0 ? 'left' : 'right');
   $('arrow').setAttribute('transform', `rotate(${(Math.atan2(wind.x, -wind.z) - dir) * 57.296})`);
@@ -158,7 +158,7 @@ $('card').addEventListener('close', () => { if (cardMode === 'next') begin(); el
 $('cardGo').onclick = () => $('card').close();
 
 // ---- Swing ----
-const mark = v => { $('mMark').style.bottom = pct(v); $('mFill').style.height = Math.max(0, v) / 1.37 * 100 + '%'; };
+const mark = v => { $('meter').classList.toggle('over', (phase === 'back' ? v : phase === 'down' ? sw.power : 0) > 1 && !$('mOver').hidden); $('mMark').style.bottom = pct(v); $('mFill').style.height = Math.max(0, v) / 1.37 * 100 + '%'; };
 const meterSet = v => { $('mSet').hidden = v == null; if (v != null) $('mSet').style.bottom = pct(v); };
 const press = () => {
   G.audio.start();
@@ -170,14 +170,16 @@ const press = () => {
 };
 const release = () => { if (phase === 'back' && held && !P.cpu) { if (t > .16) strike0(); else held = false; } held = false; };
 const powerAt = q => { const k = q / (club.putter ? 1.5 : 1.25); return k < 1 ? k ** 1.35 : k; };
-const strike0 = () => { const p = clamp(powerAt(t), .01, 1.1); sw = { power:p, dur:club.putter ? .3 + .25 * p : .5 + .35 * p, err:P.cpu ? P.plan.err : club.putter || R.level === 0 ? 0 : null }; if (R.level === 0 && !P.cpu) sw.tap = false; meterSet(p); phase = 'down'; t = 0; };
-const snapErr = () => { const e = (t - sw.dur) / LEVELS[R.level][2]; return Math.abs(e) < .13 ? 0 : clamp(e - Math.sign(e) * .1, -1, 1); };
+const strike0 = () => { const p = clamp(powerAt(t), .01, 1.1); sw = { power:p, ...tempo(p), err:P.cpu ? P.plan.err : club.putter || R.level === 0 ? 0 : null }; if (R.level === 0 && !P.cpu) sw.tap = false; meterSet(p); phase = 'down'; t = 0; };
+const tempo = p => club.putter ? { dur:.3 + .25 * p, rate:1, win:1 } : (q => ({ dur:q.dur, rate:q.rate, win:LEVELS[R.level][2] / Math.max(.3, q.rate) }))(G.tempo(p));   // win: seconds from pure to a full hook or slice
+const snapErr = () => { // the tap is timed between frames, as a fast swing leaves only a frame or two
+  const e = (t + (G.debug.manual ? 0 : Math.min(.05, (performance.now() - clock) / 1000)) - sw.dur) / sw.win; return Math.abs(e) < PURE ? 0 : clamp(e - Math.sign(e) * (PURE - .03), -1, 1); };
 const hit = () => {
   const power = sw.power, err = sw.err ?? 1, rnd = R.level === 0 && !P.cpu ? () => .5 : Math.random;
   st = G.launch({ ...P.ball, dir, club, power, err, surf, hole, rnd }); st.y = S.ball.position.y; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
   S.focus = V(st.x, st.y, st.z); const a = G.audio, v = clamp(.35 + power * .7);
   if (club.putter) a.play('putt', power); else if (surf === 'bunker') { a.play('sand', v); S.burst({ ...st, fx:Math.sin(dir) * 2, fz:-Math.cos(dir) * 2 }, 'sand', 1.1); } else { a.play(club.wood ? 'wood' : 'iron', v); if (!club.wood && surf !== 'tee' || surf === 'deep') S.burst({ ...st, fx:Math.sin(dir) * 3 * power, fz:-Math.cos(dir) * 3 * power }, 'turf', .8 * power + .2); }
-  if (R.level && !P.cpu && !club.putter) { const e = sw.err ?? 1; toast(e === 0 ? 'Pure' : (Math.abs(e) < .35 ? 'Slight ' : '') + (e < 0 ? 'hook' : 'slice'), 0, 1100); }
+  if (R.level && !P.cpu && !club.putter) { const e = err, over = power > 1; toast((e === 0 ? over ? 'Crushed it!' : 'Pure' : (over ? 'Overswung, ' : '') + (Math.abs(e) < .35 ? over ? 'slight ' : 'Slight ' : '') + (e < 0 ? 'hook' : 'slice')).replace(/^./, c => c.toUpperCase()), 0, 1300); }
   $('hint').textContent = ''; thru = 0;
 };
 let thru = 0;
@@ -187,24 +189,25 @@ const events = () => { for (const e of st.ev.splice(0)) { const a = G.audio, s =
   else if (e.type === 'splash') { a.play('splash'); S.burst(e, 'water', 1.6); S.ball.visible = false; } else if (e.type === 'leaves') a.play('leaves'); else if (e.type === 'wood') a.play('trunk'); else if (e.type === 'pin') { a.play('pin'); toast('Off the flagstick!'); } else if (e.type === 'cup') { a.play('cup'); S.ball.visible = false; } else if (e.type === 'lip') toast('Lipped out'); } };
 
 const keys = {}; let aimV = 0;
+let clock = 0;
 const update = dt => {
-  t += dt;
+  t += dt; clock = performance.now();
   if (phase === 'aim') {
     Go.pose('idle', 0, 0, t);
     const k = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
     if (k && !P.cpu) { aimV = Math.min(1, aimV + dt * 1.3); dir += k * dt * (club.putter ? .02 + .22 * aimV : .03 + .45 * aimV); aimHud(); } else aimV = 0;
     if (P.cpu && P.plan) { const d = P.plan.dir - dir; if (Math.abs(d) > .001) { dir += clamp(d, -dt * .3, dt * .3); aimHud(); } else if (t > 1.8) { phase = 'back'; t = 0; } }
   } else if (phase === 'back') {
-    const p = powerAt(t), full = 1.1; mark(Math.min(p, full)); Go.pose('back', Math.min(p, 1.02));
+    const p = powerAt(t), full = 1.1; mark(Math.min(p, full)); Go.pose('back', Math.min(p, 1.08));
     if (P.cpu ? p >= P.plan.power : p >= full) { if (P.cpu) t = 0, strikeCPU(); else strike0(); held = false; }
   } else if (phase === 'down') {
     const w = t / sw.dur; mark(club.putter ? Math.max(0, lerp(sw.power, 0, w)) : lerp(sw.power, SN, Math.min(w, 1.22)));
-    const real = club.putter ? sw.dur : Math.min(.3, sw.dur * .55), u = Math.min(1.02, sw.power), q = clamp((t - (sw.dur - real)) / real);
+    const real = club.putter ? sw.dur : Math.min(.34, .3 / Math.sqrt(sw.rate), sw.dur * .55), u = Math.min(1.08, sw.power), q = clamp((t - (sw.dur - real)) / real);
     if (w < 1) Go.pose('down', u, q); else { sw.done = true; Go.pose('thru', u, clamp((t - sw.dur) / .75)); }
     if (!sw.wh && q > .25 && !club.putter) { sw.wh = 1; G.audio.play('whoosh', clamp(sw.power + .2)); }
-    if (w >= 1 && (sw.err != null || t > sw.dur + LEVELS[R.level][2])) { const o = t - sw.dur; hit(); thru = o; }
+    if (w >= 1 && (sw.err != null || t > sw.dur + Math.min(sw.win, .4))) { if (sw.err == null) sw.err = snapErr(); const o = t - sw.dur; hit(); thru = o; }
   } else if (phase === 'flight' || phase === 'rest') {
-    thru += dt; Go.pose('thru', Math.min(1.02, sw.power), clamp(thru / (club.putter ? .5 : .75)));
+    thru += dt; Go.pose('thru', Math.min(1.08, sw.power), clamp(thru / (club.putter ? .5 : .75)));
     if (phase === 'flight') {
       acc += dt * (held && t > .8 ? 4 : 1); const h = 1 / 240;
       while (acc > h && (st.mode === 'air' || st.mode === 'roll')) { G.step(st, h, hole, wind, Math.random, R.level === 0); acc -= h; if (st.t * 240 % (st.putt ? 12 : 4) < 1 && S.path.length < 690) S.path.push({ x:st.x, y:st.y, z:st.z }); }
@@ -214,7 +217,7 @@ const update = dt => {
   }
 };
 let mapN = 0;
-const strikeCPU = () => { sw = { power:P.plan.power, dur:club.putter ? .4 : .5 + .35 * P.plan.power, err:P.plan.err }; P.plan = null; meterSet(sw.power); phase = 'down'; };
+const strikeCPU = () => { sw = { power:P.plan.power, ...tempo(P.plan.power), err:P.plan.err }; P.plan = null; meterSet(sw.power); phase = 'down'; };
 
 // ---- Input ----
 const typing = e => /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || phase === 'menu' || $('card').open;

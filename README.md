@@ -26,6 +26,8 @@ Then open http://localhost:8000. three.js and the fonts load from the web, so yo
 3. **Hold** Space or the Swing button for the backswing, and **let go** at the power you want.
 4. **Tap** again as the marker crosses the yellow line. Early hooks, late slices. Putts and Novice shots have no snap.
 
+How far you swing sets the tempo. A short backswing comes down slowly, so the snap is easy. Swing past full, into the red, for up to 10% more length: the club comes down fast, the snap is hard to time, and a miss bends more. Novice has no red area, as there is no snap to risk.
+
 You can also tap three times instead of holding: start, power, snap.
 
 | Key | Action |

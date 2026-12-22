@@ -42,6 +42,7 @@ body.wait .step,body.wait #swing{opacity:.45}body.wait .step button{pointer-even
 #meter{position:absolute;right:68px;bottom:14px;width:30px;height:min(46vh,360px);background:var(--deep);border:3px solid var(--board);border-radius:4px;box-shadow:0 2px 10px #0005}
 #meter i{position:absolute;left:0;right:0}
 #mFill{bottom:18.25%;height:0;background:linear-gradient(#fff,#cfe0d2)}
+#mOver{top:0;bottom:calc(1.25/1.37*100%);background:var(--red,#d3122e);opacity:.75}#meter.over #mFill{background:#d3122e}#meter.over{border-color:#d3122e}
 #mSnap{background:var(--yellow);opacity:.95;transform:translateY(50%)}
 #mSet,#mMark,#mPin{height:4px;transform:translateY(50%)}
 #mSet{background:var(--red)}#mMark{background:var(--red);left:-7px!important;right:-7px!important;height:5px}
