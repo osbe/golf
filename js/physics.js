@@ -34,12 +34,27 @@ const shoot = (c, k) => {           // still-air carry on flat ground
   do air(s, .01); while (s.y > 0 || s.vy > 0);
   return -s.z;
 };
-for (const c of G.CLUBS) {          // table so that half power is half the distance
+
+const table = (go, full) => {        // so that half power is half the distance
+  const tab = [0]; for (let p = 1; p <= 11; p++) { let a = 0, b = 1.2; for (let i = 0; i < 13; i++) { const m = (a + b) / 2; go(m) < full * p / 10 ? a = m : b = m; } tab.push(a); } return tab;
+};
+const factor = (tab, p) => { const q = G.clamp(p, 0, 1.0999) * 10, i = Math.floor(q); return G.lerp(tab[i], tab[i + 1], q - i); };
+for (const c of G.CLUBS) {
   c.touch = !!(c.chip || c.splash); if (c.putter || c.touch) { c.carry = c.range; continue; }
-  c.carry = shoot(c, 1); c.tab = [0];
-  for (let p = 1; p <= 11; p++) { let a = 0, b = 1.2; for (let i = 0; i < 13; i++) { const m = (a + b) / 2; shoot(c, m) < c.carry * p / 10 ? a = m : b = m; } c.tab.push(a); }
+  c.carry = shoot(c, 1); c.tab = table(k => shoot(c, k), c.carry);
 }
-const factor = (c, p) => { const q = G.clamp(p, 0, 1.0999) * 10, i = Math.floor(q); return G.lerp(c.tab[i], c.tab[i + 1], q - i); };
+
+// Shaped shots. curve: -1 draw (bends left) .. 1 fade (bends right). height: -1 low .. 1 high.
+const BEND = .4, LOFT = [.72, 1, 1.24], SPIN = [.8, 1, 1.08], PACE = [.96, 1, .97];
+const shaped = (c, curve, height, k, up, spin) => {   // a still-air flight that starts straight: how far it carries and how far round it bends
+  const w = spin * k, tilt = curve * BEND, v = c.v * k, s = { x:0, y:0, y0:0, z:0, vx:0, vy:v * Math.sin(up), vz:-v * Math.cos(up), wx:Math.cos(tilt) * w, wy:-Math.sin(tilt) * w, wz:0 };
+  do air(s, .01); while (s.y > 0 || s.vy > 0); return { carry:Math.hypot(s.x, s.z), turn:Math.atan2(s.x, -s.z) };
+};
+G.shape = (c, curve = 0, height = 0) => {             // the same at full power: carry in metres, and the angle it starts off the line
+  if (c.putter || c.touch || !curve && !height) return { carry:c.carry, start:0, tab:c.tab }; const m = c.shapes ??= {}, id = curve + ',' + height;
+  if (!m[id]) { const go = k => shaped(c, curve, height, k * PACE[height + 1], c.a * LOFT[height + 1], c.spin * SPIN[height + 1]), q = go(1); m[id] = { carry:q.carry, start:-q.turn, tab:table(k => go(k).carry, q.carry) }; }
+  return m[id];
+};
 
 G.liePower = (club, surf) => {
   let k = G.SURF[surf].pow; if (club.putter) return k;
@@ -54,19 +69,21 @@ G.liePower = (club, surf) => {
 G.SNAP = -.18;
 G.tempo = p => { const dur = .95 - .1 * G.smooth(.7, 1, p) - .3 * G.clamp((p - 1) / .1), v = (p - G.SNAP) / dur; return { dur, v, rate:v / ((1 - G.SNAP) / .85) }; };
 // err: -1 early (hook) .. 1 late (slice). dir: heading in radians, 0 is up the hole.
-G.launch = ({ x, z, dir, club, power, err = 0, surf = 'fairway', rnd = () => .5, hole }) => {
+G.launch = ({ x, z, dir, club, power, err = 0, curve = 0, height = 0, surf = 'fairway', rnd = () => .5, hole }) => {
   const y = hole.hAt(x, z) + R, lie = G.SURF[surf], wob = () => (rnd() + rnd() + rnd() - 1.5) * 1.3;
   const s = { x, y, z, y0:y, t:0, mode:'air', wx:0, wy:0, wz:0, ev:[], dry:{ x, z }, x0:x, z0:z, putt:!!club.putter };
   if (club.putter) {
     const d = club.range * power * (1 + wob() * .012), v = Math.sqrt(2 * G.SURF.green.roll * d), a = dir + err * .02;
     return Object.assign(s, { mode:'roll', vx:Math.sin(a) * v, vz:-Math.cos(a) * v, vy:0 });
   }
-  const over = club.touch ? 0 : Math.max(0, power - 1); let k = factor(club, power * G.liePower(club, surf) * (1 + wob() * lie.var)) * (club.splash ? 1 : 1 - .04 * err * err), low = 0;
+  if (club.touch) curve = height = 0;
+  const over = club.touch ? 0 : Math.max(0, power - 1); let k = factor(G.shape(club, curve, height).tab, power * G.liePower(club, surf) * (1 + wob() * lie.var)) * (club.splash ? 1 : 1 - .04 * err * err), low = 0;
   if (club.splash) { k *= Math.sqrt(err < 0 ? 1 + .6 * err : 1 + .4 * err); low = Math.max(0, err) * .4; err *= .25; }   // too early digs in behind the ball: heavy, short. Too late takes no sand: thin, low and long
   err *= 1 + over * 7;
-  const a = dir + err * .075 + wob() * lie.var * .5, v = club.v * k, up = club.a * (club.splash ? 1 - low : surf === 'bunker' ? 1.12 : 1);
+  k *= PACE[height + 1]; const v = club.v * k, up = club.a * (club.splash ? 1 - low : surf === 'bunker' ? 1.12 : 1) * LOFT[height + 1], spin = club.spin * SPIN[height + 1] * lie.spin;
+  const a = dir + err * .075 + wob() * lie.var * .5 - (curve && shaped(club, curve, height, k, up, spin).turn);   // a draw or a fade starts beside the line and bends back to it
   s.vx = Math.sin(a) * Math.cos(up) * v; s.vz = -Math.cos(a) * Math.cos(up) * v; s.vy = Math.sin(up) * v;
-  const w = club.spin * k * lie.spin, tilt = err * .42;   // tilted spin axis bends the flight
+  const w = spin * k, tilt = err * .42 + curve * BEND;   // tilted spin axis bends the flight
   s.wx = Math.cos(a) * Math.cos(tilt) * w; s.wz = Math.sin(a) * Math.cos(tilt) * w; s.wy = -Math.sin(tilt) * w;
   return s;
 };

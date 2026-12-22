@@ -28,6 +28,8 @@ Then open http://localhost:8000. three.js and the fonts load from the web, so yo
 
 How far you swing sets the tempo. A short backswing comes down slowly, so the snap is easy. Swing past full, into the red, for up to 10% more length: the club comes down fast, the snap is hard to time, and a miss bends more. Novice has no red area, as there is no snap to risk.
 
+**Shape the shot** with the Shape button, or A and D for a draw (bends left) or a fade (bends right), and W and S for a higher or lower ball. A bent shot starts beside your line and comes back to it, so aim where you want it to land: a driver swings about 8 metres wide on the way. Low shots fly under branches and wind and roll more, high shots stop faster. All of them have a smaller snap area. Every shot starts out straight, and chips, splashes and putts can't be shaped.
+
 **The rangefinder** is the button next to the pin distance. It lifts and zooms the view. Click any spot, the flag or a tree to read its distance from your ball and how far up or down it is. Drag to look around. Tapping the enlarged map measures too.
 
 The pins move every round, anywhere a real greenkeeper would cut them: at least four paces from the edge of the green, five from sand, and on fairly level ground.
@@ -42,6 +44,8 @@ You can also tap three times instead of holding: start, power, snap.
 
 | Key | Action |
 | --- | --- |
+| A, D | Draw, fade |
+| W, S | Higher, lower |
 | G | Show the slope of the green |
 | R | Rangefinder |
 | V | Enlarge the map |

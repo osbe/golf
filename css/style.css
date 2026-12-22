@@ -40,9 +40,14 @@ body.range #view{cursor:crosshair}
 #aimBox{grid-template-columns:44px 78px 44px}
 .step button{font-size:28px;line-height:1;padding:0;background:#155640;color:#fff;height:100%}
 .step button:hover{background:#1d6d52}
+#hud #bShape{width:84px;padding:4px;background:#155640;color:#fff;line-height:1.1}#hud #bShape:hover{background:#1d6d52}#bShape i{display:none}#bShape:disabled{opacity:.45}
+#hud #bShape.on{background:var(--yellow);color:var(--ink)}#hud #bShape.on span{color:var(--ink)}
+#bShape svg,#shapes svg{width:32px;height:32px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#shapes{position:absolute;right:0;bottom:calc(100% + 8px);display:grid;grid-template-columns:auto repeat(3,64px);gap:6px;align-items:center;padding:8px 10px 10px;background:var(--board);border-radius:4px;box-shadow:0 2px 10px #0006;text-align:center;z-index:4}
+#hud #shapes span{font-size:16px;color:#fff}#shapes button{height:48px;padding:0;background:#155640;color:#fff}#shapes button:hover{background:#1d6d52}#shapes [aria-pressed=true],#shapes [aria-pressed=true]:hover{background:var(--yellow);color:var(--ink)}
 #swing{background:var(--red);color:#fff;font-size:24px;min-width:112px;min-height:58px;touch-action:none}
 #swing:hover{background:#d8193a}
-body.wait .step,body.wait #swing{opacity:.45}body.wait .step button{pointer-events:none}
+body.wait .step,body.wait #swing,body.wait #bShape{opacity:.45}body.wait .step button{pointer-events:none}
 
 #meter{position:absolute;right:68px;bottom:14px;width:30px;height:min(46vh,360px);background:var(--deep);border:3px solid var(--board);border-radius:4px;box-shadow:0 2px 10px #0005}
 #meter i{position:absolute;left:0;right:0}
@@ -89,10 +94,14 @@ tbody td{background:var(--tile);color:var(--ink)}td.u{color:var(--red)}td.sum{ba
 #cardGo{width:100%;background:var(--red);color:#fff;font-size:22px}
 #fail{position:fixed;inset:auto 16px 16px;background:var(--tile);padding:16px;border-radius:4px;margin:0}
 
+@media(min-width:821px) and (max-width:1020px){
+  #hud #deck{gap:6px}.step{grid-template-columns:40px 112px 40px}#aimBox{grid-template-columns:40px 72px 40px}#swing{min-width:92px}
+  #hud #bShape{width:46px}#bShape i{display:block}#hud #bShape strong,#hud #bShape span{display:none}
+}
 @media(max-width:820px){
   #hint{bottom:auto;top:140px;left:12px;right:96px;width:auto;transform:none;text-align:left}
   #hud #deck{flex-wrap:wrap;width:calc(100vw - 28px);max-width:440px;justify-content:space-between}
-  #swing{order:-1;flex:1 0 100%}.step{grid-template-columns:44px minmax(0,1fr) 44px;flex:1.2}.step span{white-space:nowrap}#aimBox{grid-template-columns:44px minmax(0,1fr) 44px;flex:1}
+  #swing{order:-1;flex:1 0 calc(100% - 92px)}#bShape{order:-2}#shapes{right:auto;left:0;grid-template-columns:auto repeat(3,54px)}.step{grid-template-columns:44px minmax(0,1fr) 44px;flex:1.2}.step span{white-space:nowrap}#aimBox{grid-template-columns:44px minmax(0,1fr) 44px;flex:1}
   .step button{height:46px}#hud .step strong{font-size:18px}
   #map{bottom:158px;height:min(17vh,150px)}#meter{bottom:158px;right:66px;height:min(34vh,280px)}
 }
