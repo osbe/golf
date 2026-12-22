@@ -172,8 +172,11 @@ const release = () => { if (phase === 'back' && held && !P.cpu) { if (t > .16) s
 const powerAt = q => { const k = q / (club.putter ? 1.5 : 1.25); return k < 1 ? k ** 1.35 : k; };
 const strike0 = () => { const p = clamp(powerAt(t), .01, 1.1); sw = { power:p, ...tempo(p), err:P.cpu ? P.plan.err : club.putter || R.level === 0 ? 0 : null }; if (R.level === 0 && !P.cpu) sw.tap = false; meterSet(p); phase = 'down'; t = 0; };
 const tempo = p => club.putter ? { dur:.3 + .25 * p, rate:1, win:1 } : (q => ({ dur:q.dur, rate:q.rate, win:LEVELS[R.level][2] / Math.max(.3, q.rate) }))(G.tempo(p));   // win: seconds from pure to a full hook or slice
-const snapErr = () => { // the tap is timed between frames, as a fast swing leaves only a frame or two
-  const e = (t + (G.debug.manual ? 0 : Math.min(.05, (performance.now() - clock) / 1000)) - sw.dur) / sw.win; return Math.abs(e) < PURE ? 0 : clamp(e - Math.sign(e) * (PURE - .03), -1, 1); };
+const SEEN = .03;   // a frame is on the screen about this long after it is worked out
+const barAt = q => Math.max(-.25, lerp(sw.power, SN, q / sw.dur));
+const snapErr = () => { // judge the tap against the bar as the player saw it, and leave the bar there
+  const q = Math.max(0, t + (G.debug.manual ? 0 : Math.min(.05, (performance.now() - clock) / 1000) - SEEN)), e = (q - sw.dur) / sw.win; mark(sw.at = barAt(q));
+  return Math.abs(e) < PURE + .03 ? 0 : clamp(e - Math.sign(e) * PURE, -1, 1); };   // touching the yellow counts
 const hit = () => {
   const power = sw.power, err = sw.err ?? 1, rnd = R.level === 0 && !P.cpu ? () => .5 : Math.random;
   st = G.launch({ ...P.ball, dir, club, power, err, surf, hole, rnd }); st.y = S.ball.position.y; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
@@ -201,7 +204,7 @@ const update = dt => {
     const p = powerAt(t), full = 1.1; mark(Math.min(p, full)); Go.pose('back', Math.min(p, 1.08));
     if (P.cpu ? p >= P.plan.power : p >= full) { if (P.cpu) t = 0, strikeCPU(); else strike0(); held = false; }
   } else if (phase === 'down') {
-    const w = t / sw.dur; mark(club.putter ? Math.max(0, lerp(sw.power, 0, w)) : lerp(sw.power, SN, Math.min(w, 1.22)));
+    const w = t / sw.dur; mark(club.putter ? Math.max(0, lerp(sw.power, 0, w)) : sw.at ?? barAt(t));
     const real = club.putter ? sw.dur : Math.min(.34, .3 / Math.sqrt(sw.rate), sw.dur * .55), u = Math.min(1.08, sw.power), q = clamp((t - (sw.dur - real)) / real);
     if (w < 1) Go.pose('down', u, q); else { sw.done = true; Go.pose('thru', u, clamp((t - sw.dur) / .75)); }
     if (!sw.wh && q > .25 && !club.putter) { sw.wh = 1; G.audio.play('whoosh', clamp(sw.power + .2)); }
