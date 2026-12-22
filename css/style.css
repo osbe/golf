@@ -54,6 +54,7 @@ body.wait .step,body.wait #swing{opacity:.45}body.wait .step button{pointer-even
 #mSet{background:var(--red)}#mMark{background:var(--red);left:-7px!important;right:-7px!important;height:5px}
 #mPin{background:#49a3ff;left:-7px!important}
 #meter span{position:absolute;left:36px;bottom:calc((var(--p) + .25)/1.37*100%);transform:translateY(50%);color:#fff;font-size:16px;line-height:1;text-shadow:0 1px 3px #000,0 0 6px #0008;white-space:nowrap}
+#carry{position:absolute;width:0;height:0}#carry div{position:absolute;bottom:6px;left:0;transform:translateX(-50%);color:#fff;text-align:center;white-space:nowrap;text-shadow:0 1px 4px #000,0 0 10px #000a}#carry strong{display:block;font-size:34px;line-height:1}#carry span{display:block;font-size:16px;line-height:1.1}
 #toast{position:absolute;left:50%;top:21%;transform:translate(-50%,-8px);margin:0;padding:8px 20px;background:var(--tile);color:var(--ink);border-radius:3px;box-shadow:0 3px 16px #0006;font:600 28px/1.15 'Barlow Condensed',sans-serif;text-align:center;opacity:0;transition:.25s;max-width:min(88vw,560px)}
 #toast.on{opacity:1;transform:translate(-50%,0)}#toast.red{background:var(--red);color:#fff}
 #hint{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);margin:0;color:#fff;text-shadow:0 1px 4px #000,0 0 8px #0007;text-align:center;width:min(76vw,520px)}

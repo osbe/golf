@@ -26,6 +26,7 @@ const behind = () => {
   cam.tp.set(x, Math.max(h, hole.hAt(x, z)) + (club.putter ? 1.45 : 1.72), z); const g = club.putter ? hole.hAt(...ahead(b, 6)) : h; cam.tl.set(u, h + (tall ? -1.4 : -.35) - (cam.tp.y - h - (club.putter ? 1.45 : 1.72)) * 2.2 + clamp((g - h) * 1.5, -1, 1), v);
 };
 const snap = () => { cam.p.copy(cam.tp); cam.l.copy(cam.tl); };
+let carry = null;                   // where a drive on a par 4 or 5 first came down: its distance stands there for a moment
 const film = dt => {
   if (phase === 'menu' || phase === 'intro') {
     const g = hole.pin; if (phase === 'menu') { const a = t * .025 + 2.3, r = 62; cam.p.set(g.x + Math.sin(a) * r, g.y + (hole.site ? 30 : 13) + 3 * Math.sin(t * .05), g.z + Math.cos(a) * r); cam.l.set(g.x + Math.sin(a + 1.75) * 12, g.y + 2, g.z + Math.cos(a + 1.75) * 12); }
@@ -51,6 +52,8 @@ const film = dt => {
     const f = Math.max(hole.level(cam.p.x, cam.p.z), hole.hAt(cam.p.x, cam.p.z)) + .6; if (cam.p.y < f) cam.p.y = f;
   }
   S.cam.position.copy(cam.p); S.cam.up.set(0, 1, 0); S.cam.lookAt(cam.l);
+  if (carry) { const e = $('carry'), v = V(carry.x, carry.y + .5, carry.z).project((S.cam.updateMatrixWorld(), S.cam)), a = clamp(carry.t / .15) * (1 - smooth(1.2, 2.2, carry.t)) * smooth(1, .7, Math.abs(v.x)) * smooth(-.75, -.45, v.y); carry.t += dt;
+    if (carry.t > 2.2 || !['flight', 'rest'].includes(phase)) carry = null; e.hidden = !carry || v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1; e.style.opacity = a; e.style.left = (v.x + 1) * 50 + '%'; e.style.top = (1 - v.y) * 50 + '%'; }
   const z = rf ? 1.7 : 1; if (S.cam.zoom !== z) { S.cam.zoom = Math.abs(S.cam.zoom - z) < .005 ? z : lerp(S.cam.zoom, z, 1 - Math.exp(-dt * 7)); S.cam.updateProjectionMatrix(); }
   if (rf) { const e = $('spot'), on = !!spot, v = on && V(spot.x, spot.y, spot.z).project((S.cam.updateMatrixWorld(), S.cam)); e.hidden = !on || v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1; if (on) { e.style.left = (v.x + 1) * 50 + '%'; e.style.top = (1 - v.y) * 50 + '%'; } }
 };
@@ -219,7 +222,7 @@ const snapErr = () => { // judge the tap against the bar as the player saw it, a
 const hit = () => {
   thru = Math.max(0, t - sw.dur);   // a late tap must not start the follow-through again
   const power = sw.power, err = sw.err ?? 1, rnd = R.level === 0 && !P.cpu ? () => .5 : Math.random;
-  st = G.launch({ ...P.ball, dir, club, power, err, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
+  st = G.launch({ ...P.ball, dir, club, power, err, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.drive = surf === 'tee' && hole.par > 3; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
   S.focus = V(st.x, st.y, st.z); const a = G.audio, v = club.chip ? .15 + .25 * power : club.splash ? .5 + .4 * power : clamp(.35 + power * .7);
   if (club.putter) a.play('putt', power); else if (surf === 'bunker') { a.play('sand', v); S.burst({ ...st, fx:Math.sin(dir) * 2, fz:-Math.cos(dir) * 2 }, 'sand', club.splash ? 1.1 + .7 * power - .5 * Math.max(0, err) : 1.1); } else { a.play(club.wood ? 'wood' : 'iron', v); if (!club.wood && !club.chip && surf !== 'tee' || surf === 'deep') S.burst({ ...st, fx:Math.sin(dir) * 3 * power, fz:-Math.cos(dir) * 3 * power }, 'turf', .8 * power + .2); }
   if (R.level && !P.cpu && !club.putter) { const e = err, over = power > 1 && !club.touch; toast(club.splash ? e === 0 ? 'Clean splash' : (Math.abs(e) < .35 ? 'Slightly ' : '') + (e < 0 ? 'heavy' : 'thin') : (e === 0 ? over ? 'Crushed it!' : 'Pure' : (over ? 'Overswung, ' : '') + (Math.abs(e) < .35 ? over ? 'slight ' : 'Slight ' : '') + (e < 0 ? 'hook' : 'slice')).replace(/^./, c => c.toUpperCase()), 0, 1300); }
@@ -228,6 +231,7 @@ const hit = () => {
 let thru = 0;
 const next = () => { if (phase !== 'rest') return; phase = 'go'; turn(); };
 const events = () => { for (const e of st.ev.splice(0)) { const a = G.audio, s = hole.surf(e.x, e.z);
+  if (e.type === 'bounce' && st.drive) { st.drive = false; carry = { x:e.x, y:e.y, z:e.z, t:0 }; $('carryD').textContent = D(Math.hypot(e.x - st.x0, e.z - st.z0)); }
   if (e.type === 'bounce') { if (s === 'bunker') { a.play('sand', .5); S.burst(e, 'sand', .7); } else if (s === 'path') { if (e.v > .4) a.play('knock', clamp(e.v / 12)); } else if (s === 'rough' || s === 'deep' || s === 'woods') { if (e.v > .7) a.play('thud', clamp(e.v / 14)); } else if (e.v > .7) a.play('bounce', clamp(e.v / 18)); }
   else if (e.type === 'splash') { a.play('splash'); S.burst(e, 'water', 1.6); S.ball.visible = false; } else if (e.type === 'leaves') a.play('leaves'); else if (e.type === 'wood') a.play('trunk'); else if (e.type === 'pin') { a.play('pin'); toast('Off the flagstick!'); } else if (e.type === 'cup') { a.play('cup'); S.ball.visible = false; } else if (e.type === 'lip') toast('Lipped out'); } };
 
@@ -310,7 +314,7 @@ $('setup').onsubmit = e => {
   R = { level:set.level, course:set.course, tee:set.tee, holes, i:0, players, seed:1 + Math.random() * 9999 | 0 }; begin();
 };
 $('resume').onclick = () => { G.audio.start(); R = store.get('islands-round'); if (R) begin(true); };
-const menu = () => { range(false); if ($('card').open) { cardMode = null; $('card').close(); } R = null; { const n = G.COURSES[set.course].menu; if (lastHole !== n + 100 * set.course) loadHole(n); } wind = { x:2.5, z:1 }; scape(); P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; const s = store.get('islands-round'); $('resume').hidden = !(s && s.players); segs(); };
+const menu = () => { range(false); carry = null; $('carry').hidden = true; if ($('card').open) { cardMode = null; $('card').close(); } R = null; { const n = G.COURSES[set.course].menu; if (lastHole !== n + 100 * set.course) loadHole(n); } wind = { x:2.5, z:1 }; scape(); P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; const s = store.get('islands-round'); $('resume').hidden = !(s && s.players); segs(); };
 
 // ---- Start ----
 let last = 0; const pace = { sum:0, n:0, was:null, off:false };
