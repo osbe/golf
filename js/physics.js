@@ -69,6 +69,9 @@ const bounce = (s, hole, h) => {
   if (s.vy < 0) { nx -= s.vx / hv * lean; nz -= s.vz / hv * lean; l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; }
   const vn = s.vx * nx + s.vy * ny + s.vz * nz; if (vn >= 0) return;
   const e = S.e * (vn < -20 ? .3 : 1 + .035 * vn);
+  // Grass and sand take forward speed as the ball digs in, more the harder it lands. Spin is untouched, so it can then bite.
+  const keep = 1 - S.grab * (.45 + .55 * Math.min(1, -vn / 14));
+  s.vx = vn * nx + (s.vx - vn * nx) * keep; s.vy = vn * ny + (s.vy - vn * ny) * keep; s.vz = vn * nz + (s.vz - vn * nz) * keep;
   // Slip at the contact point, spin included.
   const tx = s.vx - vn * nx - R * (s.wy * nz - s.wz * ny), ty = s.vy - vn * ny - R * (s.wz * nx - s.wx * nz), tz = s.vz - vn * nz - R * (s.wx * ny - s.wy * nx);
   const slip = Math.hypot(tx, ty, tz) || 1e-6, j = Math.min(2 / 7 * slip, S.mu * (1 + e) * -vn) / slip;
@@ -76,7 +79,6 @@ const bounce = (s, hole, h) => {
   const q = 5 / (2 * R) * j;        // friction also turns the spin
   s.wx += q * (ny * tz - nz * ty); s.wy += q * (nz * tx - nx * tz); s.wz += q * (nx * ty - ny * tx);
   say(s, 'bounce', -vn);
-  if (S.e < .1) { s.vx *= .35; s.vz *= .35; }
   const out = s.vx * nx + s.vy * ny + s.vz * nz;
   if (out < .55) { s.mode = 'roll'; s.vy = 0; }
 };
@@ -109,7 +111,7 @@ G.step = (s, dt, hole, wind, rnd, easy) => {
     const [gx, gz] = hole.grad(s.x, s.z), S = G.SURF[hole.surf(s.x, s.z)], v = Math.hypot(s.vx, s.vz), pull = g * 5 / 7 * Math.hypot(gx, gz);
     if (v < .035 && pull <= S.roll * 1.05) { s.mode = 'rest'; return; }
     s.vx -= g * 5 / 7 * gx * dt; s.vz -= g * 5 / 7 * gz * dt;
-    if (v > 1e-4) { const f = Math.max(0, 1 - S.roll * dt / v); s.vx *= f; s.vz *= f; }
+    if (v > 1e-4) { const f = Math.max(0, 1 - (S.roll / v + S.drag) * dt); s.vx *= f; s.vz *= f; }
     s.x += s.vx * dt; s.z += s.vz * dt;
     const h = hole.hAt(s.x, s.z), lv = hole.level(s.x, s.z); s.y = h + R;
     if (h > lv + .1) s.dry = { x:s.x, z:s.z };

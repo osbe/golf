@@ -66,7 +66,21 @@ To rebuild the course file from the sources, see [tools/README.md](tools/README.
 
 ## How it works
 
-The ball flies under gravity, drag, spin and wind. Bounce, roll and lost distance depend on the surface: tee, fairway, green, fringe, first cut, rough, heavy rough, bunker or shore. A ball in the water costs one stroke and is dropped where it last crossed land.
+The ball flies under gravity, drag, spin and wind. Bounce, roll and lost distance depend on the surface: tee, fairway, green, fringe, first cut, rough, heavy rough, woods, path, bunker or shore. Roughly how far a ball runs after landing on flat ground:
+
+| Surface | Driver | 7 iron |
+| --- | --- | --- |
+| Path | 44 m | 15 m |
+| Green | 32 m | 6 m |
+| Fairway | 20 m | 6 m |
+| First cut | 10 m | 2 m |
+| Rough | 5 m | 2 m |
+| Heavy rough | 2 m | 1 m |
+| Bunker | 0 m | 0 m |
+
+The values are in `G.SURF` in `js/course.js`, with path and woods in `js/site.js`.
+
+A ball in the water costs one stroke and is dropped where it last crossed land.
 
 - `js/course.js`: the 18 holes as data, and how land, greens and bunkers are shaped
 - `js/site.js`: holes cut from a real site, and the list of courses

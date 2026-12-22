@@ -19,6 +19,7 @@ A.play = (n, v = 1) => { if (!ac || !A.on) return; ({
   iron:() => { hiss(1900, 1, .055, .9 * v); tone(900, .05, .35 * v, 'triangle', 0, 300); hiss(420, .8, .12, .35 * v, .012); },
   putt:() => { tone(1050, .045, .3 * v + .05, 'triangle', 0, 700); hiss(2200, 2, .02, .2); },
   sand:() => hiss(1200, .5, .3, .6 * v, 0, 500), bounce:() => { tone(120, .09, .3 * v, 'sine', 0, 60); hiss(500, .8, .06, .22 * v); },
+  thud:() => { tone(85, .07, .22 * v, 'sine', 0, 50); hiss(1500, .5, .16, .3 * v, 0, 500); }, knock:() => { tone(900, .04, .3 * v, 'triangle', 0, 500); hiss(3000, 1, .03, .3 * v); },
   splash:() => { hiss(900, .5, .8, .7, 0, 350); hiss(2600, .6, .5, .3, .05); }, leaves:() => hiss(3600, .6, .28, .3), trunk:() => { tone(420, .1, .5, 'triangle', 0, 200); hiss(900, 2, .05, .5); }, pin:() => { tone(2100, .35, .2); tone(3170, .25, .1); },
   cup:() => { [0, .07, .12, .155].forEach((t, i) => { tone(620 - i * 40, .07, .4 / (i + 1), 'triangle', t, 420); hiss(1500, 2, .03, .3 / (i + 1), t); }); },
   clap:() => { for (let i = 0; i < 90 * v; i++) hiss(1100 + Math.random() * 1300, 1.2, .035, .05 + Math.random() * .1, .25 + Math.random() ** 1.4 * 2.6); }, tick:() => tone(900, .03, .06, 'square'),

@@ -57,17 +57,18 @@ const chains = (cs, x, z, k) => {
 };
 
 G.SURF = {                          // how each surface plays
-  // roll: slowing in m/s² · e: bounce · mu: grip · pow/spin/var: effect on the shot hit from it
-  tee:     { label:'Tee',         roll:1.8, e:.38, mu:.40, pow:1,   spin:1,   var:.008 },
-  fairway: { label:'Fairway',     roll:2.1, e:.37, mu:.40, pow:1,   spin:1,   var:.012 },
-  green:   { label:'Green',       roll:.55, e:.34, mu:.42, pow:1,   spin:1,   var:.006 },
-  fringe:  { label:'Fringe',      roll:1.0, e:.36, mu:.42, pow:1,   spin:1,   var:.012 },
-  semi:    { label:'First cut',   roll:2.4, e:.33, mu:.45, pow:.95, spin:.85, var:.025 },
-  rough:   { label:'Rough',       roll:4.5, e:.25, mu:.50, pow:.87, spin:.6,  var:.045 },
-  deep:    { label:'Heavy rough', roll:7,   e:.18, mu:.55, pow:.72, spin:.45, var:.08 },
-  bunker:  { label:'Bunker',      roll:10,  e:.08, mu:.60, pow:.72, spin:.8,  var:.05 },
-  shore:   { label:'Shore',       roll:4,   e:.30, mu:.45, pow:.78, spin:.6,  var:.06 },
-  water:   { label:'Water',       roll:9,   e:0,   mu:1,   pow:.5,  spin:.5,  var:.1 },
+  // e: bounce · grab: share of forward speed a hard landing loses · mu: grip on the spin
+  // roll: slowing in m/s² · drag: extra slowing per m/s, from long grass · pow/spin/var: effect on the shot hit from it
+  tee:     { label:'Tee',         e:.40, grab:.18, mu:.40, roll:1.2, drag:.20, pow:1,   spin:1,   var:.008 },
+  fairway: { label:'Fairway',     e:.38, grab:.20, mu:.40, roll:1.3, drag:.25, pow:1,   spin:1,   var:.012 },
+  green:   { label:'Green',       e:.33, grab:.32, mu:.42, roll:.55, drag:0,   pow:1,   spin:1,   var:.006 },
+  fringe:  { label:'Fringe',      e:.34, grab:.30, mu:.42, roll:.90, drag:.12, pow:1,   spin:1,   var:.012 },
+  semi:    { label:'First cut',   e:.30, grab:.34, mu:.32, roll:2.2, drag:.60, pow:.95, spin:.85, var:.025 },
+  rough:   { label:'Rough',       e:.24, grab:.46, mu:.18, roll:3.0, drag:1.2, pow:.87, spin:.6,  var:.045 },
+  deep:    { label:'Heavy rough', e:.15, grab:.62, mu:.12, roll:5.0, drag:2.4, pow:.72, spin:.45, var:.08 },
+  bunker:  { label:'Bunker',      e:.07, grab:.80, mu:.10, roll:8,   drag:3,   pow:.72, spin:.8,  var:.05 },
+  shore:   { label:'Shore',       e:.22, grab:.45, mu:.25, roll:3.5, drag:.60, pow:.78, spin:.6,  var:.06 },
+  water:   { label:'Water',       e:0,   grab:1,   mu:1,   roll:9,   drag:3,   pow:.5,  spin:.5,  var:.1 },
 };
 
 G.Hole = class {

@@ -123,7 +123,7 @@ const turn = () => {
   S.showGrid = !P.cpu && surf === 'green'; $('bGrid').setAttribute('aria-pressed', S.showGrid); mark(0); meterSet(null); behind(); snap(); save();
   $('hint').textContent = P.cpu ? '' : done(P) || P.strokes > 1 ? '' : club.putter ? '' : 'Hold Swing or Space, let go for power' + (R.level ? ', tap at the yellow line' : '');
   if (R.players.length > 1) toast(`${P.name} to play`, 0, 1500);
-  if (P.cpu) setTimeout(() => { if (phase !== 'aim' || !P.cpu) return; const c = G.think(hole, P.ball, wind, Math.random, [1.5, 1, .7][R.level]); club = c.club; useClub(club.i); P.plan = c; }, 700);
+  if (P.cpu) setTimeout(() => { if (phase !== 'aim' || !P.cpu) return; const c = G.think(hole, P.ball, wind, Math.random, [2.6, 1.8, 1.4][R.level]); club = c.club; useClub(club.i); P.plan = c; }, 700);
 };
 const result = () => {
   const b = { x:st.x, z:st.z }, was = P.ball; P.strokes++;
@@ -183,7 +183,7 @@ const hit = () => {
 let thru = 0;
 const next = () => { if (phase !== 'rest') return; phase = 'go'; turn(); };
 const events = () => { for (const e of st.ev.splice(0)) { const a = G.audio, s = hole.surf(e.x, e.z);
-  if (e.type === 'bounce') { if (s === 'bunker') { a.play('sand', .5); S.burst(e, 'sand', .7); } else if (e.v > .7) a.play('bounce', clamp(e.v / 18)); }
+  if (e.type === 'bounce') { if (s === 'bunker') { a.play('sand', .5); S.burst(e, 'sand', .7); } else if (s === 'path') { if (e.v > .4) a.play('knock', clamp(e.v / 12)); } else if (s === 'rough' || s === 'deep' || s === 'woods') { if (e.v > .7) a.play('thud', clamp(e.v / 14)); } else if (e.v > .7) a.play('bounce', clamp(e.v / 18)); }
   else if (e.type === 'splash') { a.play('splash'); S.burst(e, 'water', 1.6); S.ball.visible = false; } else if (e.type === 'leaves') a.play('leaves'); else if (e.type === 'wood') a.play('trunk'); else if (e.type === 'pin') { a.play('pin'); toast('Off the flagstick!'); } else if (e.type === 'cup') { a.play('cup'); S.ball.visible = false; } else if (e.type === 'lip') toast('Lipped out'); } };
 
 const keys = {}; let aimV = 0;

@@ -23,8 +23,8 @@ const nearest = (list, x, z, m = 14) => { let d = 99; for (const b of list) if (
 const lineD = (list, x, z, m = 5) => { let d = 99; for (const b of list) if (inside(b, x, z, m)) for (let i = 1; i < b.p.length; i++) d = Math.min(d, segD(x, z, ...b.p[i - 1], ...b.p[i]) - (b.w || 0)); return d; };
 const cross = (a, b, c, d) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
 
-G.SURF.path = { label:'Path', roll:1.7, e:.5, mu:.35, pow:.95, spin:.9, var:.03 };
-G.SURF.woods = { label:'Woods', roll:6, e:.2, mu:.55, pow:.76, spin:.5, var:.07 };
+G.SURF.path = { label:'Path', e:.58, grab:.08, mu:.35, roll:.95, drag:.04, pow:.95, spin:.9, var:.03 };
+G.SURF.woods = { label:'Woods', e:.20, grab:.50, mu:.18, roll:3.8, drag:1.3, pow:.76, spin:.5, var:.07 };
 
 G.SiteHole = class extends G.Hole {
   init(n, opt = {}) {
