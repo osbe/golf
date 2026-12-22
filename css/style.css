@@ -49,6 +49,7 @@ body.wait .step,body.wait #swing{opacity:.45}body.wait .step button{pointer-even
 #mFill{bottom:18.25%;height:0;background:linear-gradient(#fff,#cfe0d2)}
 #mOver{top:0;bottom:calc(1.25/1.37*100%);background:var(--red,#d3122e);opacity:.75}#meter.over #mFill{background:#d3122e}#meter.over{border-color:#d3122e}
 #mSnap{background:var(--yellow);opacity:.95;transform:translateY(50%)}
+#meter.sand{border-color:#b39a62;background:#5c4d2c}#meter.sand #mFill{background:linear-gradient(#f3e6c2,#d9c48c)}#meter.sand #tH,#meter.sand #tT{color:#f3e6c2;font-size:14px}
 #mSet,#mMark,#mPin{height:4px;transform:translateY(50%)}
 #mSet{background:var(--red)}#mMark{background:var(--red);left:-7px!important;right:-7px!important;height:5px}
 #mPin{background:#49a3ff;left:-7px!important}

@@ -32,6 +32,8 @@ How far you swing sets the tempo. A short backswing comes down slowly, so the sn
 
 **Around the green**, the game hands you a chip when there is a smooth way in: a low shot with a slow swing that lands early and rolls out. There are three, for short, medium and long, so you can use most of the meter. Over sand, water or long grass you get a wedge instead, and you can always change club.
 
+**From a greenside bunker**, you get a splash: a big, slow swing that throws the ball out high and soft on the sand. It also comes in three lengths, with a sand-coloured meter. The snap decides how clean you hit it instead of which way it bends: too early is heavy and falls short, too late is thin and flies low and long.
+
 You can also tap three times instead of holding: start, power, snap.
 
 | Key | Action |
