@@ -30,6 +30,8 @@ How far you swing sets the tempo. A short backswing comes down slowly, so the sn
 
 **The rangefinder** is the button next to the pin distance. It lifts and zooms the view. Click any spot, the flag or a tree to read its distance from your ball and how far up or down it is. Drag to look around. Tapping the enlarged map measures too.
 
+The pins move every round, anywhere a real greenkeeper would cut them: at least four paces from the edge of the green, five from sand, and on fairly level ground.
+
 On par 4s and 5s, the carry of your tee shot shows for a moment where the ball lands.
 
 **Around the green**, the game hands you a chip when there is a smooth way in: a low shot with a slow swing that lands early and rolls out. There are three, for short, medium and long, so you can use most of the meter. Over sand, water or long grass you get a wedge instead, and you can always change club.

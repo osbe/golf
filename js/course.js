@@ -96,14 +96,14 @@ G.Hole = class {
     for (let j = 0, k = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++, k++) H[k] = this.height(this.x0 + i * this.cell, this.z0 + j * this.cell);
     const gx = this.gx = new Float32Array(H.length), gz = this.gz = new Float32Array(H.length), nx = this.nx, c2 = 2 * this.cell;
     for (let j = 1; j < this.nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i; gx[k] = (H[k + 1] - H[k - 1]) / c2; gz[k] = (H[k + nx] - H[k - nx]) / c2; }
-    // Pin: a fair spot on the green, chosen by the round's seed.
-    const p = G.rng(pinSeed * 31 + n); let best;
-    for (const edge of [-3, -2.2, -1.2]) for (let i = 0; i < 24 && !(best && best.k < .024); i++) {
-      const a = p() * 6.283, q = .15 + p() * .42, x = this.g.x + Math.cos(a) * q * this.g.rx, z = this.g.z + Math.sin(a) * q * this.g.rz;
-      const [u, v] = this.grad(x, z), k = Math.hypot(u, v);
-      if (this.ownD(x, z) < edge && (!best || k < best.k)) best = { x, z, k };
-      if (best && best.k < .024) break;
-    }
+    // Pin: anywhere a real greenkeeper would cut it, chosen by the round's seed. At least four paces from the edge of the green,
+    // five from sand, and level enough all round the hole. Where a green has too little of that, allow more slope first.
+    const p = G.rng(pinSeed * 31 + n), g = this.g, R = Math.max(g.rx, g.rz) * 1.25, spots = []; for (let i = 0; i < 9; i++) p();
+    for (let x = g.x - R; x < g.x + R; x++) for (let z = g.z - R; z < g.z + R; z++) {
+      const e = -this.ownD(x, z); if (e < 2.5) continue; let k = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) k = Math.max(k, Math.hypot(...this.grad(x + a, z + b)));
+      spots.push({ x, z, e, k, b:this.bunkerD(x, z) }); }
+    let fit; for (const [e, b, k] of [[3.7, 4.6, .028], [3.7, 4.6, .034], [3.7, 4, .042], [3.2, 3.5, .05], [2.5, 2.5, 9]]) { fit = spots.filter(q => q.e >= e && q.b >= b && q.k < k); if (fit.length > 24) break; }
+    const best = (fit.length ? fit : spots)[(fit.length || spots.length) * p() | 0];
     this.pin = { x:best.x, z:best.z, y:this.hAt(best.x, best.z) };
     if (!this.length) this.length = this.line().reduce((t, q, i, a) => i ? t + Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) : 0, 0);
     this.plant();
