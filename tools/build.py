@@ -78,6 +78,7 @@ c5=chm.reshape(256,5,304,5).mean((1,3))
 def blur(a,s):
     r=int(s*3);k=np.exp(-.5*(np.arange(-r,r+1)/s)**2);k/=k.sum();f=lambda v:np.convolve(np.pad(v,r,'edge'),k,'valid');return np.apply_along_axis(f,0,np.apply_along_axis(f,1,a))
 dem[:,302:]=dem[:,301:302];ter=np.load('ter.npy');wide=blur(c5,4);w=np.exp(-(wide/.8)**2)+1e-4;gr=blur(ter,2)+blur(np.clip(dem-ter,-4,4)*w,7)/(blur(w,7)+.25)
+exec(open(HERE+'/ground.py').read());gr=ground(gr,dem,wide,S['pond'])
 print('raw DEM',dem.min(),dem.max(),'ground',gr.min(),gr.max())
 E16=gr[::3,::3];nr,nc=E16.shape
 # ---- trees: tops in the canopy map ----
@@ -111,7 +112,7 @@ print('houses',len(hs),'near clubhouse',[h for h in hs if abs(h[0])<150 and 0<h[
 rd=lambda L,k=1:[[round(v,k) for q in p for v in q[:2]] for p in L]
 b64=lambda a:base64.b64encode(a.tobytes()).decode()
 o=dict(holes=H,fairway=rd(S['fairway']),green=rd(S['green']),tee=rd(S['tee']),bunker=rd(S['bunker']),pond=rd(S['pond']),ditch=rd(DITCH),rock=rd(ROCK),path=rd([p for p in PATH if len(p)>1]),house=hs)
-s='// Nicklastorp Golfklubb, Karlskrona. Built by tools/build.py: do not edit by hand.\n// Metres east and north of 56.2245 N, 15.5464 E. Shapes are flat lists of x,y.\n// Map shapes (c) OpenStreetMap contributors, ODbL. Ground: Copernicus DEM GLO-30. Trees: Meta/WRI canopy height map, CC BY 4.0.\nG.NICK = {\n'
+s='// Nicklastorp Golfklubb, Karlskrona. Built by tools/build.py: do not edit by hand.\n// Metres east and north of 56.2245 N, 15.5464 E. Shapes are flat lists of x,y.\n// Map shapes (c) OpenStreetMap contributors, ODbL. Ground: height contours (c) Lantmateriet, CC BY 4.0, with detail from Copernicus DEM GLO-30. Trees: Meta/WRI canopy height map, CC BY 4.0.\nG.NICK = {\n'
 for k,v in o.items():
     s+=f' {k}: [\n'+''.join('  '+json.dumps(x,separators=(",",":"))+',\n' for x in v)+' ],\n'
 s+=f' ground: {{ x:-760, y:640, step:15, nx:{nc}, ny:{nr}, dm:"{b64((E16*100).astype("<i2"))}" }},\n trees: "{b64(tr)}",\n}};\n'

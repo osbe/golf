@@ -58,7 +58,7 @@ This is an unofficial model, not made by or with the club.
 | --- | --- |
 | Par, stroke index, length from each tee | The club's scorecard |
 | Fairways, greens, tees, bunkers, ponds, lake, paths, houses | OpenStreetMap, partly through Overture Maps |
-| Hills | Copernicus DEM (30 m), corrected for trees, with Mapzen Terrain Tiles under the woods |
+| Hills | 5 m height contours from Lantmäteriet's public map, with small detail from Copernicus DEM (30 m) in open terrain |
 | About 27,000 trees, each with its place and height | Meta and WRI canopy height map (1 m) |
 | Ditches, stones on the 8th, out of bounds, some tees and small ponds | Read by eye from the club's course guide, so a few metres off |
 
@@ -112,6 +112,7 @@ This prints the club distances and plays every hole three times with the compute
 
 - Map shapes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The shapes in `js/nicklastorp.js` are derived from it and stay under the ODbL.
 - [Overture Maps Foundation](https://overturemaps.org)
+- Height contours: Topografisk webbkarta © Lantmäteriet, CC BY 4.0, changed into a smooth surface
 - Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved
 - Mapzen Terrain Tiles, hosted on AWS
 - High Resolution Canopy Height Maps by Meta and World Resources Institute, CC BY 4.0

@@ -3,7 +3,7 @@
 These scripts download the open data and write `js/nicklastorp.js`. Run them in an empty work folder, with `tools` being the path to this folder.
 
 ```bash
-pip install numpy pillow rasterio shapely requests pyarrow
+pip install numpy scipy pillow rasterio shapely requests pyarrow
 ```
 
 ```bash
@@ -29,6 +29,8 @@ python tools/terrain.py
 ```bash
 python tools/build.py
 ```
+
+`contours.csv` holds points on the 5 m height contours of Lantmäteriet's public map, read off the map once. `ground.py` lays the ground through them.
 
 `overture.py` names one Overture release at the top. Old releases are removed after a while, so change it to a current one if the download fails.
 

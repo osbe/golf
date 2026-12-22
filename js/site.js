@@ -39,7 +39,7 @@ G.SiteHole = class extends G.Hole {
     this.main = to(D.green[h.green]); this.greens = all('green'); this.fair = all('fairway'); this.tees = all('tee'); this.bunkers = all('bunker'); this.ponds = all('pond'); this.ditch = all('ditch'); this.rocks = all('rock'); this.paths = all('path'); for (const p of this.paths) p.w = 1.1;
     this.oobs = h.oob.map(l => l.map(p => loc(...p))); this.houses = D.house.map(q => { const [x, z] = loc(q[0], q[1]); return { x, z, a:q[2], b:q[3], t:q[4] + turn }; }).filter(q => Math.hypot(q.x - B.x, q.z - B.z) < 600);
     for (const p of this.ponds) p.lv = Math.min(...p.p.filter((_, i) => i % 3 === 0).map(q => this.land0(q[0], q[1]))) - .3;
-    for (const b of this.greens) { const e = 9, gx = (this.land0(b.x + e, b.z) - this.land0(b.x - e, b.z)) / 2 / e, gz = (this.land0(b.x, b.z + e) - this.land0(b.x, b.z - e)) / 2 / e, l = Math.hypot(gx, gz) || 1, k = clamp(l * .5, .011, .024) / l; b.tx = gx * k; b.tz = gz * k; b.h = this.land0(b.x, b.z) + .35; }
+    for (const b of this.greens) { const e = 9, gx = (this.land0(b.x + e, b.z) - this.land0(b.x - e, b.z)) / 2 / e, gz = (this.land0(b.x, b.z + e) - this.land0(b.x, b.z - e)) / 2 / e, l = Math.hypot(gx, gz) || 1, k = clamp(l * .5, .011, .028) / l; b.tx = gx * k; b.tz = gz * k; b.h = this.land0(b.x, b.z) + .1; b.out = clamp(4 + l * 300, 9, 34); }   // on a hillside: eased out further
     const m = this.greens.reduce((a, b) => Math.hypot(b.x - this.main.x, b.z - this.main.z) < Math.hypot(a.x - this.main.x, a.z - this.main.z) ? b : a); this.g = { x:m.x, z:m.z, rx:(m.x1 - m.x0) / 2, rz:(m.z1 - m.z0) / 2, c:1, s:0, tx:m.tx, tz:m.tz };
     this.teeH = this.land0(0, 0) + .3;
     // Trees: those in the drawn area can be hit; the rest are scenery.
@@ -76,7 +76,7 @@ G.SiteHole = class extends G.Hole {
     const t = nearest(this.tees, x, z, 6), g = this.greenD(x, z), b = this.bunkerD(x, z), o = Math.hypot(x, z), dd = lineD(this.ditch, x, z);
     if (t < 4) h += .3 * smooth(4, .3, t);
     if (o < 9) h = lerp(h, this.teeH, smooth(9, 3.6, o));
-    if (g < 9) for (const q of this.greens) if (inside(q, x, z, 9)) { const d = polyD(q, x, z); if (d < 9) { h = lerp(h, q.h + q.tx * (x - q.x) + q.tz * (z - q.z) + .1 * noise(x * .12 + this.off, z * .12), smooth(9, .8, d)); break; } }
+    for (const q of this.greens) if (inside(q, x, z, q.out)) { const d = polyD(q, x, z); if (d < q.out) h = lerp(h, q.h + q.tx * (x - q.x) + q.tz * (z - q.z) + .1 * noise(x * .12 + this.off, z * .12), smooth(q.out, .8, d)); }
     if (b < 2.5) h += .16 * smooth(2.5, .6, b) - 1 * smooth(.4, -2.1, b);
     if (dd < 3) h -= .75 * smooth(2.9, .4, dd);
     const p = this.pondAt(x, z, 10); if (p) { const [q, d] = p; h = d > 0 ? lerp(h, q.lv + .4 * smooth(0, 1.6, d), smooth(10, 1, d)) : q.lv - 1.9 * smooth(0, -5, d); }
