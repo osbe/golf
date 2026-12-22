@@ -16,38 +16,63 @@ const X = V(1, 0, 0), bones = (j, pel, tho, head) => ({ pelvis:pel, thorax:tho, 
   thR:basis(j.hipR, j.kneR.clone().sub(j.hipR), j.kfR), shR:basis(j.kneR, j.ankR.clone().sub(j.kneR), j.kfR), ftR:basis(j.ankR, j.toeR.clone().sub(j.ankR), Y) });
 const bind = bones({ ...J, poL:X.clone().negate(), poR:X.clone().negate(), kfL:X, kfR:X }, new T.Matrix4().setPosition(0, .96, 0), new T.Matrix4().setPosition(0, .98, 0), new T.Matrix4().setPosition(0, 1.5, 0));
 
-const mix3 = (a, b, t) => a.clone().lerp(b, t), P = [];
-const cap = (bone, a, b, r0, r1, mat) => P.push({ b:id(bone), a, v:b.clone().sub(a), l:a.distanceToSquared(b), r0, r1, mat });
-const ell = (bone, c, r, mat) => P.push({ b:id(bone), c, r, mat });
-// materials: 0 skin 1 shirt 2 trousers 3 shoe 4 cap 5 glove 6 belt 7 hair
-ell('pelvis', V(-.005, .95, 0), V(.128, .115, .17), 2); ell('pelvis', V(-.045, .92, -.075), V(.1, .1, .09), 2); ell('pelvis', V(-.045, .92, .075), V(.1, .1, .09), 2); ell('pelvis', V(0, 1.035, 0), V(.12, .022, .155), 6);
-ell('thorax', V(.005, 1.12, 0), V(.115, .13, .15), 1); ell('thorax', V(0, 1.27, 0), V(.128, .18, .178), 1); cap('thorax', V(-.012, 1.405, -.135), V(-.012, 1.405, .135), .068, .068, 1); cap('thorax', V(0, 1.44, 0), V(.01, 1.485, 0), .07, .062, 1);
-cap('head', V(.005, 1.48, 0), V(.02, 1.58, 0), .054, .054, 0); ell('head', V(.02, 1.675, 0), V(.1, .118, .076), 0); ell('head', V(.055, 1.61, 0), V(.055, .05, .05), 0); ell('head', V(.121, 1.655, 0), V(.018, .02, .013), 0);
-ell('head', V(-.025, 1.665, 0), V(.085, .085, .08), 7); ell('head', V(.012, 1.725, 0), V(.112, .078, .09), 4); ell('head', V(.015, 1.66, -.078), V(.018, .028, .012), 0); ell('head', V(.015, 1.66, .078), V(.018, .028, .012), 0);
-for (const s of ['L', 'R']) {
-  const j = k => J[k + s]; cap('ua' + s, j('sh'), mix3(j('sh'), j('el'), .68), .064, .056, 1); cap('ua' + s, mix3(j('sh'), j('el'), .7), j('el'), .045, .04, 0); cap('fa' + s, j('el'), mix3(j('el'), j('wr'), .35), .041, .043, 0); cap('fa' + s, mix3(j('el'), j('wr'), .35), j('wr'), .043, .027, 0);
-  ell('fa' + s, mix3(j('wr'), j('hd'), .5), V(.036, .042, .042), s === 'L' ? 5 : 0);
-  cap('th' + s, j('hip'), j('kne'), .096, .068, 2); cap('sh' + s, j('kne'), mix3(j('kne'), j('ank'), .45), .067, .064, 2); cap('sh' + s, mix3(j('kne'), j('ank'), .45), mix3(j('kne'), j('ank'), .97), .064, .057, 2);
-  cap('ft' + s, V(-.045, .045, j('ank').z), j('toe'), .046, .04, 3);
-}
-const prim = (p, x, y, z) => {
-  if (p.c) { const a = (x - p.c.x) / p.r.x, b = (y - p.c.y) / p.r.y, c = (z - p.c.z) / p.r.z, k = Math.hypot(a, b, c), q = Math.hypot(a / p.r.x, b / p.r.y, c / p.r.z); return q > 0 ? k * (k - 1) / q : -Math.min(p.r.x, p.r.y, p.r.z); }
-  const dx = x - p.a.x, dy = y - p.a.y, dz = z - p.a.z, t = G.clamp((dx * p.v.x + dy * p.v.y + dz * p.v.z) / p.l); return Math.hypot(dx - p.v.x * t, dy - p.v.y * t, dz - p.v.z * t) - (p.r0 + (p.r1 - p.r0) * t);
-};
-const field = (x, y, z) => { let d = 9; for (const p of P) { const e = prim(p, x, y, z), h = Math.max(.022 - Math.abs(d - e), 0) / .022; d = Math.min(d, e) - h * h * .0055; } return d; };
+const mix3 = (a, b, t) => a.clone().lerp(b, t); let P = [];
+// Shapes: capsules and ellipsoids. flat cuts a capsule square at its far end (a hem); clip is a half-space x, y, z, w kept where the dot product is below w.
+const cap = (bone, a, b, r0, r1, o) => P.push({ b:id(bone), a, v:b.clone().sub(a), l:a.distanceToSquared(b), r0, r1, ...o });
+const ell = (bone, c, r, o) => P.push({ b:id(bone), c, r, ...o });
+const parts = {}, part = (name, s, soft, make) => { P = []; make(); parts[name] = { P, s, soft }; };
+part('body', .0115, .02, () => {
+  ell('pelvis', V(-.005, .95, 0), V(.13, .115, .172)); for (const z of [-.075, .075]) ell('pelvis', V(-.045, .92, z), V(.1, .1, .09)); cap('pelvis', V(0, 1.0, -.06), V(0, 1.0, .06), .104, .104); ell('pelvis', V(0, 1.035, 0), V(.128, .03, .162));
+  ell('thorax', V(.005, 1.135, 0), V(.128, .098, .164)); ell('thorax', V(.002, 1.27, 0), V(.13, .18, .178)); for (const z of [-.07, .07]) ell('thorax', V(.055, 1.31, z), V(.078, .085, .082));
+  cap('thorax', V(-.012, 1.405, -.135), V(-.012, 1.405, .135), .068, .068); cap('thorax', V(-.004, 1.43, 0), V(0, 1.462, 0), .078, .064);
+  for (const s of ['L', 'R']) {
+    const j = k => J[k + s], ua = t => mix3(j('sh'), j('el'), t), fa = t => mix3(j('el'), j('wr'), t);
+    cap('ua' + s, j('sh'), ua(.72), .066, .067, { flat:1 }); cap('ua' + s, ua(.4), j('el'), .047, .04); cap('fa' + s, j('el'), fa(.3), .04, .044); cap('fa' + s, fa(.3), fa(1), .044, .027); ell('fa' + s, mix3(j('wr'), j('hd'), .4), V(.03, .036, .036));
+    cap('th' + s, j('hip'), j('kne'), .1, .071); const kn = t => mix3(j('kne'), j('ank'), t); cap('sh' + s, j('kne'), kn(.45), .071, .069); cap('sh' + s, kn(.45), kn(.94), .069, .069, { flat:1 });
+    const z = j('ank').z, tz = j('toe').z, sh = { shoe:1, clip:[0, -1, 0, -.004] }; cap('ft' + s, V(-.05, .046, z), V(.06, .042, mix3(j('ank'), j('toe'), .4).z), .042, .046, sh); cap('ft' + s, V(.06, .04, mix3(j('ank'), j('toe'), .4).z), V(.172, .031, tz), .046, .036, sh); cap('ft' + s, V(-.03, .085, z), V(.07, .06, z), .036, .032, sh);
+  }
+});
+part('head', .0062, .014, () => {
+  cap('thorax', V(-.012, 1.4, 0), V(-.004, 1.45, 0), .055, .055); cap('head', V(-.002, 1.47, 0), V(.014, 1.585, 0), .054, .055);
+  ell('head', V(.018, 1.675, 0), V(.1, .118, .077)); ell('head', V(.048, 1.612, 0), V(.06, .052, .056)); ell('head', V(.094, 1.577, 0), V(.022, .017, .024)); cap('head', V(.114, 1.68, 0), V(.132, 1.646, 0), .008, .0125); ell('head', V(.119, 1.642, 0), V(.014, .009, .018));
+  ell('head', V(.1, 1.694, 0), V(.02, .012, .05)); for (const k of [-1, 1]) { ell('head', V(.078, 1.638, k * .034), V(.03, .026, .023)); ell('head', V(-.002, 1.652, k * .08), V(.02, .031, .0105)); ell('head', V(.094, 1.67, k * .031), V(.015, .011, .015)); }
+  ell('head', V(.106, 1.609, 0), V(.013, .0085, .023)); ell('head', V(-.026, 1.66, 0), V(.089, .088, .083));
+  ell('head', V(.01, 1.708, 0), V(.115, .098, .093), { clip:[.06, -1, 0, -1.699], cap:1 }); ell('head', V(.008, 1.805, 0), V(.011, .006, .011), { cap:1 });
+});
+// A hand closed round the grip, in the club's own axes: y down the shaft, x on top. The left one; the right is its mirror image.
+part('hand', .0046, .007, () => {
+  ell('head', V(.008, .002, -.027), V(.031, .042, .0155)); ell('head', V(.022, -.026, -.02), V(.026, .027, .024));
+  for (let k = 0; k < 4; k++) { const y = (k - 1.5) * .0198, q = 1 - .05 * Math.abs(k - 1.2), a = [[-.01, -.0315], [-.031, -.015], [-.03, .011], [-.009, .0235]].map(([x, z]) => V(x * q, y + (x + .01) * .15, z * q)); for (let i = 0; i < 3; i++) cap('head', a[i], a[i + 1], .0112 - .0007 * i, .0105 - .0007 * i); }
+  cap('head', V(.026, -.02, -.02), V(.026, .02, -.01), .0125, .0115); cap('head', V(.026, .02, -.01), V(.0225, .05, .002), .0115, .0095);
+});
+part('tail', .007, .014, () => { const a = [[-.105, 1.695], [-.145, 1.69], [-.165, 1.64], [-.16, 1.575], [-.145, 1.525]], r = [.014, .026, .031, .024, .007]; for (let i = 0; i < 4; i++) cap('head', V(...a[i], 0), V(...a[i + 1], 0), r[i], r[i + 1]); });
 
-function grow() {                   // surface nets: turn the shape field into a mesh
-  const s = .016, o = V(-.2, -.02, -.74), nx = 27, ny = 116, nz = 93, F = new Float32Array(nx * ny * nz), at = (i, j, k) => (k * ny + j) * nx + i, I = new Int32Array(F.length).fill(-1);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) F[at(i, j, k)] = field(o.x + i * s, o.y + j * s, o.z + k * s);
-  const pos = [], nor = [], idx = [], si = [], sw = [], mat = [];
+const prim = (p, x, y, z) => {
+  let d; if (p.c) { const a = (x - p.c.x) / p.r.x, b = (y - p.c.y) / p.r.y, c = (z - p.c.z) / p.r.z, k = Math.hypot(a, b, c), q = Math.hypot(a / p.r.x, b / p.r.y, c / p.r.z); d = q > 0 ? k * (k - 1) / q : -Math.min(p.r.x, p.r.y, p.r.z); }
+  else { const dx = x - p.a.x, dy = y - p.a.y, dz = z - p.a.z, u = (dx * p.v.x + dy * p.v.y + dz * p.v.z) / p.l, t = G.clamp(u); d = Math.hypot(dx - p.v.x * t, dy - p.v.y * t, dz - p.v.z * t) - (p.r0 + (p.r1 - p.r0) * t); if (p.flat) { const e = (u - 1) * Math.sqrt(p.l), h = Math.max(.014 - Math.abs(d - e), 0) / .014; d = Math.max(d, e) + h * h * .0035; } }
+  if (p.clip) d = Math.max(d, x * p.clip[0] + y * p.clip[1] + z * p.clip[2] - p.clip[3]); return d;
+};
+
+function grow({ P, s, soft }) {     // surface nets: turn the shape field into a mesh
+  const field = (x, y, z, Q = P) => { let d = 9; for (const p of Q) { const e = prim(p, x, y, z), h = Math.max(soft - Math.abs(d - e), 0) / soft; d = Math.min(d, e) - h * h * soft * .25; } return d; };
+  const lo = V(9, 9, 9), hi = V(-9, -9, -9); for (const p of P) { const pts = p.c ? [p.c.clone().add(p.r), p.c.clone().sub(p.r)] : [p.a, p.a.clone().add(p.v)].flatMap(q => [q.clone().addScalar(Math.max(p.r0, p.r1)), q.clone().subScalar(Math.max(p.r0, p.r1))]); for (const q of pts) { lo.min(q); hi.max(q); } }
+  const o = lo.subScalar(s * 2.5), [nx, ny, nz] = hi.sub(o).toArray().map(v => Math.ceil(v / s) + 3), F = new Float32Array(nx * ny * nz).fill(1), at = (i, j, k) => (k * ny + j) * nx + i, I = new Int32Array(F.length).fill(-1), N = 5, near = new Map(), bk = (i, j, k) => ((k / N | 0) * 512 + (j / N | 0)) * 512 + (i / N | 0);
+  // Look at blocks first and fill in only those the surface can pass through, with only the shapes close by.
+  for (let k = 0; k < nz; k += N) for (let j = 0; j < ny; j += N) for (let i = 0; i < nx; i += N) {
+    const c = (N - 1) / 2, x = o.x + (i + c) * s, y = o.y + (j + c) * s, z = o.z + (k + c) * s, ds = P.map(p => prim(p, x, y, z)), d = Math.min(...ds), far = Math.abs(d) > s * N * 1.7, Q = far ? null : P.filter((_, i) => ds[i] < .1 + s * N); if (Q) near.set(bk(i, j, k), Q);
+    for (let r = k; r < Math.min(nz, k + N); r++) for (let q = j; q < Math.min(ny, j + N); q++) for (let p = i; p < Math.min(nx, i + N); p++) F[at(p, q, r)] = far ? d : field(o.x + p * s, o.y + q * s, o.z + r * s, Q);
+  }
+  const pos = [], nor = [], idx = [], si = [], sw = [], ao = [], edge = [];
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    let n = 0, a = 0, b = 0, c = 0, neg = 0; const f = (x, y, z) => F[at(i + x, j + y, k + z)];
-    for (let q = 0; q < 8; q++) neg += f(q & 1, q >> 1 & 1, q >> 2) < 0; if (!neg || neg === 8) continue;
-    for (let q = 0; q < 8; q++) for (const w of [1, 2, 4]) if (!(q & w)) { const e = q | w, u = f(q & 1, q >> 1 & 1, q >> 2), v = f(e & 1, e >> 1 & 1, e >> 2); if (u < 0 !== v < 0) { const t = u / (u - v); a += (q & 1) + (w === 1 ? t : 0); b += (q >> 1 & 1) + (w === 2 ? t : 0); c += (q >> 2) + (w === 4 ? t : 0); n++; } }
-    const x = o.x + (i + a / n) * s, y = o.y + (j + b / n) * s, z = o.z + (k + c / n) * s, e = .004; I[at(i, j, k)] = pos.length / 3; pos.push(x, y, z);
-    const g = V(field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)).normalize(); nor.push(g.x, g.y, g.z);
-    const w = new Array(B.length).fill(0); const by = new Array(8).fill(9); for (const p of P) { const d = prim(p, x, y, z); by[p.mat] = Math.min(by[p.mat], d); w[p.b] = Math.max(w[p.b], Math.exp(-Math.max(d, -.01) * 42)); }
-    const od = by.map((d, i) => [d, i]).sort((p, q) => p[0] - q[0]); mat.push(od[0][1], od[1][1], .5 * G.clamp(1 - (od[1][0] - od[0][0]) / .009)); const top = w.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]).slice(0, 4), sum = top.reduce((t, v) => t + v[0], 0); for (const [v, i] of top) { si.push(i); sw.push(v / sum); }
+    let n = 0, a = 0, b = 0, c = 0, neg = 0; const q0 = at(i, j, k), f = q => F[q0 + (q & 1) + (q >> 1 & 1) * nx + (q >> 2) * nx * ny];
+    for (let q = 0; q < 8; q++) neg += f(q) < 0; if (!neg || neg === 8) continue;
+    for (let q = 0; q < 8; q++) for (const w of [1, 2, 4]) if (!(q & w)) { const u = f(q), v = f(q | w); if (u < 0 !== v < 0) { const t = u / (u - v); a += (q & 1) + (w === 1 ? t : 0); b += (q >> 1 & 1) + (w === 2 ? t : 0); c += (q >> 2) + (w === 4 ? t : 0); n++; } }
+    const x = o.x + (i + a / n) * s, y = o.y + (j + b / n) * s, z = o.z + (k + c / n) * s, e = s * .3, Q = near.get(bk(i, j, k)) || P; I[q0] = pos.length / 3; pos.push(x, y, z);
+    const g = V(field(x + e, y, z, Q) - field(x - e, y, z, Q), field(x, y + e, z, Q) - field(x, y - e, z, Q), field(x, y, z + e, Q) - field(x, y, z - e, Q)).normalize(); nor.push(g.x, g.y, g.z);
+    // how open the spot is: folds and joins get less light from the sky
+    let open = 0; for (const h of [.012, .03, .065]) open += G.clamp(field(x + g.x * h, y + g.y * h, z + g.z * h, Q) / h) / 3; ao.push(.35 + .65 * open);
+    const w = new Array(B.length).fill(0); let shoe = 9, rest = 9; for (const p of Q) { const d = prim(p, x, y, z); if (p.shoe || p.cap) shoe = Math.min(shoe, d); else rest = Math.min(rest, d); w[p.b] = Math.max(w[p.b], Math.exp(-Math.max(d, -.01) * 42)); }
+    edge.push(G.clamp(rest - shoe, -.05, .05)); const top = w.map((v, i) => [v, i]).sort((p, q) => q[0] - p[0]).slice(0, 4), sum = top.reduce((t, v) => t + v[0], 0); for (const [v, i] of top) { si.push(i); sw.push(v / sum); }
   }
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
     const v = F[at(i, j, k)] < 0, face = (a, b, c, d, fl) => idx.push(...(fl ? [a, b, c, a, c, d] : [a, c, b, a, d, c]));
@@ -55,9 +80,72 @@ function grow() {                   // surface nets: turn the shape field into a
     if (v !== F[at(i, j + 1, k)] < 0) face(I[at(i - 1, j, k - 1)], I[at(i - 1, j, k)], I[at(i, j, k)], I[at(i, j, k - 1)], v);
     if (v !== F[at(i, j, k + 1)] < 0) face(I[at(i - 1, j - 1, k)], I[at(i, j - 1, k)], I[at(i, j, k)], I[at(i - 1, j, k)], v);
   }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(pos.length), 3));
-  g.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); g.setIndex(idx); g.userData.mat = mat; return g;
+  return { pos, nor, idx, si, sw, ao, edge };
 }
+// The shirt collar: a band that stands round the neck, folds over and ends in two points.
+function collar() {
+  const n = 44, prof = [[.0555, -.012], [.0575, .03], [.0605, .037], [.0655, .034], [.073, .016], [.0815, -.004], [.079, -.008], [.068, .004]], m = prof.length, pos = [], idx = [];
+  for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, a = u * (Math.PI - .13), pt = G.smooth(.8, 1, Math.abs(u)), front = Math.cos(a) * -1;   // a is 0 at the nape
+    prof.forEach(([r, y], k) => { const fall = k > 3 && k < 7 ? pt * (k === 4 ? .1 : .3) : 0, R = r + fall * .012; pos.push(-Math.cos(a) * R * 1.02 - .003 + .012 * front * (k < 4 ? .3 : 1), 1.468 + y - .024 * front - fall * .085, Math.sin(a) * R * 1.03); }); }
+  for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) { const a = i * m + k, b = i * m + (k + 1) % m, c = a + m, d = b + m; idx.push(a, b, c, b, d, c); }
+  for (const e of [0, n * m]) for (let k = 1; k < m - 1; k++) e ? idx.push(e, e + k, e + k + 1) : idx.push(0, k + 1, k);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const N = pos.length / 3, th = id('thorax');
+  return { pos, nor:[...g.attributes.normal.array], idx, si:Array.from({ length:N * 4 }, (_, i) => i % 4 ? 0 : th), sw:Array.from({ length:N * 4 }, (_, i) => i % 4 ? 0 : 1), ao:Array.from({ length:N }, (_, i) => [.45, .7, 1, 1, 1, .95, .6, .5][i % m]), edge:new Array(N).fill(0) };
+}
+const geom = list => {              // join parts; aPart tells the paint shader which one it is on
+  const q = { position:[], normal:[], skinIndex:[], skinWeight:[], aInfo:[] }, idx = []; let n = 0; const add = (to, from) => { for (let i = 0; i < from.length; i++) to.push(from[i]); };
+  list.forEach((m, k) => { add(q.position, m.pos); add(q.normal, m.nor); add(q.skinIndex, m.si); add(q.skinWeight, m.sw); for (let i = 0; i < m.ao.length; i++) q.aInfo.push(k, m.ao[i], m.edge[i]); for (const i of m.idx) idx.push(i + n); n += m.ao.length; });
+  const g = new T.BufferGeometry(); for (const [k, v] of Object.entries(q)) g.setAttribute(k, k === 'skinIndex' ? new T.Uint16BufferAttribute(v, 4) : new T.Float32BufferAttribute(v, k === 'skinWeight' ? 4 : 3)); g.setIndex(idx); return g;
+};
+// Clothes, face and stitching are painted by position on the unbent body, so every edge stays sharp however near the camera is.
+const PAINT = `
+  uniform vec3 uC[10]; uniform float uPat; varying vec3 vRest, vInfo; float gH;
+  float ed(float x){ return clamp(x/max(fwidth(x),1e-5)+.5,0.,1.); }
+  float ln(float x,float w){ float f=max(fwidth(x),1e-5); return clamp((w-abs(x))/f+.5,0.,1.)*min(1.,2.*w/f); }
+  float h3(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+  float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+  vec3 paint(vec3 p){
+    float az=abs(p.z), L=step(p.z,0.); vec3 c=uC[0]; gH=0.;
+    if(vInfo.x<.5){
+      float s=((az-.185)-(p.y-1.41))*.7071, arm=step(.225,az)*step(.88,p.y), trunk=(1.-arm)*step(az,.183);
+      vec3 shirt=uC[1];
+      if(uPat>.5&&uPat<1.5) shirt=mix(shirt,uC[8],trunk*(ed(.021-abs(p.y-1.285))+ed(.004-abs(p.y-1.32))));
+      if(uPat>1.5&&uPat<2.5) shirt=mix(shirt,uC[8],mix(ed(.0035-abs(mod(p.y,.036)-.018)),ed(.0035-abs(mod(s,.036)-.018)),arm)*.8);
+      if(uPat>2.5) shirt=mix(shirt,uC[8],ed(p.y-1.385+.25*max(0.,.1-az))*(1.-arm)+arm*ed(.045-s));
+      float cl=n3(p*vec3(13.,7.,13.)+3.)*.013+n3(vec3(p.x*24.,(p.y+az*.9)*20.,p.z*24.))*.006*smoothstep(1.36,1.12,p.y);
+      cl+=.009*smoothstep(1.17,1.07,p.y)*n3(vec3(p.x*26.,p.y*7.,p.z*26.)); cl+=smoothstep(.16,.25,az)*smoothstep(1.16,1.26,p.y+az*.2)*.0085*n3(vec3(s*32.,p.x*14.,(az+p.y)*14.));
+      float seam=arm*ln(s-.186,.0012)+(1.-arm)*step(0.,p.x)*step(1.29,p.y)*(ln(az-.0155,.001)+ln(p.y-1.297,.001)*step(az,.0155));
+      shirt*=(1.-.3*min(seam,1.))*mix(.8,1.06,smoothstep(.004,.02,cl)); if(p.x>0.) for(int i=0;i<3;i++){ float r=length(vec2(p.z,p.y-1.315-.042*float(i))); shirt=mix(shirt,vec3(.75),ed(.0052-r)); shirt*=1.-.5*ln(r-.0055,.0007); }
+      // trousers
+      vec3 tr=uC[2]; float kn=exp(-pow((p.y-.5)/.07,2.)), hem=smoothstep(.26,.08,p.y), hip=exp(-pow((p.y-.86)/.07,2.));
+      float tl=n3(p*vec3(12.,5.,12.))*.011+(kn*(.4+.6*smoothstep(.05,-.05,p.x))+hem*1.1)*.009*n3(vec3(p.x*12.,p.y*42.+p.x*14.,p.z*12.))+hip*.006*n3(vec3(p.x*9.,(p.y-az*.8)*38.,p.z*7.));
+      float cz=az-mix(.13,.1,smoothstep(.1,.9,p.y)); tl+=.0035*exp(-abs(cz)*90.)*smoothstep(.02,.05,p.x)*smoothstep(.95,.8,p.y);
+      float pk=step(.01,p.x)*ln((az-.1)*.86+(p.y-1.0)*.5,.0014)*step(.89,p.y)+step(p.x,-.02)*ln(p.y-.972,.0014)*step(.04,az)*step(az,.118)+ln(p.x+.005,.0009)*step(.14,az)*step(p.y,1.)*step(.6,p.y)*.35+ln(p.z,.0012)*step(.84,p.y)+ln(p.y-.086,.0009)*.5;
+      tr*=(1.-.35*min(pk,1.))*mix(.8,1.08,smoothstep(.002,.013,tl));
+      // belt
+      vec3 be=uC[6]*(1.-.35*ln(abs(p.y-1.0385)-.014,.001)); float bk=step(0.,p.x)*ed(.021-max(az,abs(p.y-1.0385)*1.1)), in2=ed(.0145-max(az,abs(p.y-1.0385)*1.25)); be=mix(be,vec3(.62,.6,.55),bk*(1.-in2)); 
+      float lp=ed(.006-abs(az-.095)); be=mix(be,uC[2]*.85,lp*(1.-bk));
+      c=mix(be,shirt,ed(p.y-1.0575)); c=mix(tr,c,ed(p.y-1.0195)); gH=p.y>1.0575?cl:p.y<1.0195?tl:.004;
+      if(arm>.5){ float k=ed(s-.2145); c=mix(shirt,uC[0],k); gH=mix(cl,0.,k); if(p.z<0.){ float g=ed(s-.56); c=mix(c,uC[5],g); } }
+      // shoes
+      if(p.y<.14&&arm<.5){ float k=ed(vInfo.z); vec3 sh=uC[3]; float so=ed(.021-p.y+.01*smoothstep(.02,.12,p.x)); float tx=p.x-.03; sh=mix(sh,uC[8],ed(.026-abs(p.x-.012-(p.y-.05)*.6))*ed(p.y-.03)*.9); sh*=1.-.4*ln(p.x-.118+pow(p.y,1.)*.4,.0012)*step(.02,p.y);
+        float zc=az-mix(.13,.137,.5); sh=mix(sh,vec3(.8),step(.055,p.y)*ed(.018-abs(zc))*ed(.0042-abs(mod(p.x,.017)-.0085))*step(.045,p.x)*step(p.x,.108)); sh*=1.-.45*ln(p.y-.022-.01*smoothstep(.02,.12,p.x),.0013); sh=mix(sh,uC[9],so); c=mix(c,sh,k); gH=mix(gH,0.,k); }
+    } else if(vInfo.x<1.5){          // head
+      vec3 sk=uC[0]; sk=mix(sk,sk*vec3(1.04,.84,.78),.55*exp(-pow(length(vec2(az-.04,p.y-1.636))/.02,2.))*step(.05,p.x)+.5*smoothstep(.125,.142,p.x)+.45*smoothstep(.08,.09,az));
+      if(p.x>.06){ vec2 e=vec2(az-.0315,p.y-1.669); float w=ed(1.-length(e/vec2(.0125,.0047-.0007*sign(e.y)))); vec3 ey=mix(vec3(.62,.6,.58),vec3(.13,.075,.04),ed(.0053-length(e-vec2(-.0005,.0006)))); ey=mix(ey,vec3(.01),ed(.0024-length(e-vec2(-.0005,.0006)))); sk=mix(sk,ey,w); sk*=1.-.65*ln(length(e/vec2(.0125,.0045))-1.02,.09)*step(0.,e.y);
+        float by=p.y-1.6865-.004*sin(clamp((az-.014)/.034,0.,1.)*3.); sk=mix(sk,uC[7]*.8,.85*ed(.0032-abs(by))*ed(.0165-abs(az-.0315)));
+        float my=p.y-1.6095+.12*az*az*30.*.1; sk=mix(sk,sk*vec3(.82,.55,.52),.75*ed(1.-length(vec2(az/.0225,(p.y-1.6095)/.0068)))); sk*=1.-.55*ln(p.y-1.6097-1.6*az*az,.0009)*step(az,.024); }
+      float hl=mix(.02,.02-(1.648-p.y)*1.35,step(p.y,1.648)), ear=ed(1.-length((p.xy-vec2(-.002,1.652))/vec2(.0215,.0325)))*step(.079,az), hr=ed(hl-p.x)*ed(p.y-1.592)*(1.-ear); sk*=1.-.3*ear*exp(-pow(length((p.xy-vec2(.003,1.65))/vec2(.008,.013)),2.));
+      vec3 ha=uC[7]*(.72+.55*n3(vec3(p.x*40.,p.y*22.,p.z*170.))); c=mix(sk,ha,hr); gH=hr*.0016*n3(vec3(p.x*60.,p.y*30.,p.z*190.));
+      float k=ed(vInfo.z); vec3 cp=uC[4]; float a=atan(p.z,p.x-.008); float r=length(vec2(p.x-.008,p.z)); cp*=1.-.28*ln((mod(a+.5236,1.0472)-.5236)*r,.0011)*step(.012,r); cp*=1.-.22*ln(p.y-1.711-.06*p.x,.0009); cp=mix(cp,uC[8],ed(.0165-length(vec2(p.z,(p.y-1.748)*.9)))*step(.05,p.x)); c=mix(c,cp,k); gH=mix(gH,0.,k);
+    } else c=mix(uC[8],uC[8]*.72,ln(p.y-1.3,.0001));
+    return c*mix(1.,vInfo.y,.75);
+  }`;
+const dressed = m => { m.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, Go.paint); sh.vertexShader = 'attribute vec3 aInfo; varying vec3 vRest, vInfo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position; vInfo = aInfo;');
+  sh.fragmentShader = PAINT + '\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = paint(vRest);')
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 a = dFdx(-vViewPosition), b = dFdy(-vViewPosition), r1 = cross(b, normal), r2 = cross(normal, a); float d = dot(a, r1); vec3 gr = sign(d) * (dFdx(gH) * r1 + dFdy(gH) * r2); normal = normalize(max(abs(d), 1e-12) * normal - clamp(gr, -abs(d), abs(d))); }');
+}; return m; };
 
 const ik = (a, c, l1, l2, pole) => { // elbow or knee between two fixed ends; pulls c in if out of reach
   const d = c.clone().sub(a); let l = d.length(); const max = (l1 + l2) * .998; if (l > max) { d.multiplyScalar(max / l); l = max; c.copy(a).add(d); }
@@ -67,25 +155,30 @@ const HINGE = .62, LOW = .06, SPINE = .43, FEET = .085;   // share of the lean t
 const ease = t => t * t * (3 - 2 * t);
 const Go = G.golfer = { g:null, club:null };
 Go.init = () => {
-  const g = Go.g = new T.Group(), geo = grow(), bs = B.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; return b; }), m = Go.mesh = new T.SkinnedMesh(geo, new T.MeshLambertMaterial({ vertexColors:true }));
+  Go.paint = { uC:{ value:Array.from({ length:10 }, () => new T.Color()) }, uPat:{ value:0 } };
+  const g = Go.g = new T.Group(), geo = geom([grow(parts.body), grow(parts.head), collar()]), bs = B.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; return b; }), m = Go.mesh = new T.SkinnedMesh(geo, dressed(new T.MeshLambertMaterial()));
   for (const b of bs) g.add(b); g.add(m); m.bind(new T.Skeleton(bs, B.map(n => bind[n].clone().invert())), new T.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; Go.bones = bs;
   const L = c => new T.Color(c).convertSRGBToLinear(); Go.L = L;
   // peak of the cap, a flat curved blade
-  const bg = new T.SphereGeometry(1, 20, 10); bg.scale(.088, .011, .08); bg.translate(.118, .212, 0); Go.brim = new T.Mesh(bg, new T.MeshLambertMaterial()); Go.brim.castShadow = true; bs[2].add(Go.brim);
+  const bg = new T.SphereGeometry(1, 28, 12), bp = bg.attributes.position; for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), z = bp.getZ(i); bp.setXYZ(i, .088 * x + .112, .0065 * bp.getY(i) + .204 - 3.2 * (z * .083) ** 2 - .012 * Math.max(0, x), z * .083); } bg.computeVertexNormals();
+  Go.brim = new T.Mesh(bg, new T.MeshLambertMaterial()); Go.brim.castShadow = true; bs[2].add(Go.brim);
+  const solid = q => { const h = new T.BufferGeometry(); h.setAttribute('position', new T.Float32BufferAttribute(q.pos, 3)); h.setAttribute('normal', new T.Float32BufferAttribute(q.nor, 3)); h.setAttribute('color', new T.Float32BufferAttribute(q.ao.flatMap(a => [a, a, a]), 3)); h.setIndex(q.idx); return h; };
+  Go.tail = new T.Mesh(solid(grow(parts.tail)).translate(0, -1.5, 0), new T.MeshLambertMaterial({ vertexColors:true })); Go.tail.castShadow = true; bs[2].add(Go.tail);
   // clubs
   const steel = new T.MeshPhongMaterial({ color:L('#aeb4ba'), specular:0xffffff, shininess:90 }), dark = new T.MeshPhongMaterial({ color:L('#1b1d22'), specular:0x999999, shininess:70 }), grip = new T.MeshLambertMaterial({ color:L('#1c1c1c') });
   Go.club = new T.Group(); Go.club.matrixAutoUpdate = false; Go.shaft = new T.Mesh(new T.CylinderGeometry(.0045, .0075, 1, 8).translate(0, .5, 0), steel); const gr = new T.Mesh(new T.CylinderGeometry(.011, .014, .28, 10).translate(0, .02, 0), grip);
   const wood = new T.Mesh(new T.SphereGeometry(1, 20, 14).scale(.058, .032, .052).translate(.03, 0, -.045), dark), iron = new T.Mesh(new T.BoxGeometry(.078, .05, .012, 4, 3, 1), steel), pt = new T.Mesh(new T.BoxGeometry(.11, .024, .026), steel);
   iron.geometry.translate(0, 0, -.004); { const p = iron.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) < 0) p.setY(i, p.getY(i) * (.55 + .3 * (p.getX(i) + .039) / .039)); iron.geometry.translate(.036, 0, 0); iron.geometry.computeVertexNormals(); }
-  pt.geometry.translate(.03, 0, 0); Go.heads = [wood, iron, pt]; Go.fists = [-.015, .058].map((y, i) => { const f = new T.Group(), mt = new T.MeshLambertMaterial(); for (let k = 0; k < 4; k++) f.add(new T.Mesh(new T.SphereGeometry(1, 12, 8).scale(.031 - .001 * k, .0125, .029).translate((i ? -1 : 1) * .004, (k - 1.5) * .0185, .002), mt)); f.position.y = y; f.material = mt; return f; });
+  pt.geometry.translate(.03, 0, 0); Go.heads = [wood, iron, pt]; const fist = grow(parts.hand), mirror = { ...fist, pos:fist.pos.map((v, i) => i % 3 === 2 ? -v : v), nor:fist.nor.map((v, i) => i % 3 === 2 ? -v : v), idx:fist.idx.map((_, i, a) => a[i - i % 3 + [0, 2, 1][i % 3]]) };
+  Go.fists = [fist, mirror].map((f, i) => { const h = new T.Mesh(solid(f), new T.MeshLambertMaterial({ vertexColors:true })); h.position.y = [-.022, .062][i]; return h; });
   Go.club.add(Go.shaft, gr, ...Go.fists, ...Go.heads); Go.club.traverse(o => o.castShadow = true); g.add(Go.club); G.scene.sc.add(g);
   Go.dress(0);
 };
-Go.KIT = [['#f2f0ea', '#23324f', '#f2f0ea'], ['#c22f35', '#d9cfb8', '#ffffff'], ['#2467a8', '#e9e6df', '#1b2e4a'], ['#e0b11f', '#3a3d42', '#2b2b2b']]; // shirt, trousers, cap
+Go.KIT = [['#e3e1da', '#2a3a5a', '#e3e1da', '#23406e', 1], ['#c22f35', '#d9cfb8', '#ffffff', '#f3ece0', 0], ['#2467a8', '#e9e6df', '#1b2e4a', '#e8f0f6', 2], ['#e0b11f', '#3a3d42', '#2b2b2b', '#2f3237', 3]]; // shirt, trousers, cap, trim, pattern
 const SKIN = ['#d9a07c', '#8d5b3f', '#e3b594', '#b47a55'], HAIR = ['#5a3b22', '#1a1412', '#b08a4e', '#2a1c14'];
 Go.dress = n => {
-  const k = Go.KIT[n % 4], c = [SKIN[n % 4], k[0], k[1], '#f4f4f2', k[2], '#fafafa', '#2b2320', HAIR[n % 4]].map(Go.L), a = Go.mesh.geometry.attributes.color, m = Go.mesh.geometry.userData.mat;
-  for (let i = 0; i < m.length / 3; i++) { const o = c[m[i * 3]].clone().lerp(c[m[i * 3 + 1]], m[i * 3 + 2]); a.setXYZ(i, o.r, o.g, o.b); } Go.fists[0].material.color.copy(c[5]); Go.fists[1].material.color.copy(c[0]); a.needsUpdate = true; Go.brim.material.color.copy(c[4]);
+  n %= 4; const k = Go.KIT[n], c = [SKIN[n], k[0], k[1], '#dddcd8', k[2], '#e6e4de', '#33241b', HAIR[n], k[3], '#c9c6be'].map(Go.L); c.forEach((v, i) => Go.paint.uC.value[i].copy(v)); Go.paint.uPat.value = k[4];
+  Go.fists[0].material.color.copy(c[5]); Go.fists[1].material.color.copy(c[0]); Go.brim.material.color.copy(c[4]); Go.tail.material.color.copy(c[7]); Go.tail.visible = n === 2;
 };
 Go.setClub = c => {
   Go.c = c; Go.len = c.len; Go.heads.forEach((h, i) => { h.visible = i === (c.putter ? 2 : c.wood ? 0 : 1); h.position.y = c.len; h.rotation.set(0, 0, 0); }); Go.shaft.scale.y = c.len;
@@ -106,6 +199,7 @@ Go.pose = (phase, u, w = 0, time = 0) => {
     : { hip:.78 * ease(s), sh:1.62 * G.smooth(0, .95, s), phi:2.3 * s ** 1.05, psi:4.15 * (s * .62 + .38 * s * s) , r:G.lerp(.56, .54, s), sx:.035 * s, heel:0, tilt:Go.tilt0, rise:0, lean:A.lean };
   const hit = putt ? K(0) : { hip:-.62, sh:-.2, phi:-.02, psi:0, r:.57, sx:-.07, heel:.35, tilt:Go.tilt0 + .02, rise:.012, lean:A.lean + .09 };
   const mix = (a, b, f) => { const o = {}; for (const k in a) o[k] = G.lerp(a[k], b[k], f(k)); return o; };
+  const glance = phase === 'idle' ? G.smooth(5.2, 6, time % 9) * (1 - G.smooth(7.2, 8, time % 9)) : 0;   // now and then a look at the target
   if (phase === 'idle') { q = K(0); q.psi = putt ? 0 : .05 * Math.max(0, Math.sin(time * 1.7)); q.sh = .012 * Math.sin(time * 1.3); }
   else if (phase === 'back') q = K(u);
   else if (phase === 'down') q = mix(K(u), hit, k => ({ hip:w ** .75, sx:w ** .7, sh:ease(w), phi:w ** 1.5, psi:w ** 2.5, heel:w ** 2 }[k] ?? w));
@@ -135,7 +229,7 @@ Go.pose = (phase, u, w = 0, time = 0) => {
     const ax = FEET - Go.d; j['ank' + s] = V(ax + hl * .09, .09 + fy[i] + hl * .15, z - hl * .07); j['toe' + s] = V(ax + .165, .042 + fy[i], z + (L ? -.055 : .04) - hl * .09); if (!L) j.toeR.x -= hl * .02;
     const kf = hx.clone().multiplyScalar(.6).add(V(1, 0, L ? .1 : -.12)); j['kf' + s] = kf; j['kne' + s] = ik(j['hip' + s], j['ank' + s], .42, .42, kf); };
   foot('L', A.fwd - A.wide, 0); foot('R', A.fwd + A.wide, 1);
-  const headY = mix3(up, Y, phase === 'thru' ? G.lerp(.12, .5, w) : .12).normalize(), neck = top.clone().addScaledVector(up, .07), eye = neck.clone().addScaledVector(up, .18), turn = phase === 'thru' ? G.smooth(.25, .85, w) : 0, see = V(0, 0, 0).lerp(V(0, 1.3, -30), putt ? turn * .1 : turn).sub(eye).normalize();
+  const headY = mix3(up, Y, phase === 'thru' ? G.lerp(.12, .5, w) : .12).normalize(), neck = top.clone().addScaledVector(up, .07), eye = neck.clone().addScaledVector(up, .18), turn = phase === 'thru' ? G.smooth(.25, .85, w) : glance * .8, see = V(0, 0, 0).lerp(V(0, 1.3, -30), putt ? turn * .1 : turn).sub(eye).normalize();
   see.lerp(fw, .12 * (1 - turn)); const hx2 = see.addScaledVector(headY, -see.dot(headY)).normalize();
   const M = bones(j, new T.Matrix4().makeBasis(hx, pu, hz).setPosition(pel.clone().addScaledVector(pu, .01)), new T.Matrix4().makeBasis(tx, up, tz).setPosition(low), new T.Matrix4().makeBasis(hx2, headY, hx2.clone().cross(headY)).setPosition(neck));
   B.forEach((n, i) => { Go.bones[i].matrix.copy(M[n]); Go.bones[i].matrixWorldNeedsUpdate = true; });
