@@ -152,7 +152,6 @@ const ik = (a, c, l1, l2, pole) => { // elbow or knee between two fixed ends; pu
   d.divideScalar(l); const x = (l1 * l1 - l2 * l2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(); return a.clone().addScaledVector(d, x).addScaledVector(p, h);
 };
 const HINGE = .62, LOW = .06, SPINE = .43, FEET = .085;   // share of the lean taken at the hips; lower back; upper back; ankles ahead of the hips
-const ease = t => t * t * (3 - 2 * t);
 const Go = G.golfer = { g:null, club:null };
 Go.init = () => {
   Go.paint = { uC:{ value:Array.from({ length:10 }, () => new T.Color()) }, uPat:{ value:0 } };
@@ -186,25 +185,66 @@ Go.setClub = c => {
   // and the arms hang: hip hinge, knees soft, hands under the shoulders. Longer clubs: taller, wider, ball further forward.
   const k = G.clamp((c.len - .84) / .21), putt = c.putter, at = Go.at = putt ? { tilt:.74, hy:.755, pel:.905, wide:.15, fwd:.03, lean:.02 } : c.chip ? { tilt:.72, hy:.70, pel:.885, wide:.085, fwd:-.035, lean:-.03 } : { tilt:G.lerp(.70, .60, k), hy:G.lerp(.69, .745, k), pel:G.lerp(.89, .9, k), wide:G.lerp(.14, .225, k), fwd:G.lerp(.0, .11, k), lean:G.lerp(.03, .11, k) };
   const hy = at.hy, reach = Math.sqrt(Math.max(.02, c.len * c.len - (hy - .03) ** 2)); Go.tilt0 = at.tilt; Go.hand0 = V(-reach, hy, putt ? -.01 : G.lerp(-.03, .02, k));
+  Go.k = putt ? 0 : k; Go.arm0 = 0;
   Go.d = reach + LOW * Math.sin(HINGE * at.tilt) + SPINE * Math.sin(at.tilt) + (putt ? .06 : G.lerp(.10, .15, k));   // pelvis to ball
+  { const p = at.tilt * HINGE; Go.arm0 = Math.hypot(-Go.d + LOW * Math.sin(p) + SPINE * Math.sin(at.tilt) + reach, at.pel + LOW * Math.cos(p) + SPINE * Math.cos(at.tilt) - hy); }
   const lie = Math.atan2(reach, hy); for (const h of Go.heads) h.rotation.z = lie;
 };
 // place the group: x,z of the ball, height function, heading
 Go.place = (x, z, dir, hole) => { Go.g.position.set(x, hole.hAt(x, z), z); Go.g.rotation.y = -dir; const f = (lx, lz) => hole.hAt(x + lx * Math.cos(dir) - lz * Math.sin(dir), z + lx * Math.sin(dir) + lz * Math.cos(dir)) - Go.g.position.y; Go.fy = [-1, 1].map(k => G.clamp(f(FEET - Go.d, Go.at.fwd + k * Go.at.wide), -.36, .36)); };
 
-// phase: 'back' u 0..1 · 'down' w 0..1 from the top reached at u · 'thru' w 0..1 · 'idle'
-Go.pose = (phase, u, w = 0, time = 0) => {
-  const putt = Go.c.putter, A = Go.at; let q; if (Go.c.chip) u *= .36;   // a chip is hardly more than a long putt
-  const K = s => putt ? { hip:0, sh:.3 * s, phi:.5 * s, psi:.62 * s, r:.56, sx:0, heel:0, tilt:Go.tilt0, rise:0, lean:A.lean }
-    : { hip:.78 * ease(s), sh:1.62 * G.smooth(0, .95, s), phi:2.3 * s ** 1.05, psi:4.15 * (s * .62 + .38 * s * s) , r:G.lerp(.56, .54, s), sx:.035 * s, heel:0, tilt:Go.tilt0, rise:0, lean:A.lean };
-  const hit = putt ? K(0) : { hip:-.62, sh:-.2, phi:-.02, psi:0, r:.57, sx:-.07, heel:.35, tilt:Go.tilt0 + .02, rise:.012, lean:A.lean + .09 };
-  const mix = (a, b, f) => { const o = {}; for (const k in a) o[k] = G.lerp(a[k], b[k], f(k)); return o; };
-  const glance = phase === 'idle' ? G.smooth(5.2, 6, time % 9) * (1 - G.smooth(7.2, 8, time % 9)) : 0;   // now and then a look at the target
-  if (phase === 'idle') { q = K(0); q.psi = putt ? 0 : .05 * Math.max(0, Math.sin(time * 1.7)); q.sh = .012 * Math.sin(time * 1.3); }
-  else if (phase === 'back') q = K(u);
-  else if (phase === 'down') q = mix(K(u), hit, k => ({ hip:w ** .75, sx:w ** .7, sh:ease(w), phi:w ** 1.5, psi:w ** 2.5, heel:w ** 2 }[k] ?? w));
-  else { const a = putt ? 1 : Go.c.chip ? .06 + .4 * u : G.clamp(.2 + .85 * u), f = 1 - (1 - w) ** 2.6; const fin = putt ? { ...K(0), sh:-.26 * u, phi:-.45 * u, psi:-.55 * u } : { hip:-.62 - .95 * a, sh:-.2 - 1.75 * a, phi:-2.35 * a, psi:-4.1 * a, r:G.lerp(.57, .42, a), sx:-.07 - .06 * a, heel:.35 + .65 * a, tilt:G.lerp(Go.tilt0, .06, a), rise:.05 * a, lean:G.lerp(A.lean + .09, -.02, a) }; q = mix(hit, fin, k => k === 'psi' ? 1 - (1 - w) ** 2.2 : k === 'tilt' ? ease(w) : f); }
-
+// ---- The swing ----
+// A smooth curve through keys that never overshoots them.
+const curve = (X, Y, x) => {
+  const n = X.length - 1; if (x <= X[0]) return Y[0]; if (x >= X[n]) return Y[n]; let i = 0; while (x > X[i + 1]) i++;
+  const h = k => X[k + 1] - X[k], d = k => (Y[k + 1] - Y[k]) / h(k), m = k => { if (!k || k === n) return 0; const a = d(k - 1), b = d(k); if (a * b <= 0) return 0; const p = 2 * h(k) + h(k - 1), q = h(k) + 2 * h(k - 1); return (p + q) / (p / a + q / b); };
+  const l = h(i), t = (x - X[i]) / l, u = 1 - t; return Y[i] * (1 + 2 * t) * u * u + m(i) * l * t * u * u + Y[i + 1] * t * t * (3 - 2 * t) - m(i + 1) * l * t * t * u;
+};
+// hip, sh: turn of hips and shoulders, + away from the target. phi: arms round the chest. psi: club shaft, so psi - phi is the wrist hinge.
+// sx: hips away from the target. rise: knees. heel: right heel off the ground. lean: spine away from the target. ext: how straight the long arm is.
+const BS = [-.15, 0, .15, .35, .62, .85, 1, 1.12], BACK = { hip:[0, 0, .03, .17, .47, .69, .77, .8], sh:[-.1, 0, .29, .74, 1.24, 1.52, 1.62, 1.68], phi:[-.3, 0, .34, .82, 1.46, 2.02, 2.32, 2.45], psi:[-.12, 0, .4, 1.36, 2.86, 3.78, 4.2, 4.42], sx:[0, 0, .012, .026, .03, .02, .012, .012], rise:[0, 0, 0, -.004, -.008, -.006, -.004, -.004], ext:[0, 0, .15, .7, 1, 1, 1, 1] };
+// Time runs in downswings: -1 the arms start down, 0 impact. Hips go first, then chest, arms and club.
+const DOWN = {                      // share of the top position left at each key
+  hip:[[-1.75, 1], [-1.2, .93], [-.75, .79], [-.5, .44], [-.3, .16]], sh:[[-1.4, 1], [-1, .955], [-.65, .79], [-.4, .47], [-.2, .15]], phi:[[-1.15, 1], [-.85, .95], [-.58, .765], [-.34, .47], [-.15, .2]], psi:[[-1.05, 1], [-.8, .985], [-.55, .87], [-.33, .645], [-.15, .35], [-.06, .145]],
+  sx:[[-1.9, 1], [-1.1, .75], [-.5, .3]], rise:[[-1.7, 1], [-.55, 1], [-.2, .6]], heel:[[-.75, 1], [-.35, .75]], lean:[[-1.2, 1], [-.5, .6]], tilt:[[-1, 1]], r:[[-1, 1]], ext:[[-.42, 1]] };
+const THRU = {                      // full finish, as share of the way from impact
+  hip:[[.25, .3], [.6, .62], [1.2, .9], [2.3, 1]], sh:[[.15, .1], [.4, .34], [.9, .75], [1.6, .96], [2.4, 1]], phi:[[.13, .14], [.35, .4], [.7, .72], [1.25, .94], [2.3, 1]], psi:[[.05, .12], [.13, .28], [.28, .47], [.55, .68], [1, .87], [1.6, .97], [2.4, 1]],
+  sx:[[.5, .45], [1.3, .9], [2.2, 1]], rise:[[.4, .45], [1.6, 1]], heel:[[.35, .45], [.9, .85], [1.6, 1]], lean:[[.35, .05], [1, .6], [2, 1]], tilt:[[.4, .12], [1, .6], [2, 1]], r:[[.5, .05], [1.1, .7], [2, 1]] };
+const top = s => { const o = { r:.56, heel:0, tilt:Go.tilt0, lean:Go.at.lean }; for (const k in BACK) o[k] = curve(BS, BACK[k], s); o.psi += .22 * Go.k * s * s * s; o.lean += .03 * G.smooth(0, 1, s); if (Go.c.chip) { o.psi = o.phi * 1.22; o.ext *= .15; } return o; };
+const roll = s => ({ hip:0, sh:.3 * s, phi:.5 * s, psi:.62 * s, r:.56, sx:0, heel:0, tilt:Go.tilt0, rise:0, lean:Go.at.lean, ext:0 });   // the putting stroke: shoulders only
+// How long the club takes from the top to the ball. Before that the hips are already on their way.
+Go.real = (dur, rate) => Go.c.putter ? dur : Math.min(.36, .31 / Math.sqrt(rate), dur * .55);
+const LAG = .1;                     // the body follows the meter a little late, so letting go never stops it dead
+// phase 'back': t since the start. 'down': t since letting go, dur until impact. 'thru': t since impact. u: power, v: how fast it was growing.
+Go.move = (phase, { t, u, v = 0, dur = .85, rate = 1 }) => {
+  const c = Go.c, A = Go.at, k = c.chip ? .36 : 1; let q;
+  if (c.putter) {
+    const go = u * Math.PI / 2 / dur, F = .75 * u + .05, w = F * Math.PI / 2 / go;
+    q = roll(phase === 'back' ? u - v * LAG * (1 - Math.exp(-t / LAG)) : phase === 'down' ? u * Math.cos(Math.PI / 2 * t / dur) - v * LAG * Math.exp(-t / LAG) * (1 - t / dur) : -F * (t < w ? Math.sin(go * t / F) : 1 - .35 * G.smooth(w + .5, w + 1.5, t))); return shape(q, phase === 'thru' ? .1 * G.smooth(.5, 1.3, t) : 0, 0);
+  }
+  if (phase === 'back') return shape(top(k * Math.max(-.02, u - v * LAG)), 0, 0);
+  const real = Go.real(dur, rate), sec = phase === 'down' ? t - dur : t, x = sec / real, T = top(k * u), a = c.chip ? .07 + .25 * u : G.clamp(.22 + .85 * u), iron = 1 - Go.k;
+  const phi = c.chip ? -.13 : -.05 - .09 * iron, hz = Go.hand0.z - Math.sin(-phi) * Go.arm0;   // hands ahead of the ball at impact, more with short clubs
+  const hit = { hip:-.2 - .5 * a, sh:-.08 - .24 * a, phi, psi:Math.asin(G.clamp((.028 - hz) / c.len, -.5, .5)) - Math.asin((.035 - Go.hand0.z) / c.len), r:.565, sx:-.03 - .05 * a, heel:.05 + .27 * a, tilt:Go.tilt0 + .015, rise:.012 * a, lean:A.lean + .03 + .08 * a, ext:0 };
+  const key = c.i + '/' + u.toFixed(3); if (Go.met !== key) { Go.met = key; Go.fix = 0; for (let i = 0; i < 3; i++) { shape({ ...hit, psi:hit.psi + Go.fix }, 0, 0); Go.fix -= (Go.club.matrix.elements[14] + Go.club.matrix.elements[6] * c.len - (c.wood ? .026 : .012)) / c.len; } }   // make the club meet the ball exactly
+  hit.psi += Go.fix; const low = { ...T, rise:-.05 * a * (1 - .4 * iron) }, end = { hip:-1.6, sh:-2.05, phi:-2.42, psi:c.chip ? -2.5 : -4.35, r:.42, sx:-.86 * A.wide - .01, heel:1, tilt:.06, rise:.05, lean:-.03, ext:0 };
+  q = {}; const late = phase === 'down' ? top(k * (u - v * LAG * Math.exp(-t / LAG))) : null;
+  for (const n in hit) {
+    if (n === 'ext') { q.ext = x < 0 ? curve([-.5, -.12], [T.ext, 0], x) : curve([0, .22, .5, 1.1], [0, 1, 1, 0], x) * (c.chip ? .3 : 1); continue; }
+    const X = [], Y = [], S = n === 'rise' ? [[-1.9, T.rise], [-.6, low.rise], [-.25, low.rise * .55]] : DOWN[n].map(([p, f]) => [p, G.lerp(hit[n], T[n], f)]);
+    for (const [p, y] of S) X.push(p), Y.push(y); X.push(0); Y.push(hit[n]); for (const [p, f] of THRU[n]) X.push(p), Y.push(G.lerp(hit[n], end[n], f * a)); q[n] = curve(X, Y, x);
+    if (late) q[n] += (late[n] - T[n]) * (1 - G.smooth(-1.3, -.5, x));
+  }
+  const rec = u > .7 && !c.chip ? G.smooth(1.35, 2.3, sec) : 0; q.phi = G.lerp(q.phi, -1.25, rec); q.psi = G.lerp(q.psi, -2.55, rec); q.r = G.lerp(q.r, .5, rec); q.sh += .35 * rec;   // hold the finish, then let the club come down in front
+  shape(q, G.smooth(.32, 1.15, x) * (c.chip ? .75 : 1), G.smooth(.3, 1.6, x));
+};
+Go.pose = (phase, u, w = 0, time = 0) => {   // standing over the ball: a waggle, a shift of weight, now and then a look at the target
+  const putt = Go.c.putter, q = putt ? roll(0) : top(0), beat = time % 9, wag = G.smooth(1.2, 1.7, beat) * (1 - G.smooth(3.4, 3.9, beat)), glance = G.smooth(5.2, 6, beat) * (1 - G.smooth(7.2, 8, beat));
+  if (!putt) { const s = Math.sin((beat - 1.2) * 4.6); q.psi = .13 * wag * (.5 - .5 * Math.cos((beat - 1.2) * 4.6)); q.phi = .025 * wag * s * s; }
+  q.sx = .007 * Math.sin(time * 1.1); q.sh = .012 * Math.sin(time * 1.3); q.rise = -.002 + .002 * Math.sin(time * 2); shape(q, glance * .8, 0);
+};
+const shape = (q, turn, free) => {  // bend the figure into a pose. turn: head towards the target. free: hands swing with the chest instead of round the ball
+  const A = Go.at;
   const fy = Go.fy || [0, 0], base = Math.min(...fy) * .9, stand = 1 - q.tilt / Go.tilt0, pel = V(-Go.d + .07 * Math.max(0, stand), A.pel + q.rise + base, A.fwd + q.sx), rot = (a, x, y, z) => { // turn about y: + is the backswing
     const c = Math.cos(a), s = Math.sin(a); return [x.clone().multiplyScalar(c).addScaledVector(z, s), y.clone(), z.clone().multiplyScalar(c).addScaledVector(x, -s)]; };
   // The pelvis tips forward with the back, so the bend is at the hips and not in the waist.
@@ -215,9 +255,11 @@ Go.pose = (phase, u, w = 0, time = 0) => {
   const reachIn = .035 * (1 - G.smooth(.2, 1.4, Math.abs(q.phi)));   // shoulders come forward a little to let the arms hang
   j.shL = top.clone().addScaledVector(tz, -.185 + reachIn * .5).addScaledVector(tx, .015 + reachIn); j.shR = top.clone().addScaledVector(tz, .185 - reachIn * .5).addScaledVector(tx, .015 + reachIn);
   // hands swing on a tilted circle about the chest; the club hinges from them
-  const dn = Go.hand0.clone().sub(top0), r0 = dn.length(); dn.normalize(); const Z = V(0, 0, 1), live = phase === 'thru' ? top.clone().lerp(top0, 1 - w * .9) : top0;
+  const dn = Go.hand0.clone().sub(top0), r0 = dn.length(); dn.normalize(); const Z = V(0, 0, 1), live = top0.clone().lerp(top, free * .9);
   const hand = live.clone().addScaledVector(dn, Math.cos(q.phi) * r0 * q.r / .56).addScaledVector(Z, Math.sin(q.phi) * r0 * q.r / .56);
-  if (phase === 'back' || phase === 'down') hand.addScaledVector(V(-1, 0, 0), .16 * G.smooth(.8, 2.3, q.phi)); else if (phase === 'thru') hand.addScaledVector(V(-1, 0, 0), .2 * G.smooth(.6, 2.3, -q.phi));
+  hand.addScaledVector(V(-1, 0, 0), q.phi > 0 ? .16 * G.smooth(.8, 2.3, q.phi) : .2 * G.smooth(.6, 2.3, -q.phi));
+  if (q.ext > 0) {                 // reach out until the longer arm is straight: the left going back, the right just after the ball
+    let m = 9; const out = hand.clone().sub(live).normalize(); for (const k of [j.shL, j.shR]) { const d = hand.clone().sub(k), b = d.dot(out), f = b * b - d.lengthSq() + .617 * .617; m = Math.min(m, f > 0 ? -b + Math.sqrt(f) : 0); } hand.addScaledVector(out, q.ext * G.clamp(m, 0, .16)); }
   const cd = V(-.03, .03, .035).sub(Go.hand0).normalize(), dir = cd.clone().multiplyScalar(Math.cos(q.psi)).addScaledVector(Z, Math.sin(q.psi)).normalize();
   // arms, reaching for the grip: left hand above right
   j.poL = V(-.8, -.6, -.12); j.poR = V(-.8, -.9, .12);
@@ -229,7 +271,7 @@ Go.pose = (phase, u, w = 0, time = 0) => {
     const ax = FEET - Go.d; j['ank' + s] = V(ax + hl * .09, .09 + fy[i] + hl * .15, z - hl * .07); j['toe' + s] = V(ax + .165, .042 + fy[i], z + (L ? -.055 : .04) - hl * .09); if (!L) j.toeR.x -= hl * .02;
     const kf = hx.clone().multiplyScalar(.6).add(V(1, 0, L ? .1 : -.12)); j['kf' + s] = kf; j['kne' + s] = ik(j['hip' + s], j['ank' + s], .42, .42, kf); };
   foot('L', A.fwd - A.wide, 0); foot('R', A.fwd + A.wide, 1);
-  const headY = mix3(up, Y, phase === 'thru' ? G.lerp(.12, .5, w) : .12).normalize(), neck = top.clone().addScaledVector(up, .07), eye = neck.clone().addScaledVector(up, .18), turn = phase === 'thru' ? G.smooth(.25, .85, w) : glance * .8, see = V(0, 0, 0).lerp(V(0, 1.3, -30), putt ? turn * .1 : turn).sub(eye).normalize();
+  const headY = mix3(up, Y, G.lerp(.12, .5, free)).normalize(), neck = top.clone().addScaledVector(up, .07), eye = neck.clone().addScaledVector(up, .18), see = V(0, 0, 0).lerp(V(0, 1.3, -30), turn).sub(eye).normalize();
   see.lerp(fw, .12 * (1 - turn)); const hx2 = see.addScaledVector(headY, -see.dot(headY)).normalize();
   const M = bones(j, new T.Matrix4().makeBasis(hx, pu, hz).setPosition(pel.clone().addScaledVector(pu, .01)), new T.Matrix4().makeBasis(tx, up, tz).setPosition(low), new T.Matrix4().makeBasis(hx2, headY, hx2.clone().cross(headY)).setPosition(neck));
   B.forEach((n, i) => { Go.bones[i].matrix.copy(M[n]); Go.bones[i].matrixWorldNeedsUpdate = true; });

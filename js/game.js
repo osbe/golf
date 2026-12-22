@@ -177,6 +177,7 @@ const press = () => {
 const release = () => { if (phase === 'back' && held && !P.cpu) { if (t > .16) strike0(); else held = false; } held = false; };
 const powerAt = q => { const k = q / (club.putter || club.chip ? 1.5 : 1.25); return k < 1 ? k ** 1.35 : k; };
 const strike0 = () => { const p = clamp(powerAt(t), .01, 1.1); sw = { power:p, ...tempo(p), err:P.cpu ? P.plan.err : club.putter || R.level === 0 ? 0 : null }; if (R.level === 0 && !P.cpu) sw.tap = false; meterSet(p); phase = 'down'; t = 0; };
+let grow = 0; const motion = t => ({ t, u:Math.min(1.08, sw.power), v:grow, dur:sw.dur, rate:sw.rate });
 const tempo = p => club.putter ? { dur:.3 + .25 * p, rate:1, win:1 } : (q => ({ dur:q.dur, rate:q.rate, win:LEVELS[R.level][2] * (club.chip ? SOFT : 1) / Math.max(.3, q.rate) }))(G.tempo(club.chip ? Math.min(1, p) : p));   // win: seconds from pure to a full hook or slice
 const SEEN = .03;   // a frame is on the screen about this long after it is worked out
 const barAt = q => Math.max(-.25, lerp(sw.power, SN, q / sw.dur));
@@ -184,12 +185,13 @@ const snapErr = () => { // judge the tap against the bar as the player saw it, a
   const q = Math.max(0, t + (G.debug.manual ? 0 : Math.min(.05, (performance.now() - clock) / 1000) - SEEN)), e = (q - sw.dur) / sw.win; mark(sw.at = barAt(q));
   return Math.abs(e) < PURE + .03 ? 0 : clamp(e - Math.sign(e) * PURE, -1, 1); };   // touching the yellow counts
 const hit = () => {
+  thru = Math.max(0, t - sw.dur);   // a late tap must not start the follow-through again
   const power = sw.power, err = sw.err ?? 1, rnd = R.level === 0 && !P.cpu ? () => .5 : Math.random;
   st = G.launch({ ...P.ball, dir, club, power, err, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.chip; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
   S.focus = V(st.x, st.y, st.z); const a = G.audio, v = club.chip ? .15 + .25 * power : clamp(.35 + power * .7);
   if (club.putter) a.play('putt', power); else if (surf === 'bunker') { a.play('sand', v); S.burst({ ...st, fx:Math.sin(dir) * 2, fz:-Math.cos(dir) * 2 }, 'sand', 1.1); } else { a.play(club.wood ? 'wood' : 'iron', v); if (!club.wood && !club.chip && surf !== 'tee' || surf === 'deep') S.burst({ ...st, fx:Math.sin(dir) * 3 * power, fz:-Math.cos(dir) * 3 * power }, 'turf', .8 * power + .2); }
   if (R.level && !P.cpu && !club.putter) { const e = err, over = power > 1 && !club.chip; toast((e === 0 ? over ? 'Crushed it!' : 'Pure' : (over ? 'Overswung, ' : '') + (Math.abs(e) < .35 ? over ? 'slight ' : 'Slight ' : '') + (e < 0 ? 'hook' : 'slice')).replace(/^./, c => c.toUpperCase()), 0, 1300); }
-  $('hint').textContent = ''; thru = 0;
+  $('hint').textContent = '';
 };
 let thru = 0;
 const next = () => { if (phase !== 'rest') return; phase = 'go'; turn(); };
@@ -207,16 +209,16 @@ const update = dt => {
     if (k && !P.cpu) { aimV = Math.min(1, aimV + dt * 1.3); dir += k * dt * (club.putter ? .02 + .22 * aimV : .03 + .45 * aimV); aimHud(); } else aimV = 0;
     if (P.cpu && P.plan) { const d = P.plan.dir - dir; if (Math.abs(d) > .001) { dir += clamp(d, -dt * .3, dt * .3); aimHud(); } else if (t > 1.8) { phase = 'back'; t = 0; } }
   } else if (phase === 'back') {
-    const p = powerAt(t), full = 1.1; mark(Math.min(p, full)); Go.pose('back', Math.min(p, 1.08));
+    const p = powerAt(t), full = 1.1; mark(Math.min(p, full)); grow = t <= dt * 1.5 ? 0 : grow + ((p > 1.08 ? 0 : (p - powerAt(Math.max(0, t - .01))) / .01) - grow) * Math.min(1, dt * 14); Go.move('back', { t, u:Math.min(p, 1.08), v:grow });
     if (P.cpu ? p >= P.plan.power : p >= full) { if (P.cpu) t = 0, strikeCPU(); else strike0(); held = false; }
   } else if (phase === 'down') {
     const w = t / sw.dur; mark(club.putter ? Math.max(0, lerp(sw.power, 0, w)) : sw.at ?? barAt(t));
-    const real = club.putter ? sw.dur : Math.min(.34, .3 / Math.sqrt(sw.rate), sw.dur * .55), u = Math.min(1.08, sw.power), q = clamp((t - (sw.dur - real)) / real);
-    if (w < 1) Go.pose('down', u, q); else { sw.done = true; Go.pose('thru', u, clamp((t - sw.dur) / .75)); }
-    if (!sw.wh && q > .25 && !club.putter) { sw.wh = 1; G.audio.play('whoosh', club.chip ? .15 : clamp(sw.power + .2)); }
-    if (w >= 1 && (sw.err != null || t > sw.dur + Math.min(sw.win, .4))) { if (sw.err == null) sw.err = snapErr(); const o = t - sw.dur; hit(); thru = o; }
+    const real = Go.real(sw.dur, sw.rate), q = clamp((t - (sw.dur - real)) / real);
+    if (w < 1) Go.move('down', motion(t)); else { sw.done = true; Go.move('thru', motion(t - sw.dur)); }
+    if (!sw.wh && q > .5 && !club.putter) { sw.wh = 1; G.audio.play('whoosh', club.chip ? .15 : clamp(sw.power + .2)); }
+    if (w >= 1 && (sw.err != null || t > sw.dur + Math.min(sw.win, .4))) { if (sw.err == null) sw.err = snapErr(); hit(); }
   } else if (phase === 'flight' || phase === 'rest') {
-    thru += dt; Go.pose('thru', Math.min(1.08, sw.power), clamp(thru / (club.putter ? .5 : .75)));
+    thru += dt; Go.move('thru', motion(thru));
     if (phase === 'flight') {
       acc += dt * (held && t > .8 ? 4 : 1); const h = 1 / 240;
       while (acc > h && (st.mode === 'air' || st.mode === 'roll')) { G.step(st, h, hole, wind, Math.random, R.level === 0); acc -= h; if (st.t * 240 % (st.putt ? 12 : 4) < 1 && S.path.length < 690) S.path.push({ x:st.x, y:st.y, z:st.z }); }
