@@ -39,7 +39,7 @@ part('head', .0062, .014, () => {
   ell('head', V(.106, 1.609, 0), V(.013, .0085, .023)); ell('head', V(-.026, 1.66, 0), V(.089, .088, .083));
   ell('head', V(.01, 1.708, 0), V(.115, .098, .093), { clip:[.06, -1, 0, -1.699], cap:1 }); ell('head', V(.008, 1.805, 0), V(.011, .006, .011), { cap:1 });
 });
-// A hand closed round the grip, in the club's own axes: y down the shaft, x on top. The left one; the right is its mirror image.
+// A hand closed round the grip, in the club's own axes: y down the shaft, x on top, z towards the target. The right one, its back away from the target; the left is its mirror image.
 part('hand', .0046, .007, () => {
   ell('head', V(.008, .002, -.027), V(.031, .042, .0155)); ell('head', V(.022, -.026, -.02), V(.026, .027, .024));
   for (let k = 0; k < 4; k++) { const y = (k - 1.5) * .0198, q = 1 - .05 * Math.abs(k - 1.2), a = [[-.01, -.0315], [-.031, -.015], [-.03, .011], [-.009, .0235]].map(([x, z]) => V(x * q, y + (x + .01) * .15, z * q)); for (let i = 0; i < 3; i++) cap('head', a[i], a[i + 1], .0112 - .0007 * i, .0105 - .0007 * i); }
@@ -169,7 +169,7 @@ Go.init = () => {
   const wood = new T.Mesh(new T.SphereGeometry(1, 20, 14).scale(.058, .032, .052).translate(.03, 0, -.045), dark), iron = new T.Mesh(new T.BoxGeometry(.078, .05, .012, 4, 3, 1), steel), pt = new T.Mesh(new T.BoxGeometry(.11, .024, .026), steel);
   iron.geometry.translate(0, 0, -.004); { const p = iron.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) < 0) p.setY(i, p.getY(i) * (.55 + .3 * (p.getX(i) + .039) / .039)); iron.geometry.translate(.036, 0, 0); iron.geometry.computeVertexNormals(); }
   pt.geometry.translate(.03, 0, 0); Go.heads = [wood, iron, pt]; const fist = grow(parts.hand), mirror = { ...fist, pos:fist.pos.map((v, i) => i % 3 === 2 ? -v : v), nor:fist.nor.map((v, i) => i % 3 === 2 ? -v : v), idx:fist.idx.map((_, i, a) => a[i - i % 3 + [0, 2, 1][i % 3]]) };
-  Go.fists = [fist, mirror].map((f, i) => { const h = new T.Mesh(solid(f), new T.MeshLambertMaterial({ vertexColors:true })); h.position.y = [-.022, .062][i]; return h; });
+  Go.fists = [mirror, fist].map((f, i) => { const h = new T.Mesh(solid(f), new T.MeshLambertMaterial({ vertexColors:true })); h.position.y = [-.022, .062][i]; return h; });
   Go.club.add(Go.shaft, gr, ...Go.fists, ...Go.heads); Go.club.traverse(o => o.castShadow = true); g.add(Go.club); G.scene.sc.add(g);
   Go.dress(0);
 };
