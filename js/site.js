@@ -57,6 +57,8 @@ G.SiteHole = class extends G.Hole {
   treesAt(x, z) { return this.cells.get(Math.floor(x / 10) * 4096 + Math.floor(z / 10)) || []; }
   land0(x, z) { return elev(...this.world(x, z)) - this.base; }
   line() { const w = this.way.slice(0, -1); return [...w, this.pin ? [this.pin.x, this.pin.z] : this.way.at(-1)]; }
+  cuts() { const D = G.NICK, mid = f => { let x = 0, y = 0; for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; } return [x * 2 / f.length, y * 2 / f.length]; };
+    return D.holes.map((h, i) => i === this.n ? this.way : [h.tees.yellow, ...h.via, mid(D.green[h.green])].map(p => this.loc(p[0], p[1]))); }
   landD() { return -99; }
   fwD(x, z) { return nearest(this.fair, x, z, 18); }
   greenD(x, z) { return nearest(this.greens, x, z, 12); }

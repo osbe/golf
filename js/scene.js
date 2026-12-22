@@ -112,16 +112,16 @@ function makeHills() {              // far headlands on the horizon
 
 // ---- Land ----
 function landMaterial() {
-  const m = new T.MeshLambertMaterial(), u = S.landU = { ...U, uMask:{ value:null }, uDepth:{ value:null }, uOrg:S.seaU.uOrg, uSize:S.seaU.uSize, uCut:{ value:new T.Vector2(1, 0) }, uGrid:{ value:0 }, uSite:{ value:0 } };
+  const m = new T.MeshLambertMaterial(), u = S.landU = { ...U, uMask:{ value:null }, uDepth:{ value:null }, uMow:{ value:null }, uOrg:S.seaU.uOrg, uSize:S.seaU.uSize, uCut:{ value:new T.Vector2(1, 0) }, uGrid:{ value:0 }, uSite:{ value:0 } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vW; uniform sampler2D uMask,uDepth,uNoise; uniform vec2 uOrg,uSize,uCut; uniform float uGrid,uSite; float gRough,gSand,gBeach;
+      varying vec3 vW; uniform sampler2D uMask,uDepth,uMow,uNoise; uniform vec2 uOrg,uSize,uCut; uniform float uGrid,uSite; float gRough,gSand,gBeach;
       vec3 rgb(float r,float g,float b){ return pow(vec3(r,g,b)/255.,vec3(2.2)); }`)
     .replace('#include <map_fragment>', `
       vec2 uv=(vW.xz-uOrg)/uSize; vec4 d=(texture2D(uMask,uv)-.5)*16.; float dist=length(cameraPosition-vW);
-      vec4 a=texture2D(uNoise,vW.xz*.0117),b=texture2D(uNoise,vW.xz*.093),c=texture2D(uNoise,vW.xz*.71+b.xy*.2),e=texture2D(uNoise,vW.xz*3.1);
+      vec4 a=texture2D(uNoise,vW.xz*.0117),b=clamp((texture2D(uNoise,vW.xz*.093)+texture2D(uNoise,mat2(.8,.6,-.6,.8)*vW.xz*.0571+.37)-1.)*.72+.5,0.,1.),c=texture2D(uNoise,vW.xz*.71+b.xy*.2),e=texture2D(uNoise,vW.xz*3.1);
       float near=exp(-dist*.05), fine=mix(.5,e.a,near), mid=mix(.5,c.b,exp(-dist*.014));
       float w=clamp(fwidth(d.x),.03,1.5), wob=(c.g-.5)*.5;
       vec3 rough=mix(rgb(62.,88.,38.),rgb(96.,108.,52.),a.g*.75+b.r*.35-.1)*(.72+.3*mid+.3*fine);
@@ -130,12 +130,14 @@ function landMaterial() {
       gRough=1.; gSand=0.; gBeach=0.;
       vec3 semi=mix(rgb(72.,106.,44.),rgb(88.,118.,50.),b.g)*(.8+.2*mid+.2*fine);
       float k=smoothstep(w,-w,d.x-2.6+wob); col=mix(col,semi,k); gRough=mix(gRough,.45,k);
-      // mown fairway: broad light and dark bands crossing
-      vec2 cut=vec2(dot(vW.xz,uCut),dot(vW.xz,vec2(-uCut.y,uCut.x))); vec2 fw=fwidth(cut)*.18+.04;
-      vec2 st=smoothstep(-fw,fw,sin(cut*.42)); float band=mix(.5,abs(st.x-st.y),exp(-dist*.002));
-      vec3 fair=mix(rgb(76.,118.,48.),rgb(98.,138.,58.),band*.72+a.r*.28)*(.86+.1*mid+.18*fine)*(.93+.14*b.g);
-      k=max(smoothstep(w,-w,d.x),smoothstep(.1,-.1,d.a)); col=mix(col,fair,k); gRough=mix(gRough,.16,k);
-      k=smoothstep(w,-w,d.y-2.); col=mix(col,fair*.96,k); gRough=mix(gRough,.16,k);
+      // mown fairway: light and dark stripes along the hole, where the mower went up and came back
+      float mow=(texture2D(uMow,uv).r-.5)*2.+(c.g-.5)*.12, mf=fwidth(mow)*.7+.10, band=mix(.5,smoothstep(-mf,mf,mow),exp(-dist*.0016));
+      vec3 cutA=rgb(76.,118.,48.), cutB=rgb(98.,138.,58.), grain=vec3((.86+.1*mid+.18*fine)*(.93+.14*b.g));
+      vec3 fair=mix(cutA,cutB,band*.72+a.r*.28)*grain, plain=mix(cutA,cutB,.36+a.r*.28)*grain;
+      k=smoothstep(w,-w,d.x); col=mix(col,fair,k); gRough=mix(gRough,.16,k);
+      k=smoothstep(.1,-.1,d.a); col=mix(col,plain,k); gRough=mix(gRough,.16,k);   // tees and fringe: one even cut
+      vec2 cut=vec2(dot(vW.xz,uCut),dot(vW.xz,vec2(-uCut.y,uCut.x))), fw=fwidth(cut)*.18+.04;
+      k=smoothstep(w,-w,d.y-2.); col=mix(col,plain*.96,k); gRough=mix(gRough,.16,k);
       float gs=mix(.5,smoothstep(-fw.x*2.,fw.x*2.,sin(cut.x*2.2)),exp(-dist*.006));
       vec3 grn=mix(rgb(88.,136.,62.),rgb(102.,150.,70.),gs*.7+a.g*.3)*(.93+.05*mid+.09*fine);
       k=smoothstep(w,-w,d.y); col=mix(col,grn,k); gRough=mix(gRough,.03,k);
@@ -163,6 +165,9 @@ function landMaterial() {
   };
   return m;
 }
+// Mowing: stripes keep an even distance to the line of the hole, so they bend with it.
+const STRIPE = 5.5, stretch = l => { const q = l.map(p => [p[0], p[1]]), out = (a, b) => { const e = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] + (a[0] - b[0]) / e * 60, a[1] + (a[1] - b[1]) / e * 60]; }; q[0] = out(q[0], q[1]); q.push(out(q.at(-1), q.at(-2))); return q; };
+const cutD = (cuts, x, z) => { let d = 1e9; for (const l of cuts) for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], dx = l[i][0] - ax, dz = l[i][1] - az, t = G.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)); d = Math.min(d, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2); } return Math.sqrt(d); };
 S.load = (hole, t) => {             // build the drawn land for one hole; t 0..1 is the time of day
   const sc = S.sc, h = hole; S.hole = h;
   // Light: morning, high noon, golden evening.
@@ -171,7 +176,7 @@ S.load = (hole, t) => {             // build the drawn land for one hole; t 0..1
   U.uSunC.value.copy(L('#fff3dd')).lerp(L('#ffc98a'), warm); U.uZen.value.copy(L('#2a6cbd')).lerp(L('#4a76ad'), warm); U.uHor.value.copy(L('#a6cdea')).lerp(L('#ecd3b4'), warm);
   S.sun.color.copy(U.uSunC.value); S.sun.intensity = 2.5; S.hemi.color.copy(L('#a9c9ee')).lerp(L('#c9c2cf'), warm); S.hemi.groundColor.copy(L('#5e6b3c')); S.hemi.intensity = 1.05;
   sc.fog.color.copy(U.uHor.value);
-  if (S.land) { sc.remove(S.land); S.land.geometry.dispose(); S.landU.uMask.value.dispose(); S.landU.uDepth.value.dispose(); }
+  if (S.land) { sc.remove(S.land); S.land.geometry.dispose(); S.landU.uMask.value.dispose(); S.landU.uDepth.value.dispose(); S.landU.uMow.value.dispose(); }
   const n = h.H.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = new Uint32Array((h.nx - 1) * (h.nz - 1) * 6); let o = 0;
   for (let j = 0, k = 0; j < h.nz; j++) for (let i = 0; i < h.nx; i++, k++) {
     pos.set([h.x0 + i * h.cell, h.H[k], h.z0 + j * h.cell], k * 3); const l = Math.hypot(h.gx[k], 1, h.gz[k]); nor.set([-h.gx[k] / l, 1 / l, -h.gz[k] / l], k * 3);
@@ -179,13 +184,14 @@ S.load = (hole, t) => {             // build the drawn land for one hole; t 0..1
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setIndex(new T.BufferAttribute(idx.slice(0, o), 1));
   // Surface map: distances to fairway, green, bunker, tee.
-  const w = Math.ceil(h.w / .6), d = Math.ceil(h.d / .6), m = new Uint8Array(w * d * 4), enc = v => G.clamp(v / 16 + .5) * 255;
+  const w = Math.ceil(h.w / .6), d = Math.ceil(h.d / .6), m = new Uint8Array(w * d * 4), mw = new Uint8Array(w * d * 4).fill(128), cuts = h.cuts().map(stretch), enc = v => G.clamp(v / 16 + .5) * 255;
   for (let j = 0, k = 0; j < d; j++) for (let i = 0; i < w; i++, k += 4) {
     const x = h.x0 + (i + .5) / w * h.w, z = h.z0 + (j + .5) / d * h.d;
     if (h.over(x, z) < -.6) { m[k] = m[k + 1] = m[k + 2] = m[k + 3] = 255; continue; }
     m[k] = enc(h.fwD(x, z)); m[k + 1] = enc(h.greenD(x, z)); m[k + 2] = enc(h.bunkerD(x, z)); m[k + 3] = enc(h.teeD(x, z));
+    if (m[k] < 146) mw[k] = 127.5 + 127 * Math.cos(cutD(cuts, x, z) * Math.PI / STRIPE);
   }
-  const mask = new T.DataTexture(m, w, d); mask.magFilter = T.LinearFilter; mask.minFilter = T.LinearFilter; mask.needsUpdate = true; S.mask = { m, w, d };
+  const mask = new T.DataTexture(m, w, d); mask.magFilter = T.LinearFilter; mask.minFilter = T.LinearFilter; mask.needsUpdate = true; S.mask = { m, w, d }; const mow = new T.DataTexture(mw, w, d); mow.magFilter = mow.minFilter = T.LinearFilter; mow.needsUpdate = true;
   // Tree shade, painted once, plus depth for the sea.
   const s2 = 2, cw = Math.ceil(h.w * s2), ch = Math.ceil(h.d * s2), su = U.uSun.value, rr = G.rng(4);
   const px = canvas(cw, ch, c => {
@@ -199,7 +205,7 @@ S.load = (hole, t) => {             // build the drawn land for one hole; t 0..1
   const dp = new Uint8Array(cw * ch * 4);
   for (let j = 0, k = 0; j < ch; j++) for (let i = 0; i < cw; i++, k += 4) { dp[k] = px[k]; const X = h.x0 + (i + .5) / s2, Z = h.z0 + (j + .5) / s2; dp[k + 1] = G.clamp((h.over(X, Z) + 4) / 8) * 255; dp[k + 2] = dp[k + 3] = 255; if (h.site) { dp[k + 2] = G.clamp((h.ditchD(X, Z) + 3) / 8) * 255; dp[k + 3] = G.clamp((h.pathD(X, Z) + 3) / 8) * 255; } }
   const depth = new T.DataTexture(dp, cw, ch); depth.magFilter = depth.minFilter = T.LinearFilter; depth.needsUpdate = true;
-  S.landM = S.landM || landMaterial(); S.landU.uMask.value = mask; S.landU.uDepth.value = S.seaU.uDepth.value = depth; S.landU.uOrg.value.set(h.x0, h.z0); S.landU.uSize.value.set(h.w, h.d);
+  S.landM = S.landM || landMaterial(); S.landU.uMask.value = mask; S.landU.uMow.value = mow; S.landU.uDepth.value = S.seaU.uDepth.value = depth; S.landU.uOrg.value.set(h.x0, h.z0); S.landU.uSize.value.set(h.w, h.d);
   const cut = .5 + h.n * .9; S.landU.uCut.value.set(Math.cos(cut), Math.sin(cut));
   S.land = new T.Mesh(g, S.landM); S.land.receiveShadow = true; sc.add(S.land); S.landU.uSite.value = +!!h.site; S.seaU.uPond.value = +!!h.site; S.sea.visible = S.hills.visible = !h.site; S.seaU.uPlane.value = 0; dress(h);
   placeTrees(h); placePin(h);

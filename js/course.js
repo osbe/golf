@@ -117,6 +117,7 @@ G.Hole = class {
   oob() { return false; }
   out() { return false; }
   ownD(x, z) { return this.greenD(x, z); }
+  cuts() { return [[[0, 0], ...this.fw.flat().map(q => [q[0], q[1]]), [this.g.x, this.g.z]]]; }   // lines the mowers follow
   // Signed distances: negative is inside.
   landD(x, z) { return chains(this.land, x, z, 18) + G.noise(x * .05 + this.off, z * .05) * 4 + G.noise(x * .17, z * .17 + this.off) * 1.4; }
   fwD(x, z) { return this.fw.length ? chains(this.fw, x, z, 14) + G.noise(x * .045, z * .045 + this.off) * 2.2 : 99; }
