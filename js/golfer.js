@@ -202,16 +202,17 @@ const curve = (X, Y, x) => {
 };
 // hip, sh: turn of hips and shoulders, + away from the target. phi: arms round the chest. psi: club shaft, so psi - phi is the wrist hinge.
 // sx: hips away from the target. rise: knees. heel: right heel off the ground. lean: spine away from the target. ext: how straight the long arm is.
-const BS = [-.15, 0, .15, .35, .62, .85, 1, 1.12], BACK = { hip:[0, 0, .03, .17, .47, .69, .77, .8], sh:[-.1, 0, .29, .74, 1.24, 1.52, 1.62, 1.68], phi:[-.3, 0, .34, .82, 1.46, 2.02, 2.32, 2.45], psi:[-.12, 0, .4, 1.36, 2.86, 3.78, 4.2, 4.42], sx:[0, 0, .012, .026, .03, .02, .012, .012], rise:[0, 0, 0, -.004, -.008, -.006, -.004, -.004], ext:[0, 0, .15, .7, 1, 1, 1, 1] };
+// rol: forearms and club turned about the shaft, - opens the face going back, + closes it after the ball. Without it the wrists would have to bend sideways.
+const BS = [-.15, 0, .15, .35, .62, .85, 1, 1.12], BACK = { hip:[0, 0, .03, .17, .47, .69, .77, .8], sh:[-.1, 0, .29, .74, 1.24, 1.52, 1.62, 1.68], phi:[-.3, 0, .34, .82, 1.46, 2.02, 2.32, 2.45], psi:[-.12, 0, .4, 1.36, 2.86, 3.78, 4.2, 4.42], sx:[0, 0, .012, .026, .03, .02, .012, .012], rise:[0, 0, 0, -.004, -.008, -.006, -.004, -.004], ext:[0, 0, .15, .7, 1, 1, 1, 1], rol:[0, 0, -.25, -.75, -1.42, -1.7, -1.8, -1.85] };
 // Time runs in downswings: -1 the arms start down, 0 impact. Hips go first, then chest, arms and club.
 const DOWN = {                      // share of the top position left at each key
   hip:[[-1.75, 1], [-1.2, .93], [-.75, .79], [-.5, .44], [-.3, .16]], sh:[[-1.4, 1], [-1, .955], [-.65, .79], [-.4, .47], [-.2, .15]], phi:[[-1.15, 1], [-.85, .95], [-.58, .765], [-.34, .47], [-.15, .2]], psi:[[-1.05, 1], [-.8, .985], [-.55, .87], [-.33, .645], [-.15, .35], [-.06, .145]],
-  sx:[[-1.9, 1], [-1.1, .75], [-.5, .3]], rise:[[-1.7, 1], [-.55, 1], [-.2, .6]], heel:[[-.75, 1], [-.35, .75]], lean:[[-1.2, 1], [-.5, .6]], tilt:[[-1, 1]], r:[[-1, 1]], ext:[[-.42, 1]] };
+  sx:[[-1.9, 1], [-1.1, .75], [-.5, .3]], rise:[[-1.7, 1], [-.55, 1], [-.2, .6]], heel:[[-.75, 1], [-.35, .75]], lean:[[-1.2, 1], [-.5, .6]], tilt:[[-1, 1]], r:[[-1, 1]], ext:[[-.42, 1]], rol:[[-1.05, 1], [-.55, .98], [-.33, .86], [-.19, .64], [-.08, .3]] };
 const THRU = {                      // full finish, as share of the way from impact
   hip:[[.25, .3], [.6, .62], [1.2, .9], [2.3, 1]], sh:[[.15, .1], [.4, .34], [.9, .75], [1.6, .96], [2.4, 1]], phi:[[.13, .14], [.35, .4], [.7, .72], [1.25, .94], [2.3, 1]], psi:[[.05, .12], [.13, .28], [.28, .47], [.55, .68], [1, .87], [1.6, .97], [2.4, 1]],
-  sx:[[.5, .45], [1.3, .9], [2.2, 1]], rise:[[.4, .45], [1.6, 1]], heel:[[.35, .45], [.9, .85], [1.6, 1]], lean:[[.35, .05], [1, .6], [2, 1]], tilt:[[.4, .12], [1, .6], [2, 1]], r:[[.5, .05], [1.1, .7], [2, 1]] };
+  sx:[[.5, .45], [1.3, .9], [2.2, 1]], rise:[[.4, .45], [1.6, 1]], heel:[[.35, .45], [.9, .85], [1.6, 1]], lean:[[.35, .05], [1, .6], [2, 1]], tilt:[[.4, .12], [1, .6], [2, 1]], r:[[.5, .05], [1.1, .7], [2, 1]], rol:[[.05, .2], [.16, .6], [.32, .85], [.7, 1]] };
 const top = s => { const o = { r:.56, heel:0, tilt:Go.tilt0, lean:Go.at.lean }; for (const k in BACK) o[k] = curve(BS, BACK[k], s); o.psi += .22 * Go.k * s * s * s; o.lean += .03 * G.smooth(0, 1, s); if (Go.c.chip) { o.psi = o.phi * 1.22; o.ext *= .15; } return o; };
-const roll = s => ({ hip:0, sh:.3 * s, phi:.5 * s, psi:.62 * s, r:.56, sx:0, heel:0, tilt:Go.tilt0, rise:0, lean:Go.at.lean, ext:0 });   // the putting stroke: shoulders only
+const roll = s => ({ hip:0, sh:.3 * s, phi:.5 * s, psi:.62 * s, r:.56, sx:0, heel:0, tilt:Go.tilt0, rise:0, lean:Go.at.lean, ext:0, rol:0 });   // the putting stroke: shoulders only
 // How long the club takes from the top to the ball. Before that the hips are already on their way.
 Go.real = (dur, rate) => Go.c.putter ? dur : Math.min(.36, .31 / Math.sqrt(rate), dur * .55);
 const LAG = .1;                     // the body follows the meter a little late, so letting go never stops it dead
@@ -225,9 +226,9 @@ Go.move = (phase, { t, u, v = 0, dur = .85, rate = 1 }) => {
   if (phase === 'back') return shape(top(k * Math.max(-.02, u - v * LAG)), 0, 0);
   const real = Go.real(dur, rate), sec = phase === 'down' ? t - dur : t, x = sec / real, T = top(k * u), a = c.chip ? .07 + .25 * u : G.clamp(.22 + .85 * u), iron = 1 - Go.k;
   const phi = c.chip ? -.13 : -.05 - .09 * iron, hz = Go.hand0.z - Math.sin(-phi) * Go.arm0;   // hands ahead of the ball at impact, more with short clubs
-  const hit = { hip:-.2 - .5 * a, sh:-.08 - .24 * a, phi, psi:Math.asin(G.clamp((.028 - hz) / c.len, -.5, .5)) - Math.asin((.035 - Go.hand0.z) / c.len), r:.565, sx:-.03 - .05 * a, heel:.05 + .27 * a, tilt:Go.tilt0 + .015, rise:.012 * a, lean:A.lean + .03 + .08 * a, ext:0 };
+  const hit = { hip:-.2 - .5 * a, sh:-.08 - .24 * a, phi, psi:Math.asin(G.clamp((.028 - hz) / c.len, -.5, .5)) - Math.asin((.035 - Go.hand0.z) / c.len), r:.565, sx:-.03 - .05 * a, heel:.05 + .27 * a, tilt:Go.tilt0 + .015, rise:.012 * a, lean:A.lean + .03 + .08 * a, ext:0, rol:0 };
   const key = c.i + '/' + u.toFixed(3); if (Go.met !== key) { Go.met = key; Go.fix = 0; for (let i = 0; i < 3; i++) { shape({ ...hit, psi:hit.psi + Go.fix }, 0, 0); Go.fix -= (Go.club.matrix.elements[14] + Go.club.matrix.elements[6] * c.len - (c.wood ? .026 : .012)) / c.len; } }   // make the club meet the ball exactly
-  hit.psi += Go.fix; const low = { ...T, rise:-.05 * a * (1 - .4 * iron) }, end = { hip:-1.6, sh:-2.05, phi:-2.42, psi:c.chip ? -2.5 : -4.35, r:.42, sx:-.86 * A.wide - .01, heel:1, tilt:.06, rise:.05, lean:-.03, ext:0 };
+  hit.psi += Go.fix; const low = { ...T, rise:-.05 * a * (1 - .4 * iron) }, end = { hip:-1.6, sh:-2.05, phi:-2.42, psi:c.chip ? -2.5 : -4.35, r:.42, sx:-.86 * A.wide - .01, heel:1, tilt:.06, rise:.05, lean:-.03, ext:0, rol:2.2 * Math.min(1.2, 1 / a) };
   q = {}; const late = phase === 'down' ? top(k * (u - v * LAG * Math.exp(-t / LAG))) : null;
   for (const n in hit) {
     if (n === 'ext') { q.ext = x < 0 ? curve([-.5, -.12], [T.ext, 0], x) : curve([0, .22, .5, 1.1], [0, 1, 1, 0], x) * (c.chip ? .3 : 1); continue; }
@@ -263,8 +264,11 @@ const shape = (q, turn, free) => {  // bend the figure into a pose. turn: head t
   const cd = V(-.03, .03, .035).sub(Go.hand0).normalize(), dir = cd.clone().multiplyScalar(Math.cos(q.psi)).addScaledVector(Z, Math.sin(q.psi)).normalize();
   // arms, reaching for the grip: left hand above right
   j.poL = V(-.8, -.6, -.12); j.poR = V(-.8, -.9, .12);
-  for (let i = 0; i < 3; i++) { for (const [s, o] of [['shL', .02], ['shR', -.05]]) { const w = hand.clone().addScaledVector(dir, -o), d = w.sub(j[s]), l = d.length(); if (l > .625) hand.addScaledVector(d, -(l - .625) / l); } }
-  const arm = (s, off) => { const h = hand.clone().addScaledVector(dir, off), sh = j['sh' + s], v = h.clone().sub(sh).normalize(), wr = h.clone().addScaledVector(v, -.065); j['el' + s] = ik(sh, wr, .297, .27, j['po' + s]); j['wr' + s] = wr; };
+  const cz = cd.clone().multiplyScalar(-Math.sin(q.psi)).addScaledVector(Z, Math.cos(q.psi)), n0 = cz.clone().cross(dir).normalize(), cx = n0.clone().multiplyScalar(Math.cos(q.rol)).addScaledVector(n0.clone().cross(dir), Math.sin(q.rol)), bk = cx.clone().cross(dir);
+  // the wrist sits at the heel of the hand, on the thumb side and towards its back, and gives a little to the pull of the arm
+  const wrist = (s, off) => { const h = hand.clone().addScaledVector(dir, off), v = h.clone().sub(j['sh' + s]).normalize(); return h.addScaledVector(cx.clone().multiplyScalar(.68).addScaledVector(dir, -.68).addScaledVector(bk, s === 'L' ? .28 : -.28).lerp(v.negate(), .3).normalize(), .058); };
+  for (let i = 0; i < 3; i++) for (const [s, o] of [['L', -.02], ['R', .055]]) { const d = wrist(s, o).sub(j['sh' + s]), l = d.length(); if (l > .565) hand.addScaledVector(d, -(l - .565) / l); }
+  const arm = (s, off) => { const wr = wrist(s, off); j['el' + s] = ik(j['sh' + s], wr, .297, .27, j['po' + s]); j['wr' + s] = wr; };
   arm('L', -.02); arm('R', .055);
   // legs
   const foot = (s, z, i) => { const L = s === 'L', hl = L ? 0 : q.heel; j['hip' + s] = pel.clone().addScaledVector(hz, L ? -.095 : .095).addScaledVector(pu, -.02);
@@ -275,6 +279,6 @@ const shape = (q, turn, free) => {  // bend the figure into a pose. turn: head t
   see.lerp(fw, .12 * (1 - turn)); const hx2 = see.addScaledVector(headY, -see.dot(headY)).normalize();
   const M = bones(j, new T.Matrix4().makeBasis(hx, pu, hz).setPosition(pel.clone().addScaledVector(pu, .01)), new T.Matrix4().makeBasis(tx, up, tz).setPosition(low), new T.Matrix4().makeBasis(hx2, headY, hx2.clone().cross(headY)).setPosition(neck));
   B.forEach((n, i) => { Go.bones[i].matrix.copy(M[n]); Go.bones[i].matrixWorldNeedsUpdate = true; });
-  const cz = cd.clone().multiplyScalar(-Math.sin(q.psi)).addScaledVector(Z, Math.cos(q.psi)), cx = cz.clone().cross(dir).normalize(); Go.club.matrix.makeBasis(cx, dir, cx.clone().cross(dir)).setPosition(hand); Go.club.matrixWorldNeedsUpdate = true;
+  Go.club.matrix.makeBasis(cx, dir, bk).setPosition(hand); Go.club.matrixWorldNeedsUpdate = true;
 };
 }
