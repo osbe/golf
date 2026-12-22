@@ -85,17 +85,18 @@ G.step = (s, dt, hole, wind, rnd, easy) => {
   s.t += dt; const pin = hole.pin, px = s.x, pz = s.z;
   if (s.mode === 'air') {
     air(s, dt, wind);
-    const h = hole.hAt(s.x, s.z);
-    if (h > .1) s.dry = { x:s.x, z:s.z };
-    if (s.y - R <= Math.max(h, 0)) {
-      if (h < 0) { s.y = 0; say(s, 'splash', Math.hypot(s.vx, s.vy, s.vz)); s.mode = 'water'; return; }
+    const h = hole.hAt(s.x, s.z), lv = hole.level(s.x, s.z);
+    if (h > lv + .1) s.dry = { x:s.x, z:s.z };
+    if (hole.out(s.x, s.z)) { s.mode = 'rest'; return; }
+    if (s.y - R <= Math.max(h, lv)) {
+      if (h < lv) { s.y = lv; say(s, 'splash', Math.hypot(s.vx, s.vy, s.vz)); s.mode = 'water'; return; }
       bounce(s, hole, h);
     }
     if (s.y - pin.y < 2.2 && Math.hypot(s.x - pin.x, s.z - pin.z) < .035 && !s.hitPin) {
       s.hitPin = 1; say(s, 'pin'); s.vx *= -.18; s.vz *= -.18; s.vy *= .4;
     }
     if (Math.hypot(s.x - pin.x, s.z - pin.z) < G.CUP_R && s.y - pin.y < R * 1.3 && Math.hypot(s.vx, s.vz) < 2.2) { s.mode = 'cup'; say(s, 'cup'); return; }
-    for (const t of hole.trees) {
+    for (const t of hole.treesAt(s.x, s.z)) {
       const dx = s.x - t.x, dz = s.z - t.z, q = dx * dx + dz * dz; if (q > t.r * t.r) continue;
       const u = (s.y - t.y) / t.h; if (u < 0 || u > 1) continue;
       if (q < .1 && !(s.trunk > s.t)) { const d = Math.sqrt(q) || 1, vn = (s.vx * dx + s.vz * dz) / d; if (vn < 0) { s.vx -= 1.5 * vn * dx / d; s.vz -= 1.5 * vn * dz / d; s.vx *= .6; s.vz *= .6; s.trunk = s.t + .2; say(s, 'wood'); } }
@@ -110,9 +111,10 @@ G.step = (s, dt, hole, wind, rnd, easy) => {
     s.vx -= g * 5 / 7 * gx * dt; s.vz -= g * 5 / 7 * gz * dt;
     if (v > 1e-4) { const f = Math.max(0, 1 - S.roll * dt / v); s.vx *= f; s.vz *= f; }
     s.x += s.vx * dt; s.z += s.vz * dt;
-    const h = hole.hAt(s.x, s.z); s.y = h + R;
-    if (h > .1) s.dry = { x:s.x, z:s.z };
-    if (h < -.02) { say(s, 'splash', 2); s.mode = 'water'; return; }
+    const h = hole.hAt(s.x, s.z), lv = hole.level(s.x, s.z); s.y = h + R;
+    if (h > lv + .1) s.dry = { x:s.x, z:s.z };
+    if (hole.out(s.x, s.z)) { s.mode = 'rest'; return; }
+    if (h < lv - .02) { say(s, 'splash', 2); s.mode = 'water'; return; }
     if (s.t > 90) { s.mode = 'rest'; return; }
     // The cup: how close the path passes and how fast decides drop or lip-out.
     const cup = G.CUP_R * (easy ? 1.45 : 1), dx = s.x - px, dz = s.z - pz, l = Math.hypot(dx, dz);
@@ -156,22 +158,21 @@ G.drop = (hole, ball, from) => {    // nearest dry spot, no nearer the hole
   const D = dist(ball, hole.pin);
   for (let q = 0; q < 60; q += 1.5) for (let k = 0; k < 24; k++) {
     const a = k * .2618, p = { x:ball.x + Math.cos(a) * q, z:ball.z + Math.sin(a) * q }, s = hole.surf(p.x, p.z), [u, v] = hole.grad(p.x, p.z);
-    if (dist(p, hole.pin) >= D - .5 && hole.hAt(p.x, p.z) > .9 && !['water', 'bunker', 'green', 'shore'].includes(s) && Math.hypot(u, v) < .3) return p;
+    if (dist(p, hole.pin) >= D - .5 && hole.fit(p.x, p.z) && !['water', 'bunker', 'green', 'shore'].includes(s) && Math.hypot(u, v) < .3) return p;
   }
   return { x:from.x, z:from.z };
 };
 const worth = (hole, p, D = dist(p, hole.pin)) => { // rough count of strokes still needed
   const s = hole.surf(p.x, p.z);
   if (s === 'green') return 1 + G.smooth(.4, 11, D) * .95 + D * .012;
-  return 2.25 + D / 175 + ({ fairway:0, tee:0, fringe:-.1, semi:.05, rough:.25, deep:.5, bunker:.4, shore:.6 }[s] || 0);
+  return 2.25 + D / 175 + ({ fairway:0, tee:0, fringe:-.1, semi:.05, rough:.25, deep:.5, woods:.7, path:.1, bunker:.4, shore:.6 }[s] || 0);
 };
 G.think = (hole, ball, wind, rnd, skill) => {  // a computer player's shot
   const surf = hole.surf(ball.x, ball.z), sug = G.suggest(hole, ball), D = dist(ball, hole.pin); let best = { v:99 };
-  const attempt = (club, dir, power) => {
-    const s = G.sim(G.launch({ ...ball, dir, club, power, surf, hole }), hole, wind, () => .99);
-    const v = s.mode === 'cup' ? 0 : s.mode === 'water' ? 1.3 + worth(hole, s.dry) : worth(hole, s);
-    if (v < best.v) best = { v, club, dir, power };
-  };
+  const ideas = [], n = r => (r() + r() + r() - 1.5) * skill, wide = surf === 'green' ? .012 : .02;
+  const value = (o, r) => { const s = G.sim(G.launch({ ...ball, ...o, surf, hole, rnd:r }), hole, wind, r);
+    return s.mode === 'cup' ? 0 : s.mode === 'water' ? 1.3 + worth(hole, s.dry) : hole.oob(s.x, s.z) ? 2.2 + worth(hole, ball) : worth(hole, s); };
+  const attempt = (club, dir, power) => { const o = { club, dir, power }, v = value(o, G.rng(7)); ideas.push({ ...o, v }); if (v < best.v) best = ideas.at(-1); };
   if (surf === 'green') {
     const club = sug.club, a0 = G.heading(ball, hole.pin), p0 = (D + .35) / club.range;
     for (const k of [1, .85, 1.15, .7, 1.3, 1.5]) for (let i = -9; i <= 9; i++) attempt(club, a0 + i * Math.min(.03, .05 / Math.max(D, .5) + .012), Math.min(1, p0 * k));
@@ -180,7 +181,11 @@ G.think = (hole, ball, wind, rnd, skill) => {  // a computer player's shot
     const need = dist(ball, sug.to) / (c.carry * G.liePower(c, surf));
     for (const a of [-.07, -.035, 0, .035, .07]) for (const k of [1, .93, .86, .78]) attempt(c, sug.dir + a, G.clamp(need * k, .04, 1));
   }
-  const n = () => (rnd() + rnd() + rnd() - 1.5) * skill;
-  return { ...best, club:best.club || sug.club, dir:(best.dir ?? sug.dir) + n() * (surf === 'green' ? .012 : .02), power:G.clamp((best.power ?? .8) * (1 + n() * .06), .02, 1.05), err:n() * .45 };
+  if (surf !== 'green' && hole.treesAt(ball.x, ball.z).length && best.v > worth(hole, ball) - .75) {   // no way forward: look all round for a way out of the trees
+    for (const i of [3, 6, 9]) for (let a = -8; a <= 8; a++) for (const k of [.22, .4, .65]) attempt(G.CLUBS[i], sug.dir + a * .19, k);
+  }
+  // Off the green, play the best few ideas again with human error and keep the one that holds up.
+  if (surf !== 'green') { best = { v:99 }; for (const o of ideas.sort((a, b) => a.v - b.v).slice(0, 6)) { let v = 0; for (let k = 0; k < 6; k++) { const r = G.rng(k * 13 + 3); v += value({ club:o.club, dir:o.dir + n(r) * wide, power:G.clamp(o.power * (1 + n(r) * .06), .02, 1.05), err:n(r) * .45 }, r) / 6; } if (v < best.v) best = { ...o, v }; } }
+  return { ...best, club:best.club || sug.club, dir:(best.dir ?? sug.dir) + n(rnd) * wide, power:G.clamp((best.power ?? .8) * (1 + n(rnd) * .06), .02, 1.05), err:n(rnd) * .45 };
 };
 }

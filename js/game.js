@@ -5,7 +5,8 @@ const { clamp, lerp, smooth, dist } = G, V = (x, y, z) => new THREE.Vector3(x, y
 const store = { get:k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set:(k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const LEVELS = [['Novice', 'No wind, and every shot flies straight. The blue tick shows the power that reaches the pin.', 0], ['Amateur', 'Snap timing matters: early hooks, late slices. No wind.', .2], ['Professional', 'Wind that changes from hole to hole, and a tight snap.', .135]];
 const ROUNDS = [['18 holes', 0, 18], ['Front 9', 0, 9], ['Back 9', 9, 18], ['One hole', 0, 1]];
-const set = Object.assign({ names:['Player 1', 'Player 2', 'Player 3', 'Player 4'], kinds:['human', 'off', 'off', 'off'], level:0, round:0, one:0, units:'yd', sound:1, qual:matchMedia('(pointer:coarse)').matches ? 1 : 2 }, store.get('islands-settings'));
+const set = Object.assign({ names:['Player 1', 'Player 2', 'Player 3', 'Player 4'], kinds:['human', 'off', 'off', 'off'], level:0, course:0, tee:1, round:0, one:0, units:'yd', sound:1, qual:matchMedia('(pointer:coarse)').matches ? 1 : 2 }, store.get('islands-settings'));
+const course = () => G.COURSES[(R ? R.course : set.course) || 0];
 let R = null, hole = null, phase = 'menu', P = null, st = null, clubs = G.CLUBS, club, dir = 0, wind = { x:0, z:0 }, surf = 'tee', t = 0, sw = null, held = false, acc = 0, base = null, lastHole = -1;
 
 // ---- Words and numbers ----
@@ -13,7 +14,7 @@ const D = m => set.units === 'yd' ? Math.round(m * G.YD) + ' yd' : Math.round(m)
 const near = m => m > 27 ? D(m) : set.units === 'yd' ? (m * 3.2808 < 10 ? (m * 3.2808).toFixed(1) : Math.round(m * 3.2808)) + ' ft' : m.toFixed(1) + ' m';
 const rel = n => n ? (n > 0 ? '+' : '−') + Math.abs(n) : 'E';
 const done = p => p.scores.filter(s => s != null).length;
-const toPar = p => p.scores.reduce((a, s, i) => s == null ? a : a + s - G.HOLES[R.holes[i]].par, 0);
+const toPar = p => p.scores.reduce((a, s, i) => s == null ? a : a + s - course().holes[R.holes[i]].par, 0);
 let toastT; const toast = (m, red, ms = 2300) => { const e = $('toast'); e.textContent = m; e.className = 'on' + (red ? ' red' : ''); clearTimeout(toastT); toastT = setTimeout(() => e.className = '', ms); };
 const save = () => store.set('islands-round', R);
 
@@ -27,9 +28,10 @@ const behind = () => {
 const snap = () => { cam.p.copy(cam.tp); cam.l.copy(cam.tl); };
 const film = dt => {
   if (phase === 'menu' || phase === 'intro') {
-    const g = hole.pin; if (phase === 'menu') { const a = t * .025 + 2.3, r = 62; cam.p.set(g.x + Math.sin(a) * r, g.y + 13 + 3 * Math.sin(t * .05), g.z + Math.cos(a) * r); cam.l.set(g.x + Math.sin(a + 1.75) * 12, g.y + 2, g.z + Math.cos(a + 1.75) * 12); }
+    const g = hole.pin; if (phase === 'menu') { const a = t * .025 + 2.3, r = 62; cam.p.set(g.x + Math.sin(a) * r, g.y + (hole.site ? 30 : 13) + 3 * Math.sin(t * .05), g.z + Math.cos(a) * r); cam.l.set(g.x + Math.sin(a + 1.75) * 12, g.y + 2, g.z + Math.cos(a + 1.75) * 12); }
     else { const k = clamp(t / 5.2), e = k * k * (3 - 2 * k), a = Math.atan2(g.x, -g.z); behind(); const L = Math.hypot(g.x, g.z), q = lerp(L - 22, -6, e), side = Math.sin(e * Math.PI) * 16;
-      cam.p.set(Math.sin(a) * q + Math.cos(a) * side, 0, -Math.cos(a) * q + Math.sin(a) * side); cam.p.y = Math.max(0, hole.hAt(cam.p.x, cam.p.z)) + lerp(8, 1.8, smooth(.6, 1, e)) + Math.sin(e * Math.PI) * 22;
+      if (hole.site) { const l = hole.line(), len = l.map((p, i) => i ? Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), all = len.reduce((x, y) => x + y); let s = clamp(1 - e) * (all - 22), i = 1; while (i < l.length - 1 && s > len[i]) s -= len[i++]; const f = s / len[i]; cam.p.set(lerp(l[i - 1][0], l[i][0], f), 0, lerp(l[i - 1][1], l[i][1], f)); }
+      else cam.p.set(Math.sin(a) * q + Math.cos(a) * side, 0, -Math.cos(a) * q + Math.sin(a) * side); cam.p.y = Math.max(hole.level(cam.p.x, cam.p.z), hole.hAt(cam.p.x, cam.p.z)) + lerp(8, 1.8, smooth(.6, 1, e)) + Math.sin(e * Math.PI) * 22;
       cam.l.set(g.x, g.y, g.z).lerp(cam.tl, smooth(.5, 1, e)); cam.p.lerp(cam.tp, smooth(.8, 1, k)); if (k >= 1) turn(); }
   } else {
     let kp = 5, kl = 6;
@@ -39,13 +41,13 @@ const film = dt => {
       else {
         cam.tl.copy(b); kl = 9;
         if (st.t > 1.1) { const dx = st.x - st.x0, dz = st.z - st.z0, l = Math.hypot(dx, dz) || 1, low = st.vy < 0 ? clamp(1 - (st.y - hole.hAt(st.x, st.z)) / 25) : 0, back = lerp(20, 8.5, low);
-          cam.tp.set(b.x - dx / l * back - dz / l * back * .28, 0, b.z - dz / l * back + dx / l * back * .28); cam.tp.y = Math.max(Math.max(0, hole.hAt(cam.tp.x, cam.tp.z)) + lerp(5, 2.4, low), b.y + lerp(4.5, 1.8, low)); kp = lerp(.4, 3, smooth(1.1, 2.6, st.t)); }
+          cam.tp.set(b.x - dx / l * back - dz / l * back * .28, 0, b.z - dz / l * back + dx / l * back * .28); cam.tp.y = Math.max(Math.max(hole.level(cam.tp.x, cam.tp.z), hole.hAt(cam.tp.x, cam.tp.z)) + lerp(5, 2.4, low), b.y + lerp(4.5, 1.8, low)); kp = lerp(.4, 3, smooth(1.1, 2.6, st.t)); }
         else cam.tp.copy(cam.p);
       }
       if (st.mode === 'water') cam.tp.copy(cam.p);
     } else behind();
     cam.p.lerp(cam.tp, 1 - Math.exp(-dt * kp)); cam.l.lerp(cam.tl, 1 - Math.exp(-dt * kl));
-    const f = Math.max(0, hole.hAt(cam.p.x, cam.p.z)) + .6; if (cam.p.y < f) cam.p.y = f;
+    const f = Math.max(hole.level(cam.p.x, cam.p.z), hole.hAt(cam.p.x, cam.p.z)) + .6; if (cam.p.y < f) cam.p.y = f;
   }
   S.cam.position.copy(cam.p); S.cam.up.set(0, 1, 0); S.cam.lookAt(cam.l);
 };
@@ -53,8 +55,8 @@ const film = dt => {
 // ---- Map ----
 const drawBase = () => {
   const { m, w, d } = S.mask, c = document.createElement('canvas'); c.width = w; c.height = d; const x = c.getContext('2d'), im = x.createImageData(w, d);
-  for (let i = 0; i < m.length; i += 4) { const X = hole.x0 + (i / 4 % w + .5) / w * hole.w, Z = hole.z0 + ((i / 4 / w | 0) + .5) / d * hole.d, h = hole.hAt(X, Z), q = v => (v / 255 - .5) * 16; let r = [29, 90, 114];
-    if (h < 0) r = h > -1.2 ? [52, 128, 146] : r; else { r = q(m[i + 1]) < 0 ? [150, 205, 104] : q(m[i + 2]) < 0 ? [238, 222, 176] : q(m[i]) < 0 || q(m[i + 3]) < 0 ? [112, 165, 66] : h < .75 ? [196, 180, 140] : [66, 104, 44]; const k = 1 + hole.grad(X, Z)[0] * 1.6; r = r.map(v => v * clamp(k, .7, 1.25)); }
+  for (let i = 0; i < m.length; i += 4) { const X = hole.x0 + (i / 4 % w + .5) / w * hole.w, Z = hole.z0 + ((i / 4 / w | 0) + .5) / d * hole.d, h = hole.site ? (hole.ditchD(X, Z) < .3 ? -1 : hole.over(X, Z)) : hole.hAt(X, Z), q = v => (v / 255 - .5) * 16; let r = [29, 90, 114];
+    if (h < 0) r = h > -1.2 ? [52, 128, 146] : r; else { r = q(m[i + 1]) < 0 ? [150, 205, 104] : q(m[i + 2]) < 0 ? [238, 222, 176] : q(m[i]) < 0 || q(m[i + 3]) < 0 ? [112, 165, 66] : !hole.site && h < .75 ? [196, 180, 140] : hole.site && hole.pathD(X, Z) < 0 ? [176, 164, 138] : [66, 104, 44]; const k = 1 + hole.grad(X, Z)[0] * 1.6; r = r.map(v => v * clamp(k, .7, 1.25)); }
     im.data.set([...r, 255], i); }
   x.putImageData(im, 0, 0); x.fillStyle = '#1f4a24cc'; for (const q of hole.trees) { x.beginPath(); x.arc((q.x - hole.x0) / hole.w * w, (q.z - hole.z0) / hole.d * d, q.r / .6 * .8, 0, 7); x.fill(); } base = c;
 };
@@ -62,14 +64,14 @@ let MX;
 const drawMap = () => {
   const c = $('map'), big = c.classList.contains('big'), W = big ? 440 : 220, H = W * 2; if (c.width !== W) { c.width = W; c.height = H; } const x = c.getContext('2d');
   const s = Math.min(W / hole.w, H / hole.d), ox = (W - hole.w * s) / 2, oz = (H - hole.d * s) / 2, m = (X, Z) => [ox + (X - hole.x0) * s, oz + (Z - hole.z0) * s]; MX = { s, ox, oz, W };
-  x.fillStyle = '#1d5a72'; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.drawImage(base, ox, oz, hole.w * s, hole.d * s); const u = big ? 2 : 1.6;
+  x.fillStyle = hole.site ? '#35552a' : '#1d5a72'; x.fillRect(0, 0, W, H); x.imageSmoothingQuality = 'high'; x.drawImage(base, ox, oz, hole.w * s, hole.d * s); const u = big ? 2 : 1.6;
   const dot = (X, Z, r, f, q) => { x.beginPath(); x.arc(...m(X, Z), r * u, 0, 7); x.fillStyle = f; x.fill(); if (q) { x.strokeStyle = q; x.lineWidth = u; x.stroke(); } };
   if (P && phase !== 'intro' && phase !== 'menu') {
     if (phase === 'aim') { const a = ahead(P.ball, reach()); x.strokeStyle = '#fff'; x.lineWidth = 1.4 * u; x.setLineDash([5 * u, 4 * u]); x.beginPath(); x.moveTo(...m(P.ball.x, P.ball.z)); x.lineTo(...m(...a)); x.stroke(); x.setLineDash([]); x.beginPath(); x.arc(...m(...a), 4 * u, 0, 7); x.stroke(); }
     for (const p of R.players) if (!p.holed && p !== P && p.strokes) dot(p.ball.x, p.ball.z, 2.2, Go.KIT[p.kit][0], '#0008');
     const b = S.ball.position; dot(b.x, b.z, 3, '#fff', '#0009');
   }
-  const [fx, fz] = m(hole.pin.x, hole.pin.z); x.strokeStyle = '#fff'; x.lineWidth = u; x.beginPath(); x.moveTo(fx, fz); x.lineTo(fx, fz - 13 * u); x.stroke(); x.fillStyle = '#d3122e'; x.beginPath(); x.moveTo(fx, fz - 13 * u); x.lineTo(fx + 9 * u, fz - 10 * u); x.lineTo(fx, fz - 7 * u); x.fill();
+  const [fx, fz] = m(hole.pin.x, hole.pin.z); x.strokeStyle = '#fff'; x.lineWidth = u; for (const l of hole.oobs || []) { x.setLineDash([2 * u, 3 * u]); x.beginPath(); l.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...m(...p))); x.stroke(); x.setLineDash([]); } x.beginPath(); x.moveTo(fx, fz); x.lineTo(fx, fz - 13 * u); x.stroke(); x.fillStyle = '#d3122e'; x.beginPath(); x.moveTo(fx, fz - 13 * u); x.lineTo(fx + 9 * u, fz - 10 * u); x.lineTo(fx, fz - 7 * u); x.fill();
 };
 
 // ---- Panels ----
@@ -90,7 +92,7 @@ const SN = -.18, pct = v => (v + .25) / 1.37 * 100 + '%';
 const aimHud = () => {
   const off = Math.atan2(Math.sin(dir - G.heading(P.ball, hole.pin)), Math.cos(dir - G.heading(P.ball, hole.pin))), a = Math.abs(off * 57.3); $('aimD').textContent = a < .1 ? 'At pin' : a.toFixed(1) + '° ' + (off < 0 ? 'left' : 'right');
   $('arrow').setAttribute('transform', `rotate(${(Math.atan2(wind.x, -wind.z) - dir) * 57.296})`);
-  const [x, z] = ahead(P.ball, reach()); S.aim.position.set(x, Math.max(0, hole.hAt(x, z)) + .05, z); const human = !P.cpu;
+  const [x, z] = ahead(P.ball, reach()); S.aim.position.set(x, Math.max(hole.level(x, z), hole.hAt(x, z)) + .05, z); const human = !P.cpu;
   S.aim.visible = human && !club.putter; S.pline.visible = human && !!club.putter;
   if (club.putter) { const L = Math.min(3, reach()), h0 = hole.hAt(P.ball.x, P.ball.z), h1 = hole.hAt(...ahead(P.ball, L)); S.pline.position.set(P.ball.x, h0 + .012, P.ball.z); S.pline.rotation.set(Math.atan2(h1 - h0, L), -dir, 0, 'YXZ'); S.pline.scale.set(1, 1, L); }
   Go.place(P.ball.x, P.ball.z, dir, hole); drawMap();
@@ -100,7 +102,7 @@ const setPeg = () => { const b = P.ball, tee = surf === 'tee' && !P.strokes, y =
 const clubStep = d => { if (phase !== 'aim' || P.cpu) return; let i = club.i + d; if (surf !== 'green' && surf !== 'fringe') i = clamp(i, 0, 12); useClub(clamp(i, 0, clubs.length - 1)); G.audio.play('tick'); };
 
 // ---- Turns ----
-const loadHole = n => { hole = new G.Hole(n, R ? R.seed : 3); S.load(hole, n / 17); drawBase(); lastHole = n; S.path = []; };
+const loadHole = n => { hole = course().make(n, R ? R.seed : 3, R ? R.tee : set.tee); hole.course = course(); S.load(hole, n / 17); drawBase(); lastHole = R ? -1 : n + 100 * set.course; S.path = []; };
 const windFor = n => { const r = G.rng(R.seed * 13 + n * 7), a = r() * 6.283, v = R.level === 2 ? 1 + r() * r() * 9 + r() * 2 : 0; return { x:Math.sin(a) * v, z:Math.cos(a) * v }; };
 const begin = resume => {
   body.className = 'intro'; phase = 'load'; P = null; hud0();
@@ -129,6 +131,7 @@ const result = () => {
     P.holed = true; P.scores[R.i] = P.last = P.strokes; const n = P.strokes - hole.par, w = P.strokes === 1 ? 'Hole in one!' : n <= -3 ? 'Albatross!' : ['Eagle!', 'Birdie!', 'Par', 'Bogey', 'Double bogey'][n + 2] || `${P.strokes} strokes`;
     toast(w, n < 0, 3000); if (n <= 0) G.audio.play('clap', n < 0 ? 1.4 : .6); P.ball = { x:hole.pin.x, z:hole.pin.z };
   } else if (st.mode === 'water') { P.strokes++; P.ball = G.drop(hole, st.dry, was); toast('In the water. One stroke penalty', 1, 2600); }
+  else if (hole.oob(b.x, b.z)) { P.strokes++; P.ball = { ...was }; toast('Out of bounds. Play again with a penalty stroke', 1, 2800); }
   else {
     P.ball = b; const s = hole.surf(b.x, b.z), d = dist(b, hole.pin);
     toast(st.putt ? `${near(d)} left` : `${D(dist(was, b))}, ${G.SURF[s].label.toLowerCase()}. ${near(d)} to the pin`); if (!st.putt && s === 'green' && d < 3) G.audio.play('clap', .7);
@@ -144,7 +147,7 @@ const endHole = () => { phase = 'card'; R.i++; const over = R.i >= R.holes.lengt
 let cardMode;
 const card = mode => {
   cardMode = mode; const e = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), ix = R.holes.map((_, i) => i), parts = ix.length > 9 ? [ix.slice(0, 9), ix.slice(9)] : [ix];
-  const sum = (a, f) => a.reduce((q, i) => q + (f(i) || 0), 0), par = i => G.HOLES[R.holes[i]].par;
+  const sum = (a, f) => a.reduce((q, i) => q + (f(i) || 0), 0), par = i => course().holes[R.holes[i]].par;
   const order = [...R.players].sort((a, b) => toPar(a) - toPar(b));
   $('cardB').innerHTML = parts.map((a, k) => { const last = k === parts.length - 1; return `<div class="scroll"><table><thead><tr><th>Hole</th>${a.map(i => `<th>${R.holes[i] + 1}</th>`).join('')}<th>${parts.length > 1 && !last ? 'Out' : 'Total'}</th>${last ? '<th>Par</th>' : ''}</tr></thead><tbody><tr class="par"><td>Par</td>${a.map(i => `<td>${par(i)}</td>`).join('')}<td>${sum(last ? ix : a, par)}</td>${last ? '<td></td>' : ''}</tr>${order.map(p => `<tr><td>${e(p.name)}</td>${a.map(i => `<td class="${p.scores[i] < par(i) ? 'u' : ''}">${p.scores[i] ?? ''}</td>`).join('')}<td class="sum">${sum(last ? ix : a, i => p.scores[i]) || ''}</td>${last ? `<td class="${toPar(p) < 0 ? 'u' : ''}">${done(p) ? rel(toPar(p)) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`; }).join('');
   const w = order[0], tie = order.length > 1 && toPar(order[1]) === toPar(w);
@@ -244,6 +247,7 @@ for (const b of document.querySelectorAll('#hud button')) b.addEventListener('cl
 // ---- Clubhouse ----
 const seg = (id, list, cur, f) => { $(id).innerHTML = list.map((n, i) => `<button type="button" id="${id}${i}" aria-pressed="${i === cur}">${n}</button>`).join(''); [...$(id).children].forEach((b, i) => b.onclick = () => { f(i); store.set('islands-settings', set); segs(); $(id + i).focus(); }); };
 const segs = () => {
+  seg('course', G.COURSES.map(c => c.name), set.course, i => { if (set.course === i) return; set.course = i; $('start').textContent = 'Loading…'; setTimeout(() => { if (phase === 'menu') menu(); $('start').textContent = 'Tee off'; }, 40); }); seg('tee', G.TEES.map(t => t[1]), set.tee, i => set.tee = i); $('tees').hidden = !set.course; $('courseName').textContent = G.COURSES[set.course].name; listHoles();
   seg('level', LEVELS.map(l => l[0]), set.level, i => set.level = i); $('levelNote').textContent = LEVELS[set.level][1]; seg('round', ROUNDS.map(r => r[0]), set.round, i => set.round = i); $('pick').hidden = set.round !== 3;
   seg('units', ['Yards', 'Metres'], +(set.units === 'm'), i => set.units = i ? 'm' : 'yd'); seg('sound', ['Sound off', 'Sound on'], set.sound, i => { if (+G.audio.on !== i) G.audio.toggle(); set.sound = i; }); seg('qual', ['Fast', 'Balanced', 'Finest'], set.qual, i => { set.qual = S.quality = i; S.scale = 1; S.resize(); });
 };
@@ -251,14 +255,14 @@ const rows = () => {
   $('rows').innerHTML = set.names.map((_, i) => `<div class="row"><input id="n${i}" maxlength="14" aria-label="Name of player ${i + 1}"><select id="k${i}" aria-label="Player ${i + 1} is">${(i ? ['human', 'cpu', 'off'] : ['human', 'cpu']).map(k => `<option value="${k}">${{ human:'Person', cpu:'Computer', off:'Not playing' }[k]}</option>`).join('')}</select></div>`).join('');
   set.names.forEach((n, i) => { const a = $('n' + i), b = $('k' + i), sync = () => { set.names[i] = a.value; set.kinds[i] = b.value; a.parentNode.className = 'row' + (b.value === 'off' ? ' off' : ''); const k = set.kinds.lastIndexOf(set.kinds.findLast(v => v !== 'off')); [...$('rows').children].forEach((e, j) => e.hidden = j > k + 1); store.set('islands-settings', set); }; a.value = n; b.value = set.kinds[i]; a.oninput = b.onchange = sync; }); set.names.forEach((_, i) => $('n' + i).oninput());
 };
-$('oneHole').innerHTML = G.HOLES.map((h, i) => `<option value="${i}">${i + 1}. ${h.name}, par ${h.par}</option>`).join(''); $('oneHole').value = set.one; $('oneHole').onchange = e => { set.one = +e.target.value; store.set('islands-settings', set); };
+const listHoles = () => { $('oneHole').innerHTML = G.COURSES[set.course].holes.map((h, i) => `<option value="${i}">${i + 1}. ${h.name ? h.name + ',' : ''} ${h.name ? 'par' : 'Par'} ${h.par}</option>`).join(''); $('oneHole').value = set.one; }; $('oneHole').onchange = e => { set.one = +e.target.value; store.set('islands-settings', set); };
 $('setup').onsubmit = e => {
   e.preventDefault(); G.audio.start(); const r = ROUNDS[set.round], holes = set.round === 3 ? [set.one] : Array.from({ length:r[2] - r[1] }, (_, i) => r[1] + i);
   const players = set.kinds.map((k, i) => ({ k, i })).filter(q => q.k !== 'off').map(({ k, i }) => ({ id:i, kit:i, name:set.names[i].trim() || 'Player ' + (i + 1), cpu:k === 'cpu', scores:[] }));
-  R = { level:set.level, holes, i:0, players, seed:1 + Math.random() * 9999 | 0 }; begin();
+  R = { level:set.level, course:set.course, tee:set.tee, holes, i:0, players, seed:1 + Math.random() * 9999 | 0 }; begin();
 };
 $('resume').onclick = () => { G.audio.start(); R = store.get('islands-round'); if (R) begin(true); };
-const menu = () => { if ($('card').open) { cardMode = null; $('card').close(); } if (lastHole !== 6) { const q = R; R = null; loadHole(6); R = q; } wind = { x:2.5, z:1 }; P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; const s = store.get('islands-round'); $('resume').hidden = !(s && s.players); segs(); };
+const menu = () => { if ($('card').open) { cardMode = null; $('card').close(); } R = null; { const n = G.COURSES[set.course].menu; if (lastHole !== n + 100 * set.course) loadHole(n); } wind = { x:2.5, z:1 }; P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; const s = store.get('islands-round'); $('resume').hidden = !(s && s.players); segs(); };
 
 // ---- Start ----
 let last = 0, slow = 0, frames = 0;

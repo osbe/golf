@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eighteen Islands golf</title>
-<meta name="claude:search" content="A 3D golf game for one to four players on an 18-hole course of green islands in the sea. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64, with a 1986 pixel view.">
+<meta name="claude:search" content="A 3D golf game for one to four players on two 18-hole courses: green islands in the sea, and a detailed model of Nicklastorp in Karlskrona, Sweden. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64, with a 1986 pixel view.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -32,8 +32,9 @@
 
 <main id="menu">
   <form id="setup">
-    <h1>Eighteen Islands</h1>
-    <p class="lead">Hold for the backswing, let go for power, tap for the snap.</p>
+    <h1 id="courseName">Eighteen Islands</h1>
+    <div class="seg" id="course" role="group" aria-label="Course"></div>
+    <fieldset id="tees" hidden><legend>Tees</legend><div class="seg" id="tee"></div></fieldset>
     <div id="rows"></div>
     <fieldset><legend>Level</legend><div class="seg" id="level"></div><p id="levelNote"></p></fieldset>
     <fieldset><legend>Round</legend><div class="seg" id="round"></div></fieldset>
@@ -45,6 +46,7 @@
       <dt>Club</dt><dd>Up and down arrows. Distances shown are carry from your lie.</dd>
       <dt>Keys</dt><dd>G slope, V map, C card, R 1986 view, M sound</dd></dl>
       <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="qual"></div>
+      <p id="credits">Nicklastorp is modelled on the real course of Nicklastorp Golfklubb in Karlskrona, not made by or with the club. Map shapes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Ground heights from Copernicus DEM GLO-30 (© DLR and Airbus, provided by the EU and ESA) and Mapzen Terrain Tiles. Trees from the Meta and WRI canopy height map (CC BY 4.0).</p>
     </details>
   </form>
 </main>
@@ -56,6 +58,8 @@
 <script src="js/util.js"></script>
 <script src="js/course.js"></script>
 <script src="js/physics.js"></script>
+<script src="js/nicklastorp.js"></script>
+<script src="js/site.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/golfer.js"></script>
 <script src="js/audio.js"></script>

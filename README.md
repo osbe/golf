@@ -1,8 +1,13 @@
 # Eighteen Islands golf
 
-A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, 18 holes on islands in the sea, and a swing made of backswing, power and snap.
+A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, two 18-hole courses, and a swing made of backswing, power and snap.
+
+- **Eighteen Islands**: made-up holes on islands in the sea.
+- **Nicklastorp**: a model of the real course of Nicklastorp Golfklubb in Karlskrona, Sweden. Par 71, with white, yellow, blue, red and orange tees.
 
 ![The tee at Gull Rock, a par 3 across the water](docs/gull-rock.jpg)
+
+![The tee of the 4th at Nicklastorp, with the lake on the left](docs/nicklastorp-4.jpg)
 
 ## Run it
 
@@ -43,11 +48,29 @@ The 1986 button redraws the game in the C64's sixteen colours:
 
 ![The same hole in the 1986 view](docs/1986-view.jpg)
 
+## How real is Nicklastorp?
+
+This is an unofficial model, not made by or with the club.
+
+| Part | Source |
+| --- | --- |
+| Par, stroke index, length from each tee | The club's scorecard |
+| Fairways, greens, tees, bunkers, ponds, lake, paths, houses | OpenStreetMap, partly through Overture Maps |
+| Hills | Copernicus DEM (30 m), corrected for trees, with Mapzen Terrain Tiles under the woods |
+| About 27,000 trees, each with its place and height | Meta and WRI canopy height map (1 m) |
+| Ditches, stones on the 8th, out of bounds, some tees and small ponds | Read by eye from the club's course guide, so a few metres off |
+
+Estimated, because no open data exists: the exact slopes of the greens, bunker depth, which trees are beech or spruce, and bumps smaller than about 30 m. Local rules are simplified: ditches and ponds all cost one stroke, and out of bounds is one stroke and replay.
+
+To rebuild the course file from the sources, see [tools/README.md](tools/README.md).
+
 ## How it works
 
 The ball flies under gravity, drag, spin and wind. Bounce, roll and lost distance depend on the surface: tee, fairway, green, fringe, first cut, rough, heavy rough, bunker or shore. A ball in the water costs one stroke and is dropped where it last crossed land.
 
 - `js/course.js`: the 18 holes as data, and how land, greens and bunkers are shaped
+- `js/site.js`: holes cut from a real site, and the list of courses
+- `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
 - `js/physics.js`: clubs, ball flight, bounce, roll, and the computer player
 - `js/scene.js`: land, sea, sky, trees and flag
 - `js/golfer.js`: the golfer and the swing
@@ -55,12 +78,24 @@ The ball flies under gravity, drag, spin and wind. Bounce, roll and lost distanc
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-To change the course, edit `G.HOLES` at the top of `js/course.js`. The comment there explains each field.
+To change the islands, edit `G.HOLES` at the top of `js/course.js`. The comment there explains each field.
 
 ## Test
 
 ```bash
-node test/sim.js
+node test/sim.js 3 0
 ```
 
-This prints the club distances and plays every hole three times with the computer player. "bad 0" on the last line means that every tee and bunker is where it should be.
+```bash
+node test/sim.js 3 1
+```
+
+This prints the club distances and plays every hole three times with the computer player, first on the islands, then at Nicklastorp. "bad 0" on the last line means that every tee and bunker is where it should be.
+
+## Data credits
+
+- Map shapes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The shapes in `js/nicklastorp.js` are derived from it and stay under the ODbL.
+- [Overture Maps Foundation](https://overturemaps.org)
+- Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved
+- Mapzen Terrain Tiles, hosted on AWS
+- High Resolution Canopy Height Maps by Meta and World Resources Institute, CC BY 4.0

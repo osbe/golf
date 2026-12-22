@@ -71,7 +71,8 @@ G.SURF = {                          // how each surface plays
 };
 
 G.Hole = class {
-  constructor(n, pinSeed = 1) {
+  constructor(n, pinSeed = 1, opt) { this.init(n, opt); this.build(pinSeed); }
+  init(n) {
     const s = G.HOLES[n], flip = c => c.map(p => [p[0], -p[1], ...p.slice(2)]);
     this.n = n; this.par = s.par; this.name = s.name; this.spec = s; this.off = n * 53.7 + 11;
     this.land = s.land.map(flip); this.fw = s.fw.map(flip); this.hills = flip(s.hills || []);
@@ -86,23 +87,35 @@ G.Hole = class {
     this.w = (this.nx - 1) * this.cell; this.d = (this.nz - 1) * this.cell;
     this.teeH = this.ground(0, 0) + .5;
     this.greenH = this.ground(this.g.x, this.g.z) + .7 + (s.rise || 0);
+    this.length = 0;
+  }
+  build(pinSeed) {                  // heights, slopes, flag and trees
+    const n = this.n;
     const H = this.H = new Float32Array(this.nx * this.nz);
     for (let j = 0, k = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++, k++) H[k] = this.height(this.x0 + i * this.cell, this.z0 + j * this.cell);
     const gx = this.gx = new Float32Array(H.length), gz = this.gz = new Float32Array(H.length), nx = this.nx, c2 = 2 * this.cell;
     for (let j = 1; j < this.nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i; gx[k] = (H[k + 1] - H[k - 1]) / c2; gz[k] = (H[k + nx] - H[k - nx]) / c2; }
     // Pin: a fair spot on the green, chosen by the round's seed.
     const p = G.rng(pinSeed * 31 + n); let best;
-    for (let i = 0; i < 24; i++) {
+    for (const edge of [-3, -2.2, -1.2]) for (let i = 0; i < 24 && !(best && best.k < .024); i++) {
       const a = p() * 6.283, q = .15 + p() * .42, x = this.g.x + Math.cos(a) * q * this.g.rx, z = this.g.z + Math.sin(a) * q * this.g.rz;
       const [u, v] = this.grad(x, z), k = Math.hypot(u, v);
-      if (this.greenD(x, z) < -3 && (!best || k < best.k)) best = { x, z, k };
+      if (this.ownD(x, z) < edge && (!best || k < best.k)) best = { x, z, k };
       if (best && best.k < .024) break;
     }
     this.pin = { x:best.x, z:best.z, y:this.hAt(best.x, best.z) };
-    this.length = this.line().reduce((t, q, i, a) => i ? t + Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) : 0, 0);
+    if (!this.length) this.length = this.line().reduce((t, q, i, a) => i ? t + Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) : 0, 0);
     this.plant();
   }
   line() { return [[0, 0], ...this.fw.flat().slice(this.par > 3 ? 1 : 99), [this.pin ? this.pin.x : this.g.x, this.pin ? this.pin.z : this.g.z]]; }
+  // Water, trees and bounds, asked for by the physics. A real site answers these differently.
+  level() { return 0; }
+  over(x, z) { return this.hAt(x, z); }
+  fit(x, z) { return this.hAt(x, z) > .9; }
+  treesAt() { return this.trees; }
+  oob() { return false; }
+  out() { return false; }
+  ownD(x, z) { return this.greenD(x, z); }
   // Signed distances: negative is inside.
   landD(x, z) { return chains(this.land, x, z, 18) + G.noise(x * .05 + this.off, z * .05) * 4 + G.noise(x * .17, z * .17 + this.off) * 1.4; }
   fwD(x, z) { return this.fw.length ? chains(this.fw, x, z, 14) + G.noise(x * .045, z * .045 + this.off) * 2.2 : 99; }
