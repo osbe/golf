@@ -91,7 +91,7 @@ Go.setClub = c => {
   Go.c = c; Go.len = c.len; Go.heads.forEach((h, i) => { h.visible = i === (c.putter ? 2 : c.wood ? 0 : 1); h.position.y = c.len; h.rotation.set(0, 0, 0); }); Go.shaft.scale.y = c.len;
   // stand so the club head rests behind the ball
   // and the arms hang: hip hinge, knees soft, hands under the shoulders. Longer clubs: taller, wider, ball further forward.
-  const k = G.clamp((c.len - .84) / .21), putt = c.putter, at = Go.at = putt ? { tilt:.74, hy:.755, pel:.905, wide:.15, fwd:.03, lean:.02 } : { tilt:G.lerp(.70, .60, k), hy:G.lerp(.69, .745, k), pel:G.lerp(.89, .9, k), wide:G.lerp(.14, .225, k), fwd:G.lerp(.0, .11, k), lean:G.lerp(.03, .11, k) };
+  const k = G.clamp((c.len - .84) / .21), putt = c.putter, at = Go.at = putt ? { tilt:.74, hy:.755, pel:.905, wide:.15, fwd:.03, lean:.02 } : c.chip ? { tilt:.72, hy:.70, pel:.885, wide:.085, fwd:-.035, lean:-.03 } : { tilt:G.lerp(.70, .60, k), hy:G.lerp(.69, .745, k), pel:G.lerp(.89, .9, k), wide:G.lerp(.14, .225, k), fwd:G.lerp(.0, .11, k), lean:G.lerp(.03, .11, k) };
   const hy = at.hy, reach = Math.sqrt(Math.max(.02, c.len * c.len - (hy - .03) ** 2)); Go.tilt0 = at.tilt; Go.hand0 = V(-reach, hy, putt ? -.01 : G.lerp(-.03, .02, k));
   Go.d = reach + LOW * Math.sin(HINGE * at.tilt) + SPINE * Math.sin(at.tilt) + (putt ? .06 : G.lerp(.10, .15, k));   // pelvis to ball
   const lie = Math.atan2(reach, hy); for (const h of Go.heads) h.rotation.z = lie;
@@ -101,7 +101,7 @@ Go.place = (x, z, dir, hole) => { Go.g.position.set(x, hole.hAt(x, z), z); Go.g.
 
 // phase: 'back' u 0..1 · 'down' w 0..1 from the top reached at u · 'thru' w 0..1 · 'idle'
 Go.pose = (phase, u, w = 0, time = 0) => {
-  const putt = Go.c.putter, A = Go.at; let q;
+  const putt = Go.c.putter, A = Go.at; let q; if (Go.c.chip) u *= .36;   // a chip is hardly more than a long putt
   const K = s => putt ? { hip:0, sh:.3 * s, phi:.5 * s, psi:.62 * s, r:.56, sx:0, heel:0, tilt:Go.tilt0, rise:0, lean:A.lean }
     : { hip:.78 * ease(s), sh:1.62 * G.smooth(0, .95, s), phi:2.3 * s ** 1.05, psi:4.15 * (s * .62 + .38 * s * s) , r:G.lerp(.56, .54, s), sx:.035 * s, heel:0, tilt:Go.tilt0, rise:0, lean:A.lean };
   const hit = putt ? K(0) : { hip:-.62, sh:-.2, phi:-.02, psi:0, r:.57, sx:-.07, heel:.35, tilt:Go.tilt0 + .02, rise:.012, lean:A.lean + .09 };
@@ -109,7 +109,7 @@ Go.pose = (phase, u, w = 0, time = 0) => {
   if (phase === 'idle') { q = K(0); q.psi = putt ? 0 : .05 * Math.max(0, Math.sin(time * 1.7)); q.sh = .012 * Math.sin(time * 1.3); }
   else if (phase === 'back') q = K(u);
   else if (phase === 'down') q = mix(K(u), hit, k => ({ hip:w ** .75, sx:w ** .7, sh:ease(w), phi:w ** 1.5, psi:w ** 2.5, heel:w ** 2 }[k] ?? w));
-  else { const a = putt ? 1 : G.clamp(.2 + .85 * u), f = 1 - (1 - w) ** 2.6; const fin = putt ? { ...K(0), sh:-.26 * u, phi:-.45 * u, psi:-.55 * u } : { hip:-.62 - .95 * a, sh:-.2 - 1.75 * a, phi:-2.35 * a, psi:-4.1 * a, r:G.lerp(.57, .42, a), sx:-.07 - .06 * a, heel:.35 + .65 * a, tilt:G.lerp(Go.tilt0, .06, a), rise:.05 * a, lean:G.lerp(A.lean + .09, -.02, a) }; q = mix(hit, fin, k => k === 'psi' ? 1 - (1 - w) ** 2.2 : k === 'tilt' ? ease(w) : f); }
+  else { const a = putt ? 1 : Go.c.chip ? .06 + .4 * u : G.clamp(.2 + .85 * u), f = 1 - (1 - w) ** 2.6; const fin = putt ? { ...K(0), sh:-.26 * u, phi:-.45 * u, psi:-.55 * u } : { hip:-.62 - .95 * a, sh:-.2 - 1.75 * a, phi:-2.35 * a, psi:-4.1 * a, r:G.lerp(.57, .42, a), sx:-.07 - .06 * a, heel:.35 + .65 * a, tilt:G.lerp(Go.tilt0, .06, a), rise:.05 * a, lean:G.lerp(A.lean + .09, -.02, a) }; q = mix(hit, fin, k => k === 'psi' ? 1 - (1 - w) ** 2.2 : k === 'tilt' ? ease(w) : f); }
 
   const fy = Go.fy || [0, 0], base = Math.min(...fy) * .9, stand = 1 - q.tilt / Go.tilt0, pel = V(-Go.d + .07 * Math.max(0, stand), A.pel + q.rise + base, A.fwd + q.sx), rot = (a, x, y, z) => { // turn about y: + is the backswing
     const c = Math.cos(a), s = Math.sin(a); return [x.clone().multiplyScalar(c).addScaledVector(z, s), y.clone(), z.clone().multiplyScalar(c).addScaledVector(x, -s)]; };

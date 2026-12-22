@@ -10,6 +10,8 @@ G.CLUBS = [
   ['8 iron', 48.6, 19, 7600, .88], ['9 iron', 45.8, 21.5, 8300, .87], ['Pitching wedge', 42.6, 25, 8900, .86],
   ['Sand wedge', 37, 31, 9400, .85], ['Lob wedge', 32, 37, 9500, .84],
 ].map(([name, v, a, spin, len], i) => ({ name, v, a:a * Math.PI / 180, spin:spin * rpm, len, i, wood:i < 3, wedge:i > 9 }));
+// Chips: a low shot with a short, slow swing. It lands early and rolls the rest, so range is the whole way on a flat green.
+[['Chip, short', 11], ['Chip', 23], ['Chip, long', 42]].forEach(([name, range]) => G.CLUBS.push({ name, range, chip:true, v:26, a:25 * Math.PI / 180, spin:3400 * rpm, len:.82, i:G.CLUBS.length }));
 [['Putter, short', 5], ['Putter', 13], ['Putter, long', 32]].forEach(([name, range]) => G.CLUBS.push({ name, range, putter:true, len:.8, i:G.CLUBS.length }));
 
 const air = (s, dt, wind) => {      // drag and lift from the ball's own spin
@@ -31,7 +33,7 @@ const shoot = (c, k) => {           // still-air carry on flat ground
   return -s.z;
 };
 for (const c of G.CLUBS) {          // table so that half power is half the distance
-  if (c.putter) { c.carry = c.range; continue; }
+  if (c.putter || c.chip) { c.carry = c.range; continue; }
   c.carry = shoot(c, 1); c.tab = [0];
   for (let p = 1; p <= 11; p++) { let a = 0, b = 1.2; for (let i = 0; i < 13; i++) { const m = (a + b) / 2; shoot(c, m) < c.carry * p / 10 ? a = m : b = m; } c.tab.push(a); }
 }
@@ -39,6 +41,7 @@ const factor = (c, p) => { const q = G.clamp(p, 0, 1.0999) * 10, i = Math.floor(
 
 G.liePower = (club, surf) => {
   let k = G.SURF[surf].pow; if (club.putter) return k;
+  if (club.chip) return surf === 'rough' || surf === 'deep' ? k + .05 : k;
   if (surf === 'rough' || surf === 'deep') k -= club.wood ? .14 : club.wedge ? -.05 : 0;
   if (surf === 'bunker') k -= club.wood ? .3 : club.wedge ? -.1 : .05;
   return k;
@@ -55,7 +58,7 @@ G.launch = ({ x, z, dir, club, power, err = 0, surf = 'fairway', rnd = () => .5,
     const d = club.range * power * (1 + wob() * .012), v = Math.sqrt(2 * G.SURF.green.roll * d), a = dir + err * .02;
     return Object.assign(s, { mode:'roll', vx:Math.sin(a) * v, vz:-Math.cos(a) * v, vy:0 });
   }
-  const over = Math.max(0, power - 1), k = factor(club, power * G.liePower(club, surf) * (1 + wob() * lie.var)) * (1 - .04 * err * err);
+  const over = club.chip ? 0 : Math.max(0, power - 1), k = factor(club, power * G.liePower(club, surf) * (1 + wob() * lie.var)) * (1 - .04 * err * err);
   err *= 1 + over * 7;
   const a = dir + err * .075 + wob() * lie.var * .5, v = club.v * k, up = club.a * (surf === 'bunker' ? 1.12 : 1);
   s.vx = Math.sin(a) * Math.cos(up) * v; s.vz = -Math.cos(a) * Math.cos(up) * v; s.vy = Math.sin(up) * v;
@@ -84,7 +87,9 @@ const bounce = (s, hole, h) => {
   s.wx += q * (ny * tz - nz * ty); s.wy += q * (nz * tx - nx * tz); s.wz += q * (nx * ty - ny * tx);
   say(s, 'bounce', -vn);
   const out = s.vx * nx + s.vy * ny + s.vz * nz;
-  if (out < .55) { s.mode = 'roll'; s.vy = 0; }
+  if (out < .55) {                  // it stays down: the spin that is left turns into roll, or takes speed away
+    const f = 2 / 7 * Math.max(0, 1 - 3.5 * j); s.vx -= f * tx; s.vz -= f * tz; s.mode = 'roll'; s.vy = 0;
+  }
 };
 
 G.step = (s, dt, hole, wind, rnd, easy) => {
@@ -138,6 +143,14 @@ G.step = (s, dt, hole, wind, rnd, easy) => {
 };
 G.sim = (s, hole, wind, rnd = () => .5, easy, dt = 1 / 120) => { while (s.mode === 'air' || s.mode === 'roll') G.step(s, dt, hole, wind, rnd, easy); return s; };
 
+{ // chips: find the speeds that finish at each tenth of the range on a flat green
+  const flat = { pin:{ x:999, y:0, z:999 }, hAt:() => 0, level:() => -9, grad:() => [0, 0], surf:() => 'green', out:() => false, treesAt:() => [] };
+  for (const c of G.CLUBS) if (c.chip) {
+    const go = k => { const s = { x:0, y:R, z:0, y0:R, t:0, mode:'air', vx:0, vy:c.v * k * Math.sin(c.a), vz:-c.v * k * Math.cos(c.a), wx:c.spin * k, wy:0, wz:0, ev:[], dry:{} }; G.sim(s, flat); return -s.z; };
+    c.tab = [0]; for (let p = 1; p <= 11; p++) { let a = c.tab[p - 1], b = 1; for (let i = 0; i < 11; i++) { const m = (a + b) / 2; go(m) < c.range * p / 10 ? a = m : b = m; } c.tab.push((a + b) / 2); }
+  }
+}
+
 // ---- Caddie: used for the default aim, the drop after water, and computer players ----
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 G.dist = dist;
@@ -146,6 +159,19 @@ G.pickClub = (d, surf) => {
   if (surf === 'green') return G.CLUBS.find(c => c.putter && c.range >= d * 1.25) || G.CLUBS.at(-1);
   for (let i = 12; i > 0; i--) { const c = G.CLUBS[i]; if (c.carry * G.liePower(c, surf) >= d * .985 && !(c.wood && surf === 'bunker')) return c; }
   return G.CLUBS[surf === 'tee' ? 0 : surf === 'fairway' || surf === 'semi' ? 1 : surf === 'bunker' ? 10 : 6];
+};
+// The power that leaves a straight chip nearest the target, slope and long grass included, and how far off it ends.
+G.chipPower = (hole, ball, club, dir, surf, to = hole.pin) => {
+  const bare = Object.create(hole, { pin:{ value:{ x:1e6, y:0, z:1e6 } } });   // no help from the flagstick
+  let best = { p:1, left:1e9 }; const tryIt = p => { const s = G.sim(G.launch({ ...ball, dir, club, power:p, surf, hole }), bare), left = s.mode === 'water' ? 1e8 : dist(s, to); if (left < best.left) best = { p, left }; return left; };
+  for (let p = .15; p < 1.04; p += .1) tryIt(p); const m = best.p; for (const q of [-.06, -.04, -.02, .02, .04, .06]) tryIt(m + q);
+  const { p, left } = best; return { p, left, risk:Math.max(tryIt(p * .94), tryIt(p * 1.06)) };   // risk: how far off if the power is a little wrong
+};
+// Close to the green with a smooth way in, chip it. Over sand, water or long grass it takes a wedge.
+G.chipClub = (hole, ball, to, surf) => {
+  const d = dist(ball, to); if (d > 36 || !['fringe', 'semi', 'fairway', 'rough', 'path'].includes(surf)) return null;
+  const c = G.CLUBS.find(c => c.chip && c.range * G.liePower(c, surf) >= d * 1.2); if (!c || hole.surf(to.x, to.z) !== 'green') return null;
+  const q = G.chipPower(hole, ball, c, G.heading(ball, to), surf, to); return q.left < 1.5 + d * .1 && q.risk < 2 + d * .15 ? c : null;
 };
 G.suggest = (hole, ball) => {       // sensible target and club for wherever the ball lies
   const surf = hole.surf(ball.x, ball.z), D = dist(ball, hole.pin), far = G.pickClub(999, surf), reach = far.carry * G.liePower(far, surf);
@@ -158,7 +184,7 @@ G.suggest = (hole, ball) => {       // sensible target and club for wherever the
       const gain = D - dist(p, hole.pin); if (gain > best) { best = gain; to = p; }
     }
   }
-  return { dir:G.heading(ball, to), club:G.pickClub(dist(ball, to), surf), to };
+  return { dir:G.heading(ball, to), club:G.chipClub(hole, ball, to, surf) || G.pickClub(dist(ball, to), surf), to };
 };
 G.drop = (hole, ball, from) => {    // nearest dry spot, no nearer the hole
   const D = dist(ball, hole.pin);
@@ -183,9 +209,9 @@ G.think = (hole, ball, wind, rnd, skill) => {  // a computer player's shot
     const club = sug.club, a0 = G.heading(ball, hole.pin), p0 = (D + .35) / club.range;
     for (const k of [1, .85, 1.15, .7, 1.3, 1.5]) for (let i = -9; i <= 9; i++) attempt(club, a0 + i * Math.min(.03, .05 / Math.max(D, .5) + .012), Math.min(1, p0 * k));
   } else for (const di of [0, -1, 1]) {
-    const c = G.CLUBS[G.clamp(sug.club.i + di, 0, 12)]; if (c.wood && surf === 'bunker') continue;
+    if (sug.club.chip && di > 0) continue; const c = sug.club.chip ? di ? G.CLUBS[12] : sug.club : G.CLUBS[G.clamp(sug.club.i + di, 0, 12)]; if (c.wood && surf === 'bunker') continue;
     const need = dist(ball, sug.to) / (c.carry * G.liePower(c, surf));
-    for (const a of [-.07, -.035, 0, .035, .07]) for (const k of [1, .93, .86, .78]) attempt(c, sug.dir + a, G.clamp(need * k, .04, 1));
+    for (const a of [-.07, -.035, 0, .035, .07]) for (const k of c.chip ? [1.3, 1.15, 1, .87, .75] : [1, .93, .86, .78]) attempt(c, sug.dir + a, G.clamp(need * k, .04, 1));
   }
   if (surf !== 'green' && hole.treesAt(ball.x, ball.z).length && best.v > worth(hole, ball) - .75) {   // no way forward: look all round for a way out of the trees
     for (const i of [3, 6, 9]) for (let a = -8; a <= 8; a++) for (const k of [.22, .4, .65]) attempt(G.CLUBS[i], sug.dir + a * .19, k);

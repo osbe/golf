@@ -28,6 +28,8 @@ Then open http://localhost:8000. three.js and the fonts load from the web, so yo
 
 How far you swing sets the tempo. A short backswing comes down slowly, so the snap is easy. Swing past full, into the red, for up to 10% more length: the club comes down fast, the snap is hard to time, and a miss bends more. Novice has no red area, as there is no snap to risk.
 
+**Around the green**, the game hands you a chip when there is a smooth way in: a low shot with a slow swing that lands early and rolls out. The ring shows where to land it. There are three, for short, medium and long, so you can use most of the meter. Over sand, water or long grass you get a wedge instead, and you can always change club.
+
 You can also tap three times instead of holding: start, power, snap.
 
 | Key | Action |
