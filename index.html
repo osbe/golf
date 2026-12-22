@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eighteen Islands golf</title>
+<meta name="claude:search" content="A 3D golf game for one to four players on an 18-hole course of green islands in the sea. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64, with a 1986 pixel view.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="menu">
+<canvas id="view" aria-label="The course"></canvas>
+
+<div id="hud">
+  <section id="plaque"><b id="holeNo">1</b><div><strong id="holeName">First Light</strong><span id="holeInfo">Par 4</span></div></section>
+  <section id="who"><strong id="pName"></strong><span id="pShot"></span><b id="pScore">E</b></section>
+  <section id="wind"><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18"/><path id="arrow" d="M0-13 7 3 2 1V13H-2V1L-7 3Z"/></svg><div><strong id="windV"></strong><span>Wind</span></div></section>
+  <section id="pinBox"><strong id="pinD"></strong><span id="pinH"></span></section>
+  <canvas id="map" width="220" height="440" role="button" tabindex="0" aria-label="Hole map. Tap to enlarge"></canvas>
+  <nav id="tools">
+    <button id="bGrid" aria-pressed="false">Slope</button><button id="bCard">Card</button><button id="bRetro" aria-pressed="false">1986</button><button id="bMenu">Menu</button>
+  </nav>
+  <section id="deck">
+    <div class="step" id="clubBox"><button id="cPrev" aria-label="Longer club">‹</button><div><strong id="clubN"></strong><span id="clubD"></span></div><button id="cNext" aria-label="Shorter club">›</button></div>
+    <div class="step" id="aimBox"><button id="aL" aria-label="Aim left">‹</button><div><strong>Aim</strong><span id="aimD"></span></div><button id="aR" aria-label="Aim right">›</button></div>
+    <button id="swing">Swing</button>
+  </section>
+  <div id="meter" aria-hidden="true"><i id="mSnap"></i><i id="mFill"></i><i id="mPin"></i><i id="mSet"></i><i id="mMark"></i><span style="--p:1" id="t4"></span><span style="--p:.75" id="t3"></span><span style="--p:.5" id="t2"></span><span style="--p:.25" id="t1"></span><span style="--p:-.18" id="tS">Snap</span></div>
+  <p id="toast" role="status"></p>
+  <p id="hint"></p>
+</div>
+
+<main id="menu">
+  <form id="setup">
+    <h1>Eighteen Islands</h1>
+    <p class="lead">Hold for the backswing, let go for power, tap for the snap.</p>
+    <div id="rows"></div>
+    <fieldset><legend>Level</legend><div class="seg" id="level"></div><p id="levelNote"></p></fieldset>
+    <fieldset><legend>Round</legend><div class="seg" id="round"></div></fieldset>
+    <label id="pick" hidden>Hole <select id="oneHole"></select></label>
+    <div class="go"><button type="submit" id="start" disabled>Loading the course…</button><button type="button" id="resume" hidden>Resume round</button></div>
+    <details><summary>Controls and settings</summary>
+      <dl><dt>Swing</dt><dd>Hold Space or the Swing button. Let go at the power you want. Tap again as the marker crosses the snap line: early hooks, late slices. A quick tap also works in place of holding: tap to start, tap for power, tap for snap. Putts have no snap.</dd>
+      <dt>Aim</dt><dd>Left and right arrows, or drag the view. On the enlarged map, tap where you want to aim.</dd>
+      <dt>Club</dt><dd>Up and down arrows. Distances shown are carry from your lie.</dd>
+      <dt>Keys</dt><dd>G slope, V map, C card, R 1986 view, M sound</dd></dl>
+      <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="qual"></div>
+    </details>
+  </form>
+</main>
+
+<dialog id="card"><h2 id="cardT">Scorecard</h2><div id="cardB"></div><button id="cardGo">Continue</button></dialog>
+<p id="fail" hidden></p>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/course.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/golfer.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

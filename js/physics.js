@@ -1,0 +1,186 @@
+// Ball flight, bounce and roll. SI units throughout.
+{
+const R = .02135, g = 9.81, K = .5 * 1.225 * Math.PI * R * R / .0459, rpm = Math.PI / 30;
+G.BALL_R = R; G.CUP_R = .054;
+
+// name, ball speed m/s, launch angle, backspin rpm, hand-to-head club length m
+G.CLUBS = [
+  ['Driver', 72, 11.5, 2600, 1.05], ['3 wood', 67, 11, 3500, 1.0], ['5 wood', 64, 11.8, 4100, .98], ['3 iron', 60.5, 11.8, 4500, .95],
+  ['4 iron', 58.5, 12.6, 4850, .94], ['5 iron', 56.3, 13.6, 5350, .92], ['6 iron', 54, 15, 6000, .91], ['7 iron', 51.3, 17, 6800, .9],
+  ['8 iron', 48.6, 19, 7600, .88], ['9 iron', 45.8, 21.5, 8300, .87], ['Pitching wedge', 42.6, 25, 8900, .86],
+  ['Sand wedge', 37, 31, 9400, .85], ['Lob wedge', 32, 37, 9500, .84],
+].map(([name, v, a, spin, len], i) => ({ name, v, a:a * Math.PI / 180, spin:spin * rpm, len, i, wood:i < 3, wedge:i > 9 }));
+[['Putter, short', 5], ['Putter', 13], ['Putter, long', 32]].forEach(([name, range]) => G.CLUBS.push({ name, range, putter:true, len:.8, i:G.CLUBS.length }));
+
+const air = (s, dt, wind) => {      // drag and lift from the ball's own spin
+  const k = wind ? Math.min(1.15, .55 + Math.max(0, s.y - s.y0) / 45) : 0;
+  const ux = s.vx - (wind ? wind.x * k : 0), uz = s.vz - (wind ? wind.z * k : 0), uy = s.vy, u = Math.hypot(ux, uy, uz) || 1e-6;
+  const w = Math.hypot(s.wx, s.wy, s.wz) || 1e-6, S = R * w / u;
+  const cd = .215 + .24 * Math.min(S, .6), cl = Math.min(.29, .47 * Math.pow(S, .42) - .02 );
+  const D = K * cd * u, L = K * Math.max(cl, 0) * u / w;
+  s.vx += (-D * ux + L * (s.wy * uz - s.wz * uy)) * dt;
+  s.vy += (-D * uy + L * (s.wz * ux - s.wx * uz) - g) * dt;
+  s.vz += (-D * uz + L * (s.wx * uy - s.wy * ux)) * dt;
+  const f = 1 - dt / 24; s.wx *= f; s.wy *= f; s.wz *= f;
+  s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+};
+
+const shoot = (c, k) => {           // still-air carry on flat ground
+  const s = { x:0, y:0, y0:0, z:0, vx:0, vy:c.v * k * Math.sin(c.a), vz:-c.v * k * Math.cos(c.a), wx:c.spin * k, wy:0, wz:0 };
+  do air(s, .01); while (s.y > 0 || s.vy > 0);
+  return -s.z;
+};
+for (const c of G.CLUBS) {          // table so that half power is half the distance
+  if (c.putter) { c.carry = c.range; continue; }
+  c.carry = shoot(c, 1); c.tab = [0];
+  for (let p = 1; p <= 11; p++) { let a = 0, b = 1.2; for (let i = 0; i < 13; i++) { const m = (a + b) / 2; shoot(c, m) < c.carry * p / 10 ? a = m : b = m; } c.tab.push(a); }
+}
+const factor = (c, p) => { const q = G.clamp(p, 0, 1.0999) * 10, i = Math.floor(q); return G.lerp(c.tab[i], c.tab[i + 1], q - i); };
+
+G.liePower = (club, surf) => {
+  let k = G.SURF[surf].pow; if (club.putter) return k;
+  if (surf === 'rough' || surf === 'deep') k -= club.wood ? .14 : club.wedge ? -.05 : 0;
+  if (surf === 'bunker') k -= club.wood ? .3 : club.wedge ? -.1 : .05;
+  return k;
+};
+// err: -1 early (hook) .. 1 late (slice). dir: heading in radians, 0 is up the hole.
+G.launch = ({ x, z, dir, club, power, err = 0, surf = 'fairway', rnd = () => .5, hole }) => {
+  const y = hole.hAt(x, z) + R, lie = G.SURF[surf], wob = () => (rnd() + rnd() + rnd() - 1.5) * 1.3;
+  const s = { x, y, z, y0:y, t:0, mode:'air', wx:0, wy:0, wz:0, ev:[], dry:{ x, z }, x0:x, z0:z, putt:!!club.putter };
+  if (club.putter) {
+    const d = club.range * power * (1 + wob() * .012), v = Math.sqrt(2 * G.SURF.green.roll * d), a = dir + err * .02;
+    return Object.assign(s, { mode:'roll', vx:Math.sin(a) * v, vz:-Math.cos(a) * v, vy:0 });
+  }
+  const over = Math.max(0, power - 1), k = factor(club, power * G.liePower(club, surf) * (1 + wob() * lie.var)) * (1 - .04 * err * err);
+  err *= 1 + over * 7;
+  const a = dir + err * .075 + wob() * lie.var * .5, v = club.v * k, up = club.a * (surf === 'bunker' ? 1.12 : 1);
+  s.vx = Math.sin(a) * Math.cos(up) * v; s.vz = -Math.cos(a) * Math.cos(up) * v; s.vy = Math.sin(up) * v;
+  const w = club.spin * k * lie.spin, tilt = err * .42;   // tilted spin axis bends the flight
+  s.wx = Math.cos(a) * Math.cos(tilt) * w; s.wz = Math.sin(a) * Math.cos(tilt) * w; s.wy = -Math.sin(tilt) * w;
+  return s;
+};
+
+const say = (s, type, v = 0) => s.ev.push({ type, v, x:s.x, y:s.y, z:s.z });
+const bounce = (s, hole, h) => {
+  const S = G.SURF[hole.surf(s.x, s.z)], [gx, gz] = hole.grad(s.x, s.z); s.y = h + R;
+  let l = Math.hypot(gx, 1, gz), nx = -gx / l, ny = 1 / l, nz = -gz / l;
+  // Turf gives: a fast ball digs a mark whose face leans back at it.
+  const sp = Math.hypot(s.vx, s.vy, s.vz), hv = Math.hypot(s.vx, s.vz) || 1e-6, lean = Math.min(.3, .27 * sp / 18.6 * Math.atan2(-s.vy, hv) / .77) * .8;
+  if (s.vy < 0) { nx -= s.vx / hv * lean; nz -= s.vz / hv * lean; l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; }
+  const vn = s.vx * nx + s.vy * ny + s.vz * nz; if (vn >= 0) return;
+  const e = S.e * (vn < -20 ? .3 : 1 + .035 * vn);
+  // Slip at the contact point, spin included.
+  const tx = s.vx - vn * nx - R * (s.wy * nz - s.wz * ny), ty = s.vy - vn * ny - R * (s.wz * nx - s.wx * nz), tz = s.vz - vn * nz - R * (s.wx * ny - s.wy * nx);
+  const slip = Math.hypot(tx, ty, tz) || 1e-6, j = Math.min(2 / 7 * slip, S.mu * (1 + e) * -vn) / slip;
+  s.vx += -(1 + e) * vn * nx - j * tx; s.vy += -(1 + e) * vn * ny - j * ty; s.vz += -(1 + e) * vn * nz - j * tz;
+  const q = 5 / (2 * R) * j;        // friction also turns the spin
+  s.wx += q * (ny * tz - nz * ty); s.wy += q * (nz * tx - nx * tz); s.wz += q * (nx * ty - ny * tx);
+  say(s, 'bounce', -vn);
+  if (S.e < .1) { s.vx *= .35; s.vz *= .35; }
+  const out = s.vx * nx + s.vy * ny + s.vz * nz;
+  if (out < .55) { s.mode = 'roll'; s.vy = 0; }
+};
+
+G.step = (s, dt, hole, wind, rnd, easy) => {
+  s.t += dt; const pin = hole.pin, px = s.x, pz = s.z;
+  if (s.mode === 'air') {
+    air(s, dt, wind);
+    const h = hole.hAt(s.x, s.z);
+    if (h > .1) s.dry = { x:s.x, z:s.z };
+    if (s.y - R <= Math.max(h, 0)) {
+      if (h < 0) { s.y = 0; say(s, 'splash', Math.hypot(s.vx, s.vy, s.vz)); s.mode = 'water'; return; }
+      bounce(s, hole, h);
+    }
+    if (s.y - pin.y < 2.2 && Math.hypot(s.x - pin.x, s.z - pin.z) < .035 && !s.hitPin) {
+      s.hitPin = 1; say(s, 'pin'); s.vx *= -.18; s.vz *= -.18; s.vy *= .4;
+    }
+    if (Math.hypot(s.x - pin.x, s.z - pin.z) < G.CUP_R && s.y - pin.y < R * 1.3 && Math.hypot(s.vx, s.vz) < 2.2) { s.mode = 'cup'; say(s, 'cup'); return; }
+    for (const t of hole.trees) {
+      const dx = s.x - t.x, dz = s.z - t.z, q = dx * dx + dz * dz; if (q > t.r * t.r) continue;
+      const u = (s.y - t.y) / t.h; if (u < 0 || u > 1) continue;
+      if (q < .1 && !(s.trunk > s.t)) { const d = Math.sqrt(q) || 1, vn = (s.vx * dx + s.vz * dz) / d; if (vn < 0) { s.vx -= 1.5 * vn * dx / d; s.vz -= 1.5 * vn * dz / d; s.vx *= .6; s.vz *= .6; s.trunk = s.t + .2; say(s, 'wood'); } }
+      const lo = t.pine ? .22 : .3, w = t.pine ? 1.05 - u : Math.sqrt(Math.max(0, 1 - ((u - .65) / .36) ** 2));
+      if (u > lo && Math.sqrt(q) < t.r * w && rnd() < Math.hypot(s.vx, s.vy, s.vz) * dt * .2) {
+        const f = .3 + rnd() * .4; s.vx = s.vx * f + (rnd() - .5) * 4; s.vz = s.vz * f + (rnd() - .5) * 4; s.vy *= f; s.wx *= .3; s.wy *= .3; s.wz *= .3; say(s, 'leaves');
+      }
+    }
+  } else if (s.mode === 'roll') {
+    const [gx, gz] = hole.grad(s.x, s.z), S = G.SURF[hole.surf(s.x, s.z)], v = Math.hypot(s.vx, s.vz), pull = g * 5 / 7 * Math.hypot(gx, gz);
+    if (v < .035 && pull <= S.roll * 1.05) { s.mode = 'rest'; return; }
+    s.vx -= g * 5 / 7 * gx * dt; s.vz -= g * 5 / 7 * gz * dt;
+    if (v > 1e-4) { const f = Math.max(0, 1 - S.roll * dt / v); s.vx *= f; s.vz *= f; }
+    s.x += s.vx * dt; s.z += s.vz * dt;
+    const h = hole.hAt(s.x, s.z); s.y = h + R;
+    if (h > .1) s.dry = { x:s.x, z:s.z };
+    if (h < -.02) { say(s, 'splash', 2); s.mode = 'water'; return; }
+    if (s.t > 90) { s.mode = 'rest'; return; }
+    // The cup: how close the path passes and how fast decides drop or lip-out.
+    const cup = G.CUP_R * (easy ? 1.45 : 1), dx = s.x - px, dz = s.z - pz, l = Math.hypot(dx, dz);
+    if (l > 0 && !s.lip) {
+      const t = G.clamp(((pin.x - px) * dx + (pin.z - pz) * dz) / (l * l)), b = Math.hypot(px + dx * t - pin.x, pz + dz * t - pin.z);
+      if (b < cup && t < 1) {
+        const max = 1.75 * (easy ? 1.25 : 1) * Math.sqrt(1 - (b / cup) ** 2);
+        if (v < Math.max(max, .12)) { s.mode = 'cup'; say(s, 'cup'); return; }
+        s.lip = 1; say(s, 'lip');
+        const side = Math.sign((pin.x - s.x) * s.vz - (pin.z - s.z) * s.vx) || 1, a = -side * (b / cup) * Math.min(1.1, 1.6 / v), c = Math.cos(a), q = Math.sin(a), vx = s.vx;
+        s.vx = (vx * c - s.vz * q) * .8; s.vz = (vx * q + s.vz * c) * .8;
+      }
+    }
+  }
+};
+G.sim = (s, hole, wind, rnd = () => .5, easy, dt = 1 / 120) => { while (s.mode === 'air' || s.mode === 'roll') G.step(s, dt, hole, wind, rnd, easy); return s; };
+
+// ---- Caddie: used for the default aim, the drop after water, and computer players ----
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+G.dist = dist;
+G.heading = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
+G.pickClub = (d, surf) => {
+  if (surf === 'green') return G.CLUBS.find(c => c.putter && c.range >= d * 1.25) || G.CLUBS.at(-1);
+  for (let i = 12; i > 0; i--) { const c = G.CLUBS[i]; if (c.carry * G.liePower(c, surf) >= d * .985 && !(c.wood && surf === 'bunker')) return c; }
+  return G.CLUBS[surf === 'tee' ? 0 : surf === 'fairway' || surf === 'semi' ? 1 : surf === 'bunker' ? 10 : 6];
+};
+G.suggest = (hole, ball) => {       // sensible target and club for wherever the ball lies
+  const surf = hole.surf(ball.x, ball.z), D = dist(ball, hole.pin), far = G.pickClub(999, surf), reach = far.carry * G.liePower(far, surf);
+  let to = hole.pin;
+  if (D > reach + 4 && surf !== 'green') {
+    let best = -1; const L = hole.line();
+    for (let k = 1; k < L.length; k++) for (let t = 0; t <= 1; t += .02) {
+      const p = { x:G.lerp(L[k - 1][0], L[k][0], t), z:G.lerp(L[k - 1][1], L[k][1], t) }, sf = hole.surf(p.x, p.z), d = dist(ball, p);
+      if (d > reach + 5 || d < 30 || (sf !== 'fairway' && sf !== 'green')) continue;
+      const gain = D - dist(p, hole.pin); if (gain > best) { best = gain; to = p; }
+    }
+  }
+  return { dir:G.heading(ball, to), club:G.pickClub(dist(ball, to), surf), to };
+};
+G.drop = (hole, ball, from) => {    // nearest dry spot, no nearer the hole
+  const D = dist(ball, hole.pin);
+  for (let q = 0; q < 60; q += 1.5) for (let k = 0; k < 24; k++) {
+    const a = k * .2618, p = { x:ball.x + Math.cos(a) * q, z:ball.z + Math.sin(a) * q }, s = hole.surf(p.x, p.z), [u, v] = hole.grad(p.x, p.z);
+    if (dist(p, hole.pin) >= D - .5 && hole.hAt(p.x, p.z) > .9 && !['water', 'bunker', 'green', 'shore'].includes(s) && Math.hypot(u, v) < .3) return p;
+  }
+  return { x:from.x, z:from.z };
+};
+const worth = (hole, p, D = dist(p, hole.pin)) => { // rough count of strokes still needed
+  const s = hole.surf(p.x, p.z);
+  if (s === 'green') return 1 + G.smooth(.4, 11, D) * .95 + D * .012;
+  return 2.25 + D / 175 + ({ fairway:0, tee:0, fringe:-.1, semi:.05, rough:.25, deep:.5, bunker:.4, shore:.6 }[s] || 0);
+};
+G.think = (hole, ball, wind, rnd, skill) => {  // a computer player's shot
+  const surf = hole.surf(ball.x, ball.z), sug = G.suggest(hole, ball), D = dist(ball, hole.pin); let best = { v:99 };
+  const attempt = (club, dir, power) => {
+    const s = G.sim(G.launch({ ...ball, dir, club, power, surf, hole }), hole, wind, () => .99);
+    const v = s.mode === 'cup' ? 0 : s.mode === 'water' ? 1.3 + worth(hole, s.dry) : worth(hole, s);
+    if (v < best.v) best = { v, club, dir, power };
+  };
+  if (surf === 'green') {
+    const club = sug.club, a0 = G.heading(ball, hole.pin), p0 = (D + .35) / club.range;
+    for (const k of [1, .85, 1.15, .7, 1.3, 1.5]) for (let i = -9; i <= 9; i++) attempt(club, a0 + i * Math.min(.03, .05 / Math.max(D, .5) + .012), Math.min(1, p0 * k));
+  } else for (const di of [0, -1, 1]) {
+    const c = G.CLUBS[G.clamp(sug.club.i + di, 0, 12)]; if (c.wood && surf === 'bunker') continue;
+    const need = dist(ball, sug.to) / (c.carry * G.liePower(c, surf));
+    for (const a of [-.07, -.035, 0, .035, .07]) for (const k of [1, .93, .86, .78]) attempt(c, sug.dir + a, G.clamp(need * k, .04, 1));
+  }
+  const n = () => (rnd() + rnd() + rnd() - 1.5) * skill;
+  return { ...best, club:best.club || sug.club, dir:(best.dir ?? sug.dir) + n() * (surf === 'green' ? .012 : .02), power:G.clamp((best.power ?? .8) * (1 + n() * .06), .02, 1.05), err:n() * .45 };
+};
+}
