@@ -145,17 +145,19 @@ const begin = resume => {
   }, 60);
 };
 const hud0 = () => { $('hint').textContent = ''; };
+const nextUp = left => { const off = left.filter(p => !p.strokes);
+  return off.length ? off.sort((a, b) => (a.last ?? 0) - (b.last ?? 0) || a.id - b.id)[0] : left.sort((a, b) => dist(b.ball, hole.pin) - dist(a.ball, hole.pin))[0]; };
+let mind = null;                    // a computer player's thinking, a few milliseconds per frame
 const turn = () => {
   const left = R.players.filter(p => !p.holed); if (!left.length) return endHole();
-  const off = left.filter(p => !p.strokes);
-  P = off.length ? off.sort((a, b) => (a.last ?? 0) - (b.last ?? 0) || a.id - b.id)[0] : left.sort((a, b) => dist(b.ball, hole.pin) - dist(a.ball, hole.pin))[0];
+  P = nextUp(left);
   surf = hole.surf(P.ball.x, P.ball.z); const s = G.suggest(hole, P.ball); dir = dir0 = s.dir; club = s.club; phase = 'aim'; t = 0; range(false); sw = null; acc = 0; held = false;
   body.className = P.cpu ? 'wait' : ''; Go.dress(P.kit); S.path = []; S.focus = null; S.ball.visible = true; useClub(club.i); S.growTufts(P.ball.x, P.ball.z, dir);
   S.showGrid = !P.cpu && (surf === 'green' || !!club.chip); $('bGrid').setAttribute('aria-pressed', S.showGrid); mark(0); meterSet(null); behind(); snap(); save();
   $('hint').textContent = P.cpu ? '' : done(P) || P.strokes > 1 ? '' : club.putter ? '' : 'Hold Swing or Space, let go for power' + (R.level ? ', tap at the yellow line' : '');
   if (club.chip && !P.cpu) $('hint').textContent = 'Chip: it lands early and rolls the rest';
   if (R.players.length > 1) toast(`${P.name} to play`, 0, 1500);
-  if (P.cpu) setTimeout(() => { if (phase !== 'aim' || !P.cpu) return; const c = G.think(hole, P.ball, wind, Math.random, [2.6, 1.8, 1.4][R.level]); club = c.club; useClub(club.i); P.plan = c; }, 700);
+  P.plan = null; mind = P.cpu ? G.ponder(hole, P.ball, wind, Math.random, [2.6, 1.8, 1.4][R.level]) : null;
 };
 const result = () => {
   const b = { x:st.x, z:st.z }, was = P.ball; P.strokes++;
@@ -170,7 +172,7 @@ const result = () => {
   }
   if (!P.holed && P.strokes >= hole.par + 7) { P.holed = true; P.scores[R.i] = P.last = P.strokes; toast(`Picked up at ${P.strokes}`, 1); }
   if (!P.holed && R.players.length === 1) save();
-  hudScore(); phase = 'rest'; t = 0;
+  hudScore(); phase = 'rest'; t = 0; { const left = R.players.filter(p => !p.holed); if (left.length) { const b = nextUp(left).ball; S.scout(b.x, b.z, G.suggest(hole, b).dir); } }
 };
 const hudScore = () => { const n = toPar(P); $('pScore').textContent = rel(n); $('pScore').className = n < 0 ? 'under' : ''; };
 const endHole = () => { phase = 'card'; R.i++; const over = R.i >= R.holes.length; if (over) store.set('islands-round', null); else save(); card(over ? 'over' : 'next'); };
@@ -233,6 +235,7 @@ const update = dt => {
     Go.pose('idle', 0, 0, t);
     const k = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
     if (k && rf) rf.yaw += k * dt * .5; else if (k && !P.cpu) { aimV = Math.min(1, aimV + dt * 1.3); dir += k * dt * (club.putter ? .02 + .22 * aimV : .03 + .45 * aimV); aimHud(); } else aimV = 0;
+    if (mind && t > .4) { const t0 = performance.now(); let r; do r = mind.next(); while (!r.done && performance.now() - t0 < 4); if (r.done) { mind = null; club = r.value.club; useClub(club.i); P.plan = r.value; } }
     if (P.cpu && P.plan) { const d = P.plan.dir - dir; if (Math.abs(d) > .001) { dir += clamp(d, -dt * .3, dt * .3); aimHud(); } else if (t > 1.8) { phase = 'back'; t = 0; } }
   } else if (phase === 'back') {
     const p = powerAt(t), full = 1.1; mark(Math.min(p, full)); grow = t <= dt * 1.5 ? 0 : grow + ((p > 1.08 ? 0 : (p - powerAt(Math.max(0, t - .01))) / .01) - grow) * Math.min(1, dt * 14); Go.move('back', { t, u:Math.min(p, 1.08), v:grow });
@@ -250,7 +253,7 @@ const update = dt => {
       while (acc > h && (st.mode === 'air' || st.mode === 'roll')) { G.step(st, h, hole, wind, Math.random, R.level === 0); acc -= h; if (st.t * 240 % (st.putt ? 12 : 4) < 1 && S.path.length < 690) S.path.push({ x:st.x, y:st.y, z:st.z }); }
       S.setBall(st.x, st.y, st.z); $('pinD').textContent = near(Math.hypot(st.x - hole.pin.x, st.z - hole.pin.z)); events(); if ((mapN = (mapN + 1) % 6) === 0) drawMap();
       if (st.mode !== 'air' && st.mode !== 'roll') result();
-    } else if (t > 2.4) next();
+    } else { const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 3); if (t > 2.4) next(); }
   }
 };
 let mapN = 0;
@@ -290,7 +293,7 @@ const segs = () => {
   seg('course', G.COURSES.map(c => c.name), set.course, i => { if (set.course === i) return; set.course = i; $('start').textContent = 'Loading…'; setTimeout(() => { if (phase === 'menu') menu(); $('start').textContent = 'Tee off'; }, 40); }); seg('tee', G.TEES.map(t => t[1]), set.tee, i => set.tee = i); $('tees').hidden = !set.course; $('courseName').textContent = G.COURSES[set.course].name; listHoles();
   seg('level', LEVELS.map(l => l[0]), set.level, i => set.level = i); $('levelNote').textContent = LEVELS[set.level][1]; seg('round', ROUNDS.map(r => r[0]), set.round, i => set.round = i); $('pick').hidden = set.round !== 3;
   $('skyNote').textContent = S.SKIES[set.sky][1]; seg('sky', S.SKIES.map(s => s[0]), set.sky, i => { if (set.sky === i) return; set.sky = i; setTimeout(() => { if (phase === 'menu') { lastHole = -1; menu(); } }, 40); });
-  seg('units', ['Yards', 'Metres'], +(set.units === 'm'), i => set.units = i ? 'm' : 'yd'); seg('sound', ['Sound off', 'Sound on'], set.sound, i => { if (+G.audio.on !== i) G.audio.toggle(); set.sound = i; }); seg('qual', ['Fast', 'Balanced', 'Finest'], set.qual, i => { set.qual = S.quality = i; S.scale = 1; S.resize(); });
+  seg('units', ['Yards', 'Metres'], +(set.units === 'm'), i => set.units = i ? 'm' : 'yd'); seg('sound', ['Sound off', 'Sound on'], set.sound, i => { if (+G.audio.on !== i) G.audio.toggle(); set.sound = i; }); seg('qual', ['Fast', 'Balanced', 'Finest'], set.qual, i => { set.qual = S.quality = i; S.scale = 1; Object.assign(pace, { sum:0, n:0, was:null, off:false }); S.resize(); });
 };
 const rows = () => {
   $('rows').innerHTML = set.names.map((_, i) => `<div class="row"><input id="n${i}" maxlength="14" aria-label="Name of player ${i + 1}"><select id="k${i}" aria-label="Player ${i + 1} is">${(i ? ['human', 'cpu', 'off'] : ['human', 'cpu']).map(k => `<option value="${k}">${{ human:'Person', cpu:'Computer', off:'Not playing' }[k]}</option>`).join('')}</select></div>`).join('');
@@ -306,12 +309,16 @@ $('resume').onclick = () => { G.audio.start(); R = store.get('islands-round'); i
 const menu = () => { range(false); if ($('card').open) { cardMode = null; $('card').close(); } R = null; { const n = G.COURSES[set.course].menu; if (lastHole !== n + 100 * set.course) loadHole(n); } wind = { x:2.5, z:1 }; scape(); P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; const s = store.get('islands-round'); $('resume').hidden = !(s && s.players); segs(); };
 
 // ---- Start ----
-let last = 0, slow = 0, frames = 0;
+let last = 0; const pace = { sum:0, n:0, was:null, off:false };
 const loop = now => {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = Math.min(raw, .05);
   if (phase === 'load' || G.debug.manual) return; if (phase === 'menu') t += dt; else update(dt); if (phase === 'load' || !hole) return; film(dt); S.render(dt, wind);
-  // Too slow for this machine? Lower the resolution, then the reflections.
-  if (raw < .25) { slow += raw; if (++frames === 100) { if (slow / 100 > .03) { if ((S.scale || 1) > .6) S.scale = (S.scale || 1) * .8; else if (S.quality > 0) S.quality--; S.resize(); } slow = frames = 0; } }
+  // Too slow for this machine? Draw fewer pixels, then drop the reflections. If that does not help, something else sets the pace: put it back.
+  if (raw > .1 || pace.off || phase === 'intro') return; pace.sum += raw; if (++pace.n < 45) return;
+  const avg = pace.sum / pace.n; pace.sum = pace.n = 0;
+  const w = pace.was; if (w && avg < w.avg * .95) pace.was = null; else if (w && ++w.vain > 2) { S.scale = w.scale; S.quality = w.quality; pace.off = true; return S.resize(); }
+  if (avg < .0215) return; pace.was ||= { avg, scale:S.scale || 1, quality:S.quality, vain:0 };
+  if ((S.scale || 1) > .55) S.scale = (S.scale || 1) * .82; else if (S.quality > 0) S.quality--; else return pace.off = true; S.resize();
 };
 const start = () => {
   try { S.quality = set.qual; S.init(view); Go.init(); } catch (e) { $('fail').hidden = false; $('fail').textContent = 'This game needs WebGL graphics, which this browser did not provide.'; console.error(e); return; }

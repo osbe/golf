@@ -199,7 +199,8 @@ const worth = (hole, p, D = dist(p, hole.pin)) => { // rough count of strokes st
   if (s === 'green') return 1 + G.smooth(.4, 11, D) * .95 + D * .012;
   return 2.25 + D / 175 + ({ fairway:0, tee:0, fringe:-.1, semi:.05, rough:.25, deep:.5, woods:.7, path:.1, bunker:.4, shore:.6 }[s] || 0);
 };
-G.think = (hole, ball, wind, rnd, skill) => {  // a computer player's shot
+G.think = (...a) => { const g = G.ponder(...a); let r; while (!(r = g.next()).done); return r.value; };
+G.ponder = function* (hole, ball, wind, rnd, skill) {  // a computer player's shot, worked out in small steps so the picture never waits
   const surf = hole.surf(ball.x, ball.z), sug = G.suggest(hole, ball), D = dist(ball, hole.pin); let best = { v:99 };
   const ideas = [], n = r => (r() + r() + r() - 1.5) * skill, wide = surf === 'green' ? .012 : .02;
   const value = (o, r) => { const s = G.sim(G.launch({ ...ball, ...o, surf, hole, rnd:r }), hole, wind, r);
@@ -207,17 +208,17 @@ G.think = (hole, ball, wind, rnd, skill) => {  // a computer player's shot
   const attempt = (club, dir, power) => { const o = { club, dir, power }, v = value(o, G.rng(7)); ideas.push({ ...o, v }); if (v < best.v) best = ideas.at(-1); };
   if (surf === 'green') {
     const club = sug.club, a0 = G.heading(ball, hole.pin), p0 = (D + .35) / club.range;
-    for (const k of [1, .85, 1.15, .7, 1.3, 1.5]) for (let i = -9; i <= 9; i++) attempt(club, a0 + i * Math.min(.03, .05 / Math.max(D, .5) + .012), Math.min(1, p0 * k));
+    for (const k of [1, .85, 1.15, .7, 1.3, 1.5]) for (let i = -9; i <= 9; i++) yield attempt(club, a0 + i * Math.min(.03, .05 / Math.max(D, .5) + .012), Math.min(1, p0 * k));
   } else for (const di of [0, -1, 1]) {
     if (sug.club.chip && di > 0) continue; const c = sug.club.chip ? di ? G.CLUBS[12] : sug.club : G.CLUBS[G.clamp(sug.club.i + di, 0, 12)]; if (c.wood && surf === 'bunker') continue;
     const need = dist(ball, sug.to) / (c.carry * G.liePower(c, surf));
-    for (const a of [-.07, -.035, 0, .035, .07]) for (const k of c.chip ? [1.3, 1.15, 1, .87, .75] : [1, .93, .86, .78]) attempt(c, sug.dir + a, G.clamp(need * k, .04, 1));
+    for (const a of [-.07, -.035, 0, .035, .07]) for (const k of c.chip ? [1.3, 1.15, 1, .87, .75] : [1, .93, .86, .78]) yield attempt(c, sug.dir + a, G.clamp(need * k, .04, 1));
   }
   if (surf !== 'green' && hole.treesAt(ball.x, ball.z).length && best.v > worth(hole, ball) - .75) {   // no way forward: look all round for a way out of the trees
-    for (const i of [3, 6, 9]) for (let a = -8; a <= 8; a++) for (const k of [.22, .4, .65]) attempt(G.CLUBS[i], sug.dir + a * .19, k);
+    for (const i of [3, 6, 9]) for (let a = -8; a <= 8; a++) for (const k of [.22, .4, .65]) yield attempt(G.CLUBS[i], sug.dir + a * .19, k);
   }
   // Off the green, play the best few ideas again with human error and keep the one that holds up.
-  if (surf !== 'green') { best = { v:99 }; for (const o of ideas.sort((a, b) => a.v - b.v).slice(0, 6)) { let v = 0; for (let k = 0; k < 6; k++) { const r = G.rng(k * 13 + 3); v += value({ club:o.club, dir:o.dir + n(r) * wide, power:G.clamp(o.power * (1 + n(r) * .06), .02, 1.05), err:n(r) * .45 * G.tempo(o.power).rate }, r) / 6; } if (v < best.v) best = { ...o, v }; } }
+  if (surf !== 'green') { best = { v:99 }; for (const o of ideas.sort((a, b) => a.v - b.v).slice(0, 6)) { let v = 0; for (let k = 0; k < 6; k++) { yield; const r = G.rng(k * 13 + 3); v += value({ club:o.club, dir:o.dir + n(r) * wide, power:G.clamp(o.power * (1 + n(r) * .06), .02, 1.05), err:n(r) * .45 * G.tempo(o.power).rate }, r) / 6; } if (v < best.v) best = { ...o, v }; } }
   const power = G.clamp((best.power ?? .8) * (1 + n(rnd) * .06), .02, 1.05);
   return { ...best, club:best.club || sug.club, dir:(best.dir ?? sug.dir) + n(rnd) * wide, power, err:G.clamp(n(rnd) * .45 * G.tempo(power).rate, -1, 1) };
 };

@@ -68,7 +68,7 @@ S.init = el => {
   S.sky = new T.Mesh(new T.SphereGeometry(6000, 32, 16), new T.ShaderMaterial({ side:T.BackSide, depthWrite:false, uniforms:U,
     vertexShader:'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader:`varying vec3 vD;${SKY} void main(){ gl_FragColor=vec4(skyFull(normalize(vD)),1.);${OUT}}` }));
-  S.sky.renderOrder = -2; S.sky.frustumCulled = false; sc.add(S.sky);
+  S.sky.renderOrder = 5;   /* last, so nothing is painted behind trees and land */ S.sky.frustumCulled = false; sc.add(S.sky);
   makeSea(); makeHills(); makeTrees(); makeTufts(); makeProps(); makeBirds();
 };
 
@@ -111,9 +111,9 @@ function mirror() {
   q4.set((Math.sign(cl.x) + p[8]) / p[0], (Math.sign(cl.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]); cl.multiplyScalar(2 / cl.dot(q4));
   p[2] = cl.x; p[6] = cl.y; p[10] = cl.z + 1; p[14] = cl.w;
   const r = S.r, tm = r.toneMapping, sh = r.shadowMap.autoUpdate; r.toneMapping = T.NoToneMapping; r.shadowMap.autoUpdate = false;
-  S.sea.visible = false; S.water.visible = S.wild.visible = false; S.tufts.visible = false; S.fx.visible = false;
+  S.sea.visible = false; S.water.visible = false; S.tufts.visible = false; S.fx.visible = false;
   r.setRenderTarget(S.rt); r.clear(); r.render(S.sc, v); r.setRenderTarget(null);
-  S.sea.visible = !S.hole.site; S.water.visible = S.wild.visible = S.tufts.visible = S.fx.visible = true; r.toneMapping = tm; r.shadowMap.autoUpdate = sh;
+  S.sea.visible = !S.hole.site; S.water.visible = S.tufts.visible = S.fx.visible = true; r.toneMapping = tm; r.shadowMap.autoUpdate = sh;
 }
 function makeHills() {              // far headlands on the horizon
   const n = 360, pos = [], idx = [];
@@ -207,7 +207,7 @@ const light = (h, t, sky, seed) => {
   const lo = h.site ? Float32Array.from(h.H).sort()[h.H.length * .1 | 0] : 0, u = U.uSun.value, c = U.uSunC.value; AIR.set([mist, lo, h.site ? 7 : 8, u.x, u.y, u.z, c.r, c.g, c.b, 1 - dull]);
 };
 S.load = (hole, t, sky = 0, seed = 3) => {             // build the drawn land for one hole; t 0..1 is the time of day
-  const sc = S.sc, h = hole; S.hole = h;
+  const sc = S.sc, h = hole; S.hole = h; S.plant = null;
   light(h, t, sky, seed);
   if (S.land) { sc.remove(S.land); S.land.geometry.dispose(); S.landU.uMask.value.dispose(); S.landU.uDepth.value.dispose(); S.landU.uMow.value.dispose(); }
   const n = h.H.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = new Uint32Array((h.nx - 1) * (h.nz - 1) * 6); let o = 0;
@@ -241,7 +241,7 @@ S.load = (hole, t, sky = 0, seed = 3) => {             // build the drawn land f
   S.landM = S.landM || landMaterial(); S.landU.uMask.value = mask; S.landU.uMow.value = mow; S.landU.uDepth.value = S.seaU.uDepth.value = depth; S.landU.uOrg.value.set(h.x0, h.z0); S.landU.uSize.value.set(h.w, h.d);
   const cut = .5 + h.n * .9; S.landU.uCut.value.set(Math.cos(cut), Math.sin(cut));
   S.land = new T.Mesh(g, S.landM); S.land.receiveShadow = true; sc.add(S.land); S.landU.uSite.value = +!!h.site; S.seaU.uPond.value = +!!h.site; S.sea.visible = S.hills.visible = !h.site; S.seaU.uPlane.value = 0; dress(h);
-  placeTrees(h); placePin(h); placeBirds(h);
+  placeTrees(h); placePin(h); placeBirds(h); S.r.compile(sc, S.cam);   // get every shader ready now, not at the first shot
 };
 
 // ---- Birds: gulls over the islands, swallows and a few crows at home on land ----
@@ -317,7 +317,7 @@ function makeTrees() {
   const build = (pine, seed, lite) => {   // a tree 10 m tall
     const r = G.rng(seed), cards = [], wood = [];
     const limb = (a, b, r0, r1) => {
-      const g = new T.CylinderGeometry(r1, r0, a.distanceTo(b), 7, 1, true); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize())); const m = a.clone().add(b).multiplyScalar(.5); g.translate(m.x, m.y, m.z);
+      const g = new T.CylinderGeometry(r1, r0, a.distanceTo(b), lite ? [7, 5, 3][lite] : 7, 1, true); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize())); const m = a.clone().add(b).multiplyScalar(.5); g.translate(m.x, m.y, m.z);
       const c = L(pine ? '#6e5140' : '#6a5a48'); wood.push(paint(g, () => [c.r, c.g, c.b]));
     };
     const card = (p, size, cen, ao) => {
@@ -331,7 +331,7 @@ function makeTrees() {
       const N = lite ? [230, 40, 13][lite] : 230, big = lite ? [1, 1.9, 2.9][lite] : 1; for (let i = 0; i < N; i++) { const u = .16 + .83 * (i / N), tier = .72 + .28 * Math.sin(u * 46), R = (1.06 - u) * 2.75 * tier, a = i * 2.4 + r(), q = R * Math.sqrt(.18 + .82 * r()); card(V(Math.cos(a) * q, u * 10 - q * .3, Math.sin(a) * q), (1.05 + (1 - u) * .9) * big, V(0, u * 10 - 1.2, 0), .36 + .64 * (q / R) * (.75 + .25 * u)); }
     } else {
       limb(V(0, 0, 0), V(.15, 3.6, 0), .34, .24); const lobes = [[0, 7, 0, 2.6]];
-      for (let i = 0; i < 6; i++) { const a = i * 1.047 + r() * .7, p = V(Math.cos(a) * 2.2, 5 + r() * 1.9, Math.sin(a) * 2.2); limb(V(.15, 3.3, 0), p, .15, .05); lobes.push([p.x, p.y + .3, p.z, 1.5 + r() * .5]); }
+      for (let i = 0; i < 6; i++) { const a = i * 1.047 + r() * .7, p = V(Math.cos(a) * 2.2, 5 + r() * 1.9, Math.sin(a) * 2.2); if (lite !== 2) limb(V(.15, 3.3, 0), p, .15, .05); lobes.push([p.x, p.y + .3, p.z, 1.5 + r() * .5]); }
       for (const [x, y, z, R] of lobes) for (let i = 0; i < (lite ? [38, 6, 2][lite] : 38); i++) {
         const v = V(r() - .5, r() - .42, r() - .5).normalize(), q = R * (.6 + .42 * r()); const p = V(x + v.x * q, y + v.y * q * .82, z + v.z * q);
         card(p, (1.25 + r() * .7) * (lite ? [1, 2, 3][lite] : 1), V(x * .5, y * .5 + 2.6, z * .5), G.clamp(.34 + (p.y - 3.6) * .1 + Math.hypot(p.x, p.z) * .07, .3, 1));
@@ -340,26 +340,43 @@ function makeTrees() {
     return { leaf:merge(cards), wood:merge(wood) };
   };
   const lm = [0, 1].map(p => sway(new T.MeshLambertMaterial({ map:leafTex(p), alphaTest:.38, side:T.DoubleSide, vertexColors:true }), '.012*position.y')), wm = new T.MeshLambertMaterial({ vertexColors:true });
-  S.treeSets = [[0, 11, 0, 900], [0, 12, 0, 900], [1, 13, 0, 900], [1, 14, 0, 900], [0, 15, 1, 4000], [1, 16, 1, 4000], [0, 17, 2, 9000], [1, 18, 2, 9000]].map(([p, s, lod, max]) => { const g = build(p, s, lod), a = new T.InstancedMesh(g.leaf, lm[p], max), b = new T.InstancedMesh(g.wood, wm, max); a.frustumCulled = b.frustumCulled = false; a.count = b.count = 0; a.setColorAt(0, new T.Color(1, 1, 1)); (lod === 2 ? S.wild : S.sc).add(a, b); return { p, a, b, lod, max }; });
+  S.treeSets = [[0, 11, 0, 900], [0, 12, 0, 900], [1, 13, 0, 900], [1, 14, 0, 900], [0, 15, 1, 4000], [1, 16, 1, 4000], [0, 17, 2, 9000], [1, 18, 2, 9000]].map(([p, s, lod, max]) => { const g = build(p, s, lod), a = new T.InstancedMesh(g.leaf, lm[p], max), b = new T.InstancedMesh(g.wood, wm, max); a.frustumCulled = b.frustumCulled = false; a.count = b.count = 0; a.setColorAt(0, new T.Color(1, 1, 1)); (lod === 2 ? S.wild : S.sc).add(a, b); a.instanceMatrix.usage = b.instanceMatrix.usage = T.DynamicDrawUsage; return { p, a, b, lod, max }; });
 }
 function placeTrees(h) {
-  const m = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color();
-  S.treeSets.forEach((s, i) => {
-    let n = 0; (s.lod === 2 ? h.far || [] : h.trees).forEach((t, k) => { if (n >= s.max || +t.pine !== s.p || (!s.lod && k % 2 !== i % 2) || (s.lod < 2 && +(t.play > 38) !== s.lod)) return; const f = t.h / 10, e = f * (t.w || 1); m.compose(V(t.x, t.y, t.z), q.setFromAxisAngle(V(0, 1, 0), t.turn), V(e, f, e)); s.a.setMatrixAt(n, m); s.b.setMatrixAt(n, m); s.a.setColorAt(n, c.setHSL(.2 + t.tint * .06, .25, .62 + t.tint * .2)); n++; });
-    s.a.count = s.b.count = n; s.a.instanceMatrix.needsUpdate = s.b.instanceMatrix.needsUpdate = true; if (s.a.instanceColor) s.a.instanceColor.needsUpdate = true;
+  const m = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(), all = [...h.trees, ...h.far || []], up = V(0, 1, 0);
+  S.wood = { all, m:new Float32Array(all.length * 16), c:new Float32Array(all.length * 3), key:null };
+  all.forEach((t, k) => { const f = t.h / 10, e = f * (t.w || 1); m.compose(V(t.x, t.y, t.z), q.setFromAxisAngle(up, t.turn), V(e, f, e)).toArray(S.wood.m, k * 16); c.setHSL(.2 + t.tint * .06, .25, .62 + t.tint * .2).toArray(S.wood.c, k * 3); });
+}
+// Draw only the trees in front of the camera, with fewer leaves the farther off they are. Redone when the camera has moved a little.
+const eye = V(), fwd = V();
+function cullTrees() {
+  const c = S.cam, W = S.wood, k0 = W.key; eye.copy(c.position); c.getWorldDirection(fwd);
+  if (k0 && k0.f === c.fov + c.zoom * 100 + c.aspect * 1000 && (k0.x - eye.x) ** 2 + (k0.y - eye.y) ** 2 + (k0.z - eye.z) ** 2 < 16 && k0.d.dot(fwd) > .9976) return;   // 4 m or 4 degrees
+  W.key = { x:eye.x, y:eye.y, z:eye.z, d:fwd.clone(), f:c.fov + c.zoom * 100 + c.aspect * 1000 };
+  const tv = Math.tan(c.fov * Math.PI / 360) / c.zoom, l = Math.hypot(fwd.x, fwd.z), low = l - Math.abs(fwd.y) * tv, wide = low > .25 ? Math.tan(Math.min(1.5, Math.atan(tv * c.aspect / low) + .1)) : 1e9, X = fwd.x / (l || 1), Z = fwd.z / (l || 1);
+  const near = S.hole.site ? 80 : 140, mid = S.hole.site ? 190 : 1e9, n = [0, 0, 0, 0, 0, 0, 0, 0];
+  W.all.forEach((t, k) => {
+    const dx = t.x - eye.x, dz = t.z - eye.z, f = dx * X + dz * Z, s = Math.abs(dx * Z - dz * X), r = t.r + 8; if (wide < 1e8 && (f < -r || s - r > Math.max(f, 0) * wide)) return;
+    const d = Math.hypot(dx, dz) * c.zoom ** -1; let i = d < near ? (t.pine ? 2 : 0) + k % 2 : d < mid ? 4 + +t.pine : 6 + +t.pine; if (n[i] >= S.treeSets[i].max) i = 6 + +t.pine; if (n[i] >= S.treeSets[i].max) return;
+    const o = S.treeSets[i], a = o.a.instanceMatrix.array, b = o.b.instanceMatrix.array, e = o.a.instanceColor.array, j = n[i]++; for (let u = 0; u < 16; u++) a[j * 16 + u] = b[j * 16 + u] = W.m[k * 16 + u]; for (let u = 0; u < 3; u++) e[j * 3 + u] = W.c[k * 3 + u];
   });
+  S.treeSets.forEach((o, i) => { o.a.count = o.b.count = n[i]; o.a.visible = o.b.visible = n[i] > 0; upload(o.a.instanceMatrix, n[i]); upload(o.b.instanceMatrix, n[i]); upload(o.a.instanceColor, n[i]); });
 }
 
 // ---- Grass blades in the rough around the player ----
-function makeTufts() {
+const tuft = far => {               // far: a few single triangles do the work of seven curved blades
   const pos = [], nor = [], col = [], idx = [], r = G.rng(8);
-  for (let b = 0; b < 7; b++) {
-    const a = r() * 6.28, x = (r() - .5) * .09, z = (r() - .5) * .09, w = .0045, lx = Math.cos(a) * (.2 + r() * .35), lz = Math.sin(a) * (.2 + r() * .35), h = .65 + r() * .5, px = -Math.sin(a) * w, pz = Math.cos(a) * w, k = pos.length / 3;
+  for (let b = 0; b < (far ? 4 : 7); b++) {
+    const a = r() * 6.28, x = (r() - .5) * .09, z = (r() - .5) * .09, w = far ? .0095 : .0045, lx = Math.cos(a) * (.2 + r() * .35), lz = Math.sin(a) * (.2 + r() * .35), h = .65 + r() * .5, px = -Math.sin(a) * w, pz = Math.cos(a) * w, k = pos.length / 3;
+    if (far) { for (const [t, s] of [[0, -1], [0, 1], [1, 0]]) { pos.push(x + lx * t * .5 + px * s, h * t, z + lz * t * .5 + pz * s); nor.push(0, 1, 0); const v = .5 + .62 * t; col.push(v, v, v * .9); } idx.push(k, k + 1, k + 2); continue; }
     [[0, 1], [.5, .8], [1, .1]].forEach(([t, f]) => { for (const s of [-1, 1]) { pos.push(x + lx * t * t * .5 + px * s * f, h * t, z + lz * t * t * .5 + pz * s * f); nor.push(0, 1, 0); const v = .5 + .62 * t; col.push(v, v, v * .9); } });
     idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4, k + 3, k + 5, k + 4);
   }
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-  S.tufts = new T.InstancedMesh(g, sway(new T.MeshLambertMaterial({ side:T.DoubleSide, vertexColors:true }), '.03*position.y*position.y'), 15000); S.tufts.frustumCulled = false; S.tufts.receiveShadow = true; S.tufts.setColorAt(0, new T.Color(1, 1, 1)); S.tufts.count = 0; S.sc.add(S.tufts);
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
+};
+function makeTufts() {
+  const mat = sway(new T.MeshLambertMaterial({ side:T.DoubleSide, vertexColors:true }), '.03*position.y*position.y'); S.tufts = new T.Group(); S.sc.add(S.tufts);
+  S.tuftL = [0, 1].map(far => { const m = new T.InstancedMesh(tuft(far), mat, 15000); m.frustumCulled = false; m.receiveShadow = !far; m.setColorAt(0, new T.Color(1, 1, 1)); m.count = 0; S.tufts.add(m); return m; });
 }
 // ---- What a real site adds: ponds, the land beyond, houses, stakes and stones ----
 function dress(h) {
@@ -388,16 +405,26 @@ function dress(h) {
     for (const b of [-1, 1]) for (let u = -o.a / 2 + 1.6; u < o.a / 2 - 1; u += 2.6) { const v = b * (o.b / 2 + .01); win.push({ p:V(o.x + u * cs + v * sn, y + 2.1, o.z - u * sn + v * cs), t:o.t, s:V(1, 1.15, .06) }); } }
   const cube = new T.BoxGeometry(1, 1, 1); many(cube, new T.MeshLambertMaterial(), body); many(cube.clone(), lam('#f2efe6'), trim); many(cube.clone(), new T.MeshPhongMaterial({ color:L('#33424c'), specular:0x99aabb, shininess:60 }), win); many(gable, new T.MeshLambertMaterial(), roof);
 }
+const upload = (a, n) => { a.updateRange.count = Math.max(1, n) * a.itemSize; a.needsUpdate = true; };   // only the part in use
+const plantKey = (x, z, dir) => [S.hole.n, S.quality, x, z, dir].join(), beds = [0, 0, 0, 0].map((_, i) => new Float32Array(15000 * (i < 2 ? 16 : 3)));
+// Work out where the grass grows, a little per frame while the last ball comes to rest. step() is true when it is done.
+S.scout = (x, z, dir) => {
+  const h = S.hole, r = G.rng(5), m = new T.Matrix4(), q = new T.Quaternion(), up = V(0, 1, 0), at = V(), sc = V(), c = new T.Color(), A = [L('#66802f'), L('#8a9147'), L('#6f8f38')], N = [0, 0], max = [0, 6000, 15000][S.quality]; let n = 0, i = 0;
+  return S.plant = { key:plantKey(x, z, dir), N, M:beds.slice(0, 2), C:beds.slice(2), step() {
+    for (const end = i + 400; i < end; i++) {
+      if (i >= max * 1.6 || n >= max) return true;
+      const a = dir + (r() - .5) * 2.4, d = .4 + 30 * Math.pow(r(), .8), px = x - Math.sin(dir) * 4.5 + Math.sin(a) * d, pz = z + Math.cos(dir) * 4.5 - Math.cos(a) * d, s = h.surf(px, pz);
+      const t = { semi:.035, rough:.075, deep:.17, woods:.09 }[s]; if (!t) continue; const nb = Math.hypot(px - x, pz - z); if (nb < .12) continue;
+      const e = t * (.7 + r() * .6) * (nb < .6 ? .6 : 1), w = s === 'deep' ? 1.5 : 1.15, far = +(d > 9), j = N[far]++;
+      m.compose(at.set(px, h.hAt(px, pz) - .008, pz), q.setFromAxisAngle(up, r() * 6.28), sc.set(w, e, w)).toArray(beds[far], j * 16); c.copy(A[0]).lerp(A[s === 'deep' ? 1 : 2], r()).toArray(beds[2 + far], j * 3); n++;
+    }
+    return false;
+  } };
+};
 S.growTufts = (x, z, dir) => {
   if (S.hole.site && S.hole.ponds.length) { const f = [x + Math.sin(dir) * 60, z - Math.cos(dir) * 60]; S.seaU.uPlane.value = S.hole.ponds.reduce((a, b) => { const d = p => Math.hypot(Math.max(p.x0 - f[0], f[0] - p.x1, 0), Math.max(p.z0 - f[1], f[1] - p.z1, 0)); return d(b) < d(a) ? b : a; }).lv; }
-  const h = S.hole, r = G.rng(5), m = new T.Matrix4(), q = new T.Quaternion(), c = new T.Color(), A = [L('#66802f'), L('#8a9147'), L('#6f8f38')]; let n = 0; const max = [0, 6000, 15000][S.quality];
-  for (let i = 0; i < max * 1.6 && n < max; i++) {
-    const a = dir + (r() - .5) * 2.4, d = .4 + 30 * Math.pow(r(), .8), px = x - Math.sin(dir) * 4.5 + Math.sin(a) * d, pz = z + Math.cos(dir) * 4.5 - Math.cos(a) * d, s = h.surf(px, pz);
-    const t = { semi:.035, rough:.075, deep:.17, woods:.09 }[s]; if (!t) continue; const nb = Math.hypot(px - x, pz - z); if (nb < .12) continue;
-    const e = t * (.7 + r() * .6) * (nb < .6 ? .6 : 1), w = s === 'deep' ? 1.5 : 1.15;
-    m.compose(V(px, h.hAt(px, pz) - .008, pz), q.setFromAxisAngle(V(0, 1, 0), r() * 6.28), V(w, e, w)); S.tufts.setMatrixAt(n, m); S.tufts.setColorAt(n, c.copy(A[0]).lerp(A[s === 'deep' ? 1 : 2], r())); n++;
-  }
-  S.tufts.count = n; S.tufts.instanceMatrix.needsUpdate = true; if (S.tufts.instanceColor) S.tufts.instanceColor.needsUpdate = true;
+  const p = S.plant && S.plant.key === plantKey(x, z, dir) ? S.plant : S.scout(x, z, dir); while (!p.step());
+  S.tuftL.forEach((o, i) => { const n = o.count = p.N[i]; o.instanceMatrix.array.set(p.M[i].subarray(0, n * 16)); o.instanceColor.array.set(p.C[i].subarray(0, n * 3)); upload(o.instanceMatrix, n); upload(o.instanceColor, n); });
 };
 
 // ---- Flag, ball, markers, effects ----
@@ -463,7 +490,15 @@ S.render = (dt, wind) => {
   if (S.showGrid) { let i = 0; for (const q of S.beadL) { const [a, e] = h.grad(q.x, q.z), s = Math.hypot(a, e); q.t = (q.t + dt * Math.min(1.6, s * 22)) % 1; const x = q.x - a / (s || 1) * (q.t - .5), z = q.z - e / (s || 1) * (q.t - .5); m4.makeTranslation(x, h.hAt(x, z) + .02, z); S.beads.setMatrixAt(i, m4); const v = s / .04; S.beads.setColorAt(i++, v < .5 ? col.copy(lowC).lerp(midC, v * 2) : col.copy(midC).lerp(hiC, Math.min(1, v * 2 - 1))); } S.beads.count = i; S.beads.instanceMatrix.needsUpdate = true; if (S.beads.instanceColor) S.beads.instanceColor.needsUpdate = true; }
   if (S.sprayOn > 0) { S.sprayOn -= dt; const a = S.spray.geometry.attributes.position; for (let i = 0; i < S.pn; i++) { S.pv[i * 3 + 1] -= 9.8 * dt; a.setXYZ(i, a.getX(i) + S.pv[i * 3] * dt, a.getY(i) + S.pv[i * 3 + 1] * dt, a.getZ(i) + S.pv[i * 3 + 2] * dt); } a.needsUpdate = true; }
   S.spray.visible = S.sprayOn > 0;
-  const mir = S.quality > 0 && (!h.site || h.ponds.length > 0); S.seaU.uMirror.value = mir ? 1 : 0; if (mir) mirror();
+  const mir = S.quality > 0 && (!h.site || h.ponds.length > 0); S.seaU.uMirror.value = mir ? 1 : 0; cullTrees(); if (mir && needMirror()) mirror();
   S.r.render(S.sc, c);
 };
+// Reflections only when water is in view. While the camera stands still, every third frame is enough.
+const fru = new T.Frustum(), box = new T.Box3(), seen = new T.Matrix4(), now = new T.Matrix4(); let skip = 0;
+function needMirror() {
+  const c = S.cam, h = S.hole; c.updateMatrixWorld(); now.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+  if (h.site) { fru.setFromProjectionMatrix(now); if (!h.ponds.some(p => { box.min.set(p.x0 - 1, p.lv - .2, p.z0 - 1); box.max.set(p.x1 + 1, p.lv + .2, p.z1 + 1); return fru.intersectsBox(box); })) { skip = 0; return false; } }
+  const still = now.elements.every((v, i) => Math.abs(v - seen.elements[i]) < 2e-3); if (still && skip > 0) { skip--; return false; }
+  seen.copy(now); skip = 2; return true;
+}
 }
