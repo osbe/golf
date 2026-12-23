@@ -382,7 +382,7 @@ function makeTufts() {
 function dress(h) {
   for (const o of [...S.water.children, ...(S.extra ? S.extra.children : [])]) { o.geometry.dispose(); o.parent.remove(o); } if (!S.extra) S.sc.add(S.extra = new T.Group()); if (!h.site) return;
   const X = S.extra, lam = (c, o) => new T.MeshLambertMaterial({ color:L(c), ...o }), r = G.rng(h.n + 9), m = new T.Matrix4(), q = new T.Quaternion(), up = V(0, 1, 0);
-  for (const p of h.ponds) { const g = new T.ShapeGeometry(new T.Shape(p.p.map(([x, z]) => { const d = Math.hypot(x - p.x, z - p.z), k = 1 + 1.2 / d; return new T.Vector2(p.x + (x - p.x) * k, -(p.z + (z - p.z) * k)); }))); g.rotateX(-Math.PI / 2); g.translate(0, p.lv, 0); const w = new T.Mesh(g, S.sea.material); w.renderOrder = 1; S.water.add(w); }
+  for (const p of h.ponds) if (!p.sea) { const g = new T.ShapeGeometry(new T.Shape(p.p.map(([x, z]) => { const d = Math.hypot(x - p.x, z - p.z), k = 1 + 1.2 / d; return new T.Vector2(p.x + (x - p.x) * k, -(p.z + (z - p.z) * k)); }))); g.rotateX(-Math.PI / 2); g.translate(0, p.lv, 0); const w = new T.Mesh(g, S.sea.material); w.renderOrder = 1; S.water.add(w); }
   if (h.sea != null) { const g = new T.CircleGeometry(1500, 40).rotateX(-Math.PI / 2).translate(h.x0 + h.w / 2, h.sea, h.z0 + h.d / 2); S.water.add(new T.Mesh(g, S.sea.material)); }   // the real sea, seen from the holes near the shore
   { // coarse land around the drawn hole
     const N = 60, c = 32, cx = h.x0 + h.w / 2, cz = h.z0 + h.d / 2, pos = [], idx = []; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = cx + (i - N / 2) * c, z = cz + (j - N / 2) * c; pos.push(x, h.land0(x, z) - .5 - (x > h.x0 && x < h.x0 + h.w && z > h.z0 && z < h.z0 + h.d ? 4 : 0), z); if (i < N && j < N) { const k = j * (N + 1) + i; idx.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); } }
@@ -393,7 +393,7 @@ function dress(h) {
   const many = (geo, mat, list, shade) => { if (!list.length) return; const o = new T.InstancedMesh(geo, mat, list.length); list.forEach((e, i) => { o.setMatrixAt(i, m.compose(e.p, q.setFromAxisAngle(up, e.t || 0), e.s || V(1, 1, 1))); if (e.c) o.setColorAt(i, e.c); }); o.castShadow = !!shade; o.frustumCulled = false; X.add(o); };
   const along = (p, gap, f) => { let left = gap / 2; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i], l = Math.hypot(bx - ax, bz - az); while (left < l) { f(ax + (bx - ax) * left / l, az + (bz - az) * left / l); left += gap; } left -= l; } }, stakes = [], stones = [], white = L('#ffffff'), red = L('#d3122e');
   const inn = (x, z) => !h.out(x, z), stake = c => (x, z) => { if (inn(x, z) && h.fwD(x, z) > 1) stakes.push({ p:V(x, h.hAt(x, z), z), c }); };
-  for (const l of h.oobs) along(l, 13, stake(white)); for (const d of h.ditch) along(d.p.map(([x, z]) => [x + 1.9, z]), 17, stake(red)); for (const p of h.ponds) along(p.p.map(([x, z]) => [p.x + (x - p.x) * 1.06, p.z + (z - p.z) * 1.06]), 17, stake(red));
+  for (const l of h.oobs) along(l, 13, stake(white)); for (const d of h.ditch) along(d.p.map(([x, z]) => [x + 1.9, z]), 17, stake(red)); for (const p of h.ponds) if (!p.sea) along(p.p.map(([x, z]) => [p.x + (x - p.x) * 1.06, p.z + (z - p.z) * 1.06]), 17, stake(red));
   many(new T.CylinderGeometry(.03, .03, .8, 7).translate(0, .4, 0), new T.MeshLambertMaterial(), stakes, 1);
   for (const l of h.rocks) along(l.p, .8, (x, z) => { for (let i = 0; i < 2; i++) { const a = x + (r() - .5) * 2.4, b = z + (r() - .5) * 2.4, s = .35 + r() * .75; if (inn(a, b)) stones.push({ p:V(a, h.hAt(a, b) + s * .15, b), s:V(s * 1.2, s * .8, s), t:r() * 6, c:L('#8b8a84').multiplyScalar(.7 + r() * .5) }); } });
   const rock = new T.IcosahedronGeometry(1, 1); { const p = rock.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .22 * G.noise(p.getX(i) * 2.3 + 5, p.getY(i) * 2.3 + p.getZ(i) * 1.7); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } rock.computeVertexNormals(); }
@@ -423,7 +423,7 @@ S.scout = (x, z, dir) => {
   } };
 };
 S.growTufts = (x, z, dir) => {
-  if (S.hole.site && S.hole.ponds.length) { const f = [x + Math.sin(dir) * 60, z - Math.cos(dir) * 60]; S.seaU.uPlane.value = S.hole.ponds.reduce((a, b) => { const d = p => Math.hypot(Math.max(p.x0 - f[0], f[0] - p.x1, 0), Math.max(p.z0 - f[1], f[1] - p.z1, 0)); return d(b) < d(a) ? b : a; }).lv; }
+  if (S.hole.site && S.hole.ponds.length) { const f = [x + Math.sin(dir) * 60, z - Math.cos(dir) * 60]; S.seaU.uPlane.value = S.hole.ponds.reduce((a, b) => { const d = ({ near, ...q }, p = near || q) => Math.hypot(Math.max(p.x0 - f[0], f[0] - p.x1, 0), Math.max(p.z0 - f[1], f[1] - p.z1, 0)); return d(b) < d(a) ? b : a; }).lv; }
   const p = S.plant && S.plant.key === plantKey(x, z, dir) ? S.plant : S.scout(x, z, dir); while (!p.step());
   S.tuftL.forEach((o, i) => { const n = o.count = p.N[i]; o.instanceMatrix.array.set(p.M[i].subarray(0, n * 16)); o.instanceColor.array.set(p.C[i].subarray(0, n * 3)); upload(o.instanceMatrix, n); upload(o.instanceColor, n); });
 };
@@ -499,7 +499,7 @@ S.render = (dt, wind) => {
 const fru = new T.Frustum(), box = new T.Box3(), seen = new T.Matrix4(), now = new T.Matrix4(); let skip = 0;
 function needMirror() {
   const c = S.cam, h = S.hole; c.updateMatrixWorld(); now.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-  if (h.site) { fru.setFromProjectionMatrix(now); if (!h.ponds.some(p => { box.min.set(p.x0 - 1, p.lv - .2, p.z0 - 1); box.max.set(p.x1 + 1, p.lv + .2, p.z1 + 1); return fru.intersectsBox(box); })) { skip = 0; return false; } }
+  if (h.site) { fru.setFromProjectionMatrix(now); if (!h.ponds.some(({ near, lv, ...q }) => { const p = { ...(near || q), lv }; box.min.set(p.x0 - 1, p.lv - .2, p.z0 - 1); box.max.set(p.x1 + 1, p.lv + .2, p.z1 + 1); return fru.intersectsBox(box); })) { skip = 0; return false; } }
   const still = now.elements.every((v, i) => Math.abs(v - seen.elements[i]) < 2e-3); if (still && skip > 0) { skip--; return false; }
   seen.copy(now); skip = 2; return true;
 }

@@ -1,10 +1,11 @@
 # Eighteen Islands golf
 
-A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, three 18-hole courses, and a swing made of backswing, power and snap.
+A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, four 18-hole courses, and a swing made of backswing, power and snap.
 
 - **Eighteen Islands**: made-up holes on islands in the sea.
 - **Nicklastorp**: a model of the real course of Nicklastorp Golfklubb in Karlskrona, Sweden. Par 71, with white, yellow, blue, red and orange tees.
 - **Trummenäs**: a model of the real course of Trummenäs Golfklubb by the sea east of Karlskrona. Par 72, with the same five tees.
+- **Carlskrona**: a model of the real course of Carlskrona Golfklubb on the island of Almö, west of Karlskrona. Par 70, with the same five tees. Holes 15 and 16 are played along the sea.
 
 ![The tee at Gull Rock, a par 3 across the water](docs/gull-rock.jpg)
 
@@ -88,7 +89,7 @@ Rounds are saved in your browser. When the game runs as a Claude artifact, they 
 
 ![Evening at Three Stones](docs/evening.jpg)
 
-## How real are Nicklastorp and Trummenäs?
+## How real are Nicklastorp, Trummenäs and Carlskrona?
 
 These are unofficial models, not made by or with the clubs. The table is for Nicklastorp.
 
@@ -103,6 +104,8 @@ These are unofficial models, not made by or with the clubs. The table is for Nic
 Estimated, because no open data exists: the exact slopes of the greens, bunker depth, which trees are beech or spruce, and bumps smaller than about 30 m. Local rules are simplified: ditches and ponds all cost one stroke, and out of bounds is one stroke and replay.
 
 Trummenäs uses the same sources, with these differences: about 9,000 trees, and out of bounds follows the club's boundary in OpenStreetMap. The scorecard was read from golfisverige.com and matches Caddee's. The stone walls, some ditches and the shorter out of bounds lines were read by eye from Caddee's hole drawings, so they are a few metres off. The ground also follows the shoreline and ten heights printed in those drawings, to within 0.7 m.
+
+Carlskrona also uses the same sources, with about 21,000 trees. It is the regular 18-hole course: in December 2026 Golf i Sverige listed a temporary 16-hole layout instead. The scorecard was read from Caddee, and so were the stone walls and most ditches, by eye. Where a tee is not on the map at the card's length, the game places it there on the line of play. No printed heights were found, so the ground follows only the 5 m contours and the shore, to about 0.3 m at the contours, and the slopes between them and on the greens are estimates. The shore was read from Lantmäteriet's map, and the sea is a water hazard.
 
 To rebuild a course file from the sources, see [tools/README.md](tools/README.md).
 
@@ -128,6 +131,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/site.js`: holes cut from a real site, and the list of courses
 - `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
 - `js/trummenas.js`: the Trummenäs data, built the same way
+- `js/carlskrona.js`: the Carlskrona data, built the same way
 - `js/rivals.js`: the computer's six players and what they are good at
 - `js/physics.js`: clubs, ball flight, bounce, roll, and the computer player
 - `js/field.js`: the computer's players in a tournament, played beside the game in a web worker
@@ -139,10 +143,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=34`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=35`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=34/?v=35/' index.html
+sed -i 's/?v=35/?v=36/' index.html
 ```
 
 To change the islands, edit `G.HOLES` at the top of `js/course.js`. The comment there explains each field.

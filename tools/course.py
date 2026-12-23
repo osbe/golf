@@ -2,7 +2,7 @@
 # Run it in an empty work folder. <course> is a folder beside this file with config.py and contours.csv. See README.md.
 import sys,os,math,json,io,base64,concurrent.futures as cf,numpy as np
 HERE=os.path.dirname(os.path.abspath(__file__));C=os.path.join(HERE,sys.argv[1]);exec(open(C+'/config.py').read())
-kx=111320*math.cos(math.radians(LA));ky=111250;nc,nr=2*HX//5,2*HY//5
+TOL=globals().get("TOL",14);kx=111320*math.cos(math.radians(LA));ky=111250;nc,nr=2*HX//5,2*HY//5
 def fetch():
     import requests,rasterio
     from rasterio.windows import from_bounds
@@ -83,6 +83,15 @@ wet=unary_union([Polygon(p).buffer(2) for k in('green','tee','pond','bunker') fo
 for l in DI:
     l=LineString(l).difference(wet);d2+=[list(q.simplify(.4).coords) for q in getattr(l,'geoms',[l]) if q.length>6]
 DI=d2
+S['tee']=[list(Polygon(p).buffer(2).simplify(.3).exterior.coords)[:-1] if Polygon(p).area<globals().get('SMALL',0) else p for p in S['tee']]
+# ---- the sea, where it comes into play ----
+SHORE=[]
+if os.path.exists(C+'/sea.json'):
+    dry=unary_union([Polygon(p).buffer(2) for k in('green','tee','fairway','bunker') for p in S[k]])
+    for q in json.load(open(C+'/sea.json')):
+        q=Polygon(q[0],q[1:]).buffer(0).difference(dry);SHORE+=[g for g in getattr(q,'geoms',[q]) if g.area>500]
+    S['pond']=[p for p in S['pond'] if not any(g.intersection(Polygon(p).buffer(0)).area>.3*Polygon(p).area for g in SHORE)]
+nosea=unary_union(SHORE).buffer(30) if SHORE else Polygon()
 # ---- holes and tees at the card's lengths ----
 ring=next(w['p'] for w in W if w['id']==RING);teeU=unary_union([Polygon(p).buffer(0) for p in S['tee']]);H=[];PAD=[];line={}
 for row in CARD.split('|'):
@@ -90,11 +99,14 @@ for row in CARD.split('|'):
     d=[p[0][i]-p[1][i] for i in(0,1)];m=math.hypot(*d);ext=LineString(p[::-1]+[(p[0][0]+d[0]/m*90,p[0][1]+d[1]/m*90)])
     for k,L in zip(TEES,v[1:6]):
         q=ext.interpolate(L)
-        if teeU.distance(q)<14:z=nearest_points(teeU.buffer(-1.6),q)[0];off.append(round(q.distance(z)));q=z
-        else:off.append('own');PAD.append((q.x,q.y))
+        if teeU.distance(q)<TOL:z=nearest_points(teeU.buffer(-1.6),q)[0];off.append(round(q.distance(z)));q=z
+        else:
+            off.append('own');wat=unary_union([Polygon(p).buffer(0) for p in S['pond']]+SHORE).buffer(7)
+            if wat.contains(q):q=nearest_points(wat.boundary,q)[0]
+            PAD.append((q.x,q.y))
         tees[k]=[round(q.x,1),round(q.y,1),L]
     print(n,'line',round(rl.length),'card',v[5],'tee moved m',off)
-    near=LineString(ring).intersection(rl.buffer(150));near=near if near.geom_type!='LineString' else type('G',(),{'geoms':[near]});from shapely.ops import linemerge
+    near=LineString(ring).intersection(rl.buffer(150)).difference(nosea);near=near if near.geom_type!='LineString' else type('G',(),{'geoms':[near]});from shapely.ops import linemerge
     parts=[q for q in near.geoms if q.geom_type=='LineString'];mg=linemerge(parts) if parts else None;parts=list(getattr(mg,'geoms',[mg])) if mg else []
     ob=[list(q.simplify(.8).coords) for q in parts if q.length>15]+[T(n,l) for a,l in OOB if a==n]
     for q in ob:
@@ -152,5 +164,6 @@ b64=lambda a:base64.b64encode(a.tobytes()).decode();rd=lambda L:[[round(v,1) for
 o=dict(holes=H,**{k:rd(S[k]) for k in S},ditch=rd(DI),rock=rd(ROCK),path=rd(PATH),house=hs)
 s=f'// {NAME}. Built by tools/course.py: do not edit by hand.\n// Metres east and north of {LA} N, {LO} E. Shapes are flat lists of x,y.\n// Map shapes (c) OpenStreetMap contributors, ODbL. Ground: height contours (c) Lantmateriet, CC BY 4.0, with detail from Copernicus DEM GLO-30. Trees: Meta/WRI canopy height map, CC BY 4.0.\nG.{VAR} = {{\n'
 for k,v in o.items():s+=f' {k}: [\n'+''.join('  '+json.dumps(x,separators=(',',':'))+',\n' for x in v)+' ],\n'
-s+=f' sea: {str(bool(SEA.any())).lower()}, from: [{-HX}, {-HY}],\n ground: {{ x:{-HX+2.5}, y:{HY-2.5}, step:15, nx:{Eo.shape[1]}, ny:{Eo.shape[0]}, dm:"{b64((Eo*100).round().astype("<i2"))}" }},\n trees: "{b64(tr)}",\n}};\n'
+shore=' shore: '+json.dumps([rd([list(r.coords)[:-1] for r in (q.exterior,*q.interiors)]) for q in SHORE],separators=(',',':'))+',' if SHORE else ''
+s+=f' sea: {str(bool(SEA.any())).lower()}, from: [{-HX}, {-HY}],{shore}\n ground: {{ x:{-HX+2.5}, y:{HY-2.5}, step:15, nx:{Eo.shape[1]}, ny:{Eo.shape[0]}, dm:"{b64((Eo*100).round().astype("<i2"))}" }},\n trees: "{b64(tr)}",\n}};\n'
 open(HERE+'/../js/'+OUT,'w').write(s);print(len(s)//1024,'KB',{k:len(v) for k,v in o.items()})

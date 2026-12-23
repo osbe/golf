@@ -1,4 +1,4 @@
-// Holes cut from one real, surveyed site (see nicklastorp.js and trummenas.js) instead of drawn as islands.
+// Holes cut from one real, surveyed site (see nicklastorp.js, trummenas.js and carlskrona.js) instead of drawn as islands.
 // Each hole turns the site so that play starts up the screen: x right, -z ahead of the tee.
 {
 const { clamp, lerp, smooth, noise } = G, i16 = s => new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
@@ -14,6 +14,9 @@ const elev = (D, x, y) => {            // smooth surface through the elevation g
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? clamp(((x - ax) * dx + (z - az) * dz) / l) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 const box = p => { const b = { p, x0:1e9, x1:-1e9, z0:1e9, z1:-1e9 }; for (const [x, z] of p) { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.z0 = Math.min(b.z0, z); b.z1 = Math.max(b.z1, z); } b.x = (b.x0 + b.x1) / 2; b.z = (b.z0 + b.z1) / 2; return b; };
 const inside = (b, x, z, m) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
+// Cut a shape to a box, so that a long shore costs no more than the part this hole can see.
+const clipTo = (p, R, m) => { for (const [k, s, v] of [[0, 1, R.x0 - m], [0, -1, -R.x1 - m], [1, 1, R.z0 - m], [1, -1, -R.z1 - m]]) p = p.flatMap((b, i) => { const a = p.at(i - 1), u = a[k] * s - v, w = b[k] * s - v, o = []; if (u >= 0 !== w >= 0) { const t = u / (u - w); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } if (w >= 0) o.push(b); return o; }); return p; };
+const waterD = (p, x, z) => { let d = polyD(p, x, z); if (p.isles) for (const i of p.isles) if (inside(i, x, z, 12)) d = Math.max(d, -polyD(i, x, z)); return d; };
 const polyD = (b, x, z) => {        // signed distance to a closed shape, negative inside
   let d = 1e9, c = false; const p = b.p;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [ax, az] = p[i], [bx, bz] = p[j]; d = Math.min(d, segD(x, z, ax, az, bx, bz)); if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; }
@@ -39,6 +42,7 @@ G.SiteHole = class extends G.Hole {
     this.main = to(D.green[h.green]); this.greens = all('green'); this.fair = all('fairway'); this.tees = all('tee'); this.bunkers = all('bunker'); this.ponds = all('pond'); this.ditch = all('ditch'); this.rocks = all('rock'); this.paths = all('path'); for (const p of this.paths) p.w = 1.1;
     this.oobs = h.oob.map(l => l.map(p => loc(...p))); this.houses = D.house.map(q => { const [x, z] = loc(q[0], q[1]); return { x, z, a:q[2], b:q[3], t:q[4] + turn }; }).filter(q => Math.hypot(q.x - B.x, q.z - B.z) < 600);
     for (const p of this.ponds) p.lv = Math.min(...p.p.filter((_, i) => i % 3 === 0).map(q => this.land0(q[0], q[1]))) - .3;
+    for (const s of D.shore || []) { const f = s.map(f => pair(f).map(p => loc(...p))), near = clipTo(f[0], R, 40); if (near.length < 3) continue; const [o, ...isles] = f.map(p => clipTo(p, R, 400)); this.ponds.push({ ...box(o), near:box(near), isles:isles.filter(i => i.length > 2).map(box), sea:true, lv:this.sea }); }   // far out too, for the wildest slice
     for (const b of this.greens) { const e = 9, gx = (this.land0(b.x + e, b.z) - this.land0(b.x - e, b.z)) / 2 / e, gz = (this.land0(b.x, b.z + e) - this.land0(b.x, b.z - e)) / 2 / e, l = Math.hypot(gx, gz) || 1, k = clamp(l * .5, .011, .028) / l; b.tx = gx * k; b.tz = gz * k; b.h = this.land0(b.x, b.z) + .1; b.out = clamp(4 + l * 300, 9, 34); }   // on a hillside: eased out further
     const m = this.greens.reduce((a, b) => Math.hypot(b.x - this.main.x, b.z - this.main.z) < Math.hypot(a.x - this.main.x, a.z - this.main.z) ? b : a); this.g = { x:m.x, z:m.z, rx:(m.x1 - m.x0) / 2, rz:(m.z1 - m.z0) / 2, c:1, s:0, tx:m.tx, tz:m.tz };
     this.teeH = this.land0(0, 0) + .3;
@@ -67,7 +71,7 @@ G.SiteHole = class extends G.Hole {
   teeD(x, z) { return Math.min(nearest(this.tees, x, z, 9), Math.max(Math.abs(x) - 3, Math.abs(z) - 3)); }
   ditchD(x, z) { return lineD(this.ditch, x, z) - .55; }
   pathD(x, z) { return lineD(this.paths, x, z, 9); }
-  pondAt(x, z, m) { for (const p of this.ponds) if (inside(p, x, z, m)) { const d = polyD(p, x, z); if (d < m) return [p, d]; } }
+  pondAt(x, z, m) { for (const p of this.ponds) if (inside(p, x, z, m)) { const d = waterD(p, x, z); if (d < m) return [p, d]; } }
   level(x, z) { const k = Math.floor(x) * 4096 + Math.floor(z); let w = this.wet.get(k); if (w === undefined) { const a = Math.floor(x) + .5, b = Math.floor(z) + .5; this.wet.set(k, w = !!this.pondAt(a, b, 1.5) || this.ditchD(a, b) < 1); } if (!w) return -1e9;
     const p = this.pondAt(x, z, .4); if (p) return p[0].lv; return this.ditchD(x, z) < 0 ? this.hAt(x, z) + .1 : -1e9; }
   over(x, z) { const p = this.pondAt(x, z, 5); return p ? this.hAt(x, z) - p[0].lv : 4; }
@@ -80,10 +84,13 @@ G.SiteHole = class extends G.Hole {
     if (b < 2.5) h += .16 * smooth(2.5, .6, b) - 1 * smooth(.4, -2.1, b);
     if (dd < 3) h -= .75 * smooth(2.9, .4, dd);
     const p = this.pondAt(x, z, 10); if (p) { const [q, d] = p; h = d > 0 ? lerp(h, q.lv + .4 * smooth(0, 1.6, d), smooth(10, 1, d)) : q.lv - 1.9 * smooth(0, -5, d); }
+    else if (this.sea != null) h = Math.max(h, this.sea + .3);
     return h;
   }
-  hAt(x, z) { return super.hAt(clamp(x, this.x0 + .1, this.x0 + this.w - 2), clamp(z, this.z0 + .1, this.z0 + this.d - 2)); }
-  out(x, z) { return x < this.x0 + 3 || z < this.z0 + 3 || x > this.x0 + this.w - 4 || z > this.z0 + this.d - 4; }
+  hAt(x, z) { return this.edge(x, z, 0) && this.atSea(x, z) ? this.sea - 1.9 : super.hAt(clamp(x, this.x0 + .1, this.x0 + this.w - 2), clamp(z, this.z0 + .1, this.z0 + this.d - 2)); }
+  edge(x, z, m) { return x < this.x0 + m || z < this.z0 + m || x > this.x0 + this.w - 1 - m || z > this.z0 + this.d - 1 - m; }
+  atSea(x, z) { const p = this.ponds.length && this.pondAt(x, z, 0); return !!p && !!p[0].sea; }
+  out(x, z) { return this.edge(x, z, 3) && !this.atSea(x, z); }   // a ball over the sea flies on until it lands
   oob(x, z) {                       // beyond the white stakes, seen from the nearest point on the line of play
     if (this.out(x, z)) return true; let q, b = 1e9;
     for (let k = 1; k < this.way.length; k++) { const [ax, az] = this.way[k - 1], [bx, bz] = this.way[k], t = clamp(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)), p = [lerp(ax, bx, t), lerp(az, bz, t)], d = Math.hypot(x - p[0], z - p[1]); if (d < b) { b = d; q = p; } }
@@ -103,6 +110,6 @@ G.SiteHole = class extends G.Hole {
 };
 G.COURSES = [
   { name:'Eighteen Islands', holes:G.HOLES, menu:6, make:(n, s) => new G.Hole(n, s) },
-  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5]].map(([name, site, menu]) => ({ name, real:true, holes:site.holes, menu, make:(n, s, tee) => new G.SiteHole(n, s, { tee, site, name }) })),
+  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5], ['Carlskrona', G.CARLSKRONA, 14]].map(([name, site, menu]) => ({ name, real:true, holes:site.holes, menu, make:(n, s, tee) => new G.SiteHole(n, s, { tee, site, name }) })),
 ];
 }

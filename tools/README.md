@@ -1,6 +1,6 @@
 # Rebuild the course data
 
-## Trummenäs, and any new course
+## Trummenäs, Carlskrona, and any new course
 
 `course.py` builds a course from a folder with two files: `config.py` (where it is, the scorecard, and points read by eye from the course guide) and `contours.csv` (points on the height contours). Run it in an empty work folder, with `tools` being the path to this folder.
 
@@ -16,7 +16,9 @@ python tools/course.py trummenas fetch
 python tools/course.py trummenas build
 ```
 
-`contours.csv` was read once off Lantmäteriet's public map. The guide's pictures are not included.
+A course by the sea can also have `sea.json`: the shore as shapes, which makes the sea a water hazard. Carlskrona has one.
+
+`contours.csv` and `sea.json` were read once off Lantmäteriet's public map. The guide's pictures are not included.
 
 ## Nicklastorp
 
