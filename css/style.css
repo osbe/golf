@@ -54,7 +54,8 @@ body.wait .step,body.wait #swing,body.wait #bShape{opacity:.45}body.wait .step b
 #meter i{position:absolute;left:0;right:0}
 #mFill{bottom:calc(.36/1.48*100%);height:0;background:linear-gradient(#fff,#cfe0d2)}
 #mOver{top:0;bottom:calc(1.36/1.48*100%);background:var(--red,#d3122e);opacity:.75}#meter.over #mFill{background:#d3122e}#meter.over{border-color:#d3122e}
-#mSnap{background:var(--yellow);left:-9px!important;right:-9px!important;height:3px;z-index:1;transform:translateY(50%)}#meter.pure #mSnap{background:#fff;box-shadow:0 0 10px 3px var(--yellow)}
+#mSnap{background:var(--yellow);left:-9px!important;right:-9px!important;height:3px;z-index:1;transform:translateY(50%)}#mGap{display:none;background:var(--miss)}#meter:is(.early,.late) #mGap{display:block}#meter.sand.early :is(#tS,#tT),#meter.sand.late :is(#tS,#tH){opacity:.35}#meter.sand.early #tH,#meter.sand.late #tT{color:#fff;font-size:16px}
+#meter.pure #mSnap{background:#fff;box-shadow:0 0 10px 3px var(--yellow)}
 #meter.sand{border-color:#b39a62;background:#5c4d2c}#meter.sand #mFill{background:linear-gradient(#f3e6c2,#d9c48c)}#meter.sand #tH,#meter.sand #tT{color:#f3e6c2;font-size:14px}
 #mSet,#mMark,#mPin{height:4px;transform:translateY(50%)}
 #mSet{background:var(--red)}#mMark{background:var(--red);left:-7px!important;right:-7px!important;height:5px}

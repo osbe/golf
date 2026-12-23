@@ -29,7 +29,7 @@ Then open http://localhost:8000. three.js and the fonts load from the web, so yo
 
 How far you swing sets the tempo. A short backswing comes down slowly, so the snap is easy. Swing past full, into the red, for up to 10% more length: the club comes down fast, the snap is hard to time, and a miss bends more. Novice has no red area, as there is no snap to risk.
 
-What a miss costs also depends on the shot. The same small miss bends more with a driver or from heavy rough than with a wedge from the fairway. The marker stays where you tapped for a moment, so you can see if you were early or late.
+What a miss costs also depends on the shot. The same small miss bends more with a driver or from heavy rough than with a wedge from the fairway. After a miss, the meter colours the gap between the line and your tap, from yellow for a small miss to red for a big one, and says early or late. Only good strokes get a message on the screen.
 
 **Shape the shot** with the Shape button, or A and D for a draw (bends left) or a fade (bends right), and W and S for a higher or lower ball. A bent shot starts beside your line and comes back to it, so aim where you want it to land: a driver swings about 8 metres wide on the way. Low shots fly under branches and wind and roll more, high shots stop faster. All of them are harder to time. Every shot starts out straight, and chips, splashes and putts can't be shaped.
 
@@ -145,10 +145,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=45`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=46`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=45/?v=46/' index.html
+sed -i 's/?v=46/?v=47/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.

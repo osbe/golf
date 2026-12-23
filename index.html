@@ -6,7 +6,7 @@
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on three 18-hole courses: detailed models of Nicklastorp, Trummenäs and Carlskrona in Karlskrona, Sweden. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=45">
+<link rel="stylesheet" href="css/style.css?v=46">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -62,7 +62,7 @@
     <button id="swing">Swing</button>
     <div id="shapes" role="group" aria-label="Shape of the shot" hidden></div>
   </section>
-  <div id="meter" aria-hidden="true"><i id="mOver"></i><i id="mSnap"></i><i id="mFill"></i><i id="mPin"></i><i id="mSet"></i><i id="mMark"></i><span style="--p:1" id="t4"></span><span style="--p:.75" id="t3"></span><span style="--p:.5" id="t2"></span><span style="--p:.25" id="t1"></span><span style="--p:-.18" id="tS">Snap</span><span style="--p:-.08" id="tH" hidden>Heavy</span><span style="--p:-.28" id="tT" hidden>Thin</span></div>
+  <div id="meter" aria-hidden="true"><i id="mOver"></i><i id="mGap"></i><i id="mSnap"></i><i id="mFill"></i><i id="mPin"></i><i id="mSet"></i><i id="mMark"></i><span style="--p:1" id="t4"></span><span style="--p:.75" id="t3"></span><span style="--p:.5" id="t2"></span><span style="--p:.25" id="t1"></span><span style="--p:-.18" id="tS">Snap</span><span style="--p:-.08" id="tH" hidden>Heavy</span><span style="--p:-.28" id="tT" hidden>Thin</span></div>
   <button id="bTv" hidden>Replay</button>
   <div id="tv" aria-live="polite"><strong>Replay</strong><span id="tvN"></span><small>Tap or press any key to skip</small></div>
   <p id="news" role="status"></p>
@@ -107,20 +107,20 @@
 <p id="fail" hidden></p>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="js/util.js?v=45"></script>
-<script src="js/course.js?v=45"></script>
-<script src="js/rivals.js?v=45"></script>
-<script src="js/physics.js?v=45"></script>
-<script src="js/nicklastorp.js?v=45"></script>
-<script src="js/trummenas.js?v=45"></script>
-<script src="js/carlskrona.js?v=45"></script>
-<script src="js/site.js?v=45"></script>
-<script src="js/replay.js?v=45"></script>
-<script src="js/scene.js?v=45"></script>
-<script src="js/golfer.js?v=45"></script>
-<script src="js/audio.js?v=45"></script>
-<script src="js/field.js?v=45"></script>
-<script src="js/book.js?v=45"></script>
-<script src="js/game.js?v=45"></script>
+<script src="js/util.js?v=46"></script>
+<script src="js/course.js?v=46"></script>
+<script src="js/rivals.js?v=46"></script>
+<script src="js/physics.js?v=46"></script>
+<script src="js/nicklastorp.js?v=46"></script>
+<script src="js/trummenas.js?v=46"></script>
+<script src="js/carlskrona.js?v=46"></script>
+<script src="js/site.js?v=46"></script>
+<script src="js/replay.js?v=46"></script>
+<script src="js/scene.js?v=46"></script>
+<script src="js/golfer.js?v=46"></script>
+<script src="js/audio.js?v=46"></script>
+<script src="js/field.js?v=46"></script>
+<script src="js/book.js?v=46"></script>
+<script src="js/game.js?v=46"></script>
 </body>
 </html>

@@ -295,7 +295,7 @@ $('card').addEventListener('close', () => { if (cardMode === 'next') begin(); el
 $('cardGo').onclick = () => $('card').close();
 
 // ---- Swing ----
-const mark = v => { if (phase !== 'flight') $('meter').classList.remove('pure'); $('meter').classList.toggle('over', (phase === 'back' ? v : phase === 'down' ? sw.power : 0) > 1 && !$('mOver').hidden); $('mMark').style.bottom = pct(v); $('mFill').style.height = Math.max(0, v) / TALL * 100 + '%'; };
+const mark = v => { if (phase !== 'flight') $('meter').classList.remove('pure', 'early', 'late'); $('meter').classList.toggle('over', (phase === 'back' ? v : phase === 'down' ? sw.power : 0) > 1 && !$('mOver').hidden); $('mMark').style.bottom = pct(v); $('mFill').style.height = Math.max(0, v) / TALL * 100 + '%'; };
 const meterSet = v => { $('mSet').hidden = v == null; if (v != null) $('mSet').style.bottom = pct(v); };
 const press = () => { if (phase === 'replay') return cut();
   G.audio.start();
@@ -325,7 +325,11 @@ const hit = () => {
   const power = sw.power, err = sw.err ?? 1, rnd = R.level === 0 && !P.cpu ? () => .5 : Math.random;
   startShot(); st = G.launch({ ...P.ball, dir, club, power, err, curve:bend, height:high, len:P.cpu ? G.RIVALS[P.rival || 0].len : 1, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.drive = surf === 'tee' && hole.par > 3; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); cam.l0 = cam.l.clone(); cam.go = 0; S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
   if (!club.putter) feel('swing', Math.abs(err) < .07 ? 0 : err); S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
-  if (R.level && !P.cpu && !club.putter) { const e = err, over = power > 1 && !club.touch, nigh = Math.abs(e) < .07, why = Math.abs(e) < .12 || over ? '' : !club.splash && G.missCost(club, surf) > 1.12 && surf !== 'tee' ? ', ' + G.SURF[surf].label.toLowerCase() : bend || high ? ', shaped shot' : ''; $('meter').classList.toggle('pure', !e); toast(nigh && e ? over ? 'Big hit, a touch ' + (e < 0 ? 'early' : 'late') : 'A touch ' + (e < 0 ? 'early' : 'late') : club.splash ? e === 0 ? 'Clean splash' : (Math.abs(e) < .35 ? 'Slightly ' : '') + (e < 0 ? 'heavy' : 'thin') : (e === 0 ? over ? 'Crushed it!' : 'Pure' + (bend || high ? ' ' + shapeName(bend, high).toLowerCase() + (bend ? '' : ' shot') : '') : (over ? 'Overswung, ' : '') + (Math.abs(e) < .35 ? over ? 'slight ' : 'Slight ' : '') + (e < 0 ? 'hook' : 'slice') + why).replace(/^./, c => c.toUpperCase()), 0, 1500); }
+  if (R.level && !P.cpu && !club.putter) {   // only good strokes get a badge. The meter shows the others: how far off the line, and which way
+    if (!err) toast(club.splash ? 'Clean splash' : power > 1 && !club.touch ? 'Crushed it!' : 'Pure' + (bend || high ? ' ' + shapeName(bend, high).toLowerCase() + (bend ? '' : ' shot') : ''), 0, 1300); else $('toast').className = '';
+    const m = $('meter'), g = $('mGap').style, at = sw.at ?? SN; m.classList.toggle('pure', !err); m.classList.toggle('early', err < 0); m.classList.toggle('late', err > 0);
+    g.bottom = pct(Math.min(at, SN)); g.height = Math.abs(at - SN) / TALL * 100 + '%'; m.style.setProperty('--miss', `hsl(${lerp(48, 4, clamp(Math.abs(err) / .4))} 95% 58%)`); if (err && !club.splash) $('tS').textContent = err < 0 ? 'Early' : 'Late';
+  }
   $('hint').textContent = '';
 };
 let thru = 0;
