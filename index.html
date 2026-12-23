@@ -6,7 +6,7 @@
 <title>Eighteen Islands golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on two 18-hole courses: green islands in the sea, and a detailed model of Nicklastorp in Karlskrona, Sweden. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=32">
+<link rel="stylesheet" href="css/style.css?v=33">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -53,7 +53,7 @@
   <canvas id="map" width="220" height="440" role="button" tabindex="0" aria-label="Hole map. Tap to enlarge"></canvas>
   <button id="bMap" class="ph" aria-label="Hole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg></button><button id="bMore" class="ph" aria-label="More" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <nav id="tools">
-    <button id="bGrid" aria-pressed="false">Slope</button><button id="bCard">Card</button><button id="bMenu">Menu</button>
+    <button id="bGrid" aria-pressed="false">Slope</button><button id="bAgain" hidden>Replay</button><button id="bCard">Card</button><button id="bMenu">Menu</button>
   </nav>
   <section id="deck">
     <div class="step" id="clubBox"><button id="cPrev" aria-label="Longer club">‹</button><div><strong id="clubN"></strong><span id="clubD"></span></div><button id="cNext" aria-label="Shorter club">›</button></div>
@@ -64,6 +64,8 @@
   </section>
   <div id="meter" aria-hidden="true"><i id="mOver"></i><i id="mSnap"></i><i id="mFill"></i><i id="mPin"></i><i id="mSet"></i><i id="mMark"></i><span style="--p:1" id="t4"></span><span style="--p:.75" id="t3"></span><span style="--p:.5" id="t2"></span><span style="--p:.25" id="t1"></span><span style="--p:-.18" id="tS">Snap</span><span style="--p:-.08" id="tH" hidden>Heavy</span><span style="--p:-.28" id="tT" hidden>Thin</span></div>
   <div id="spot" hidden role="status"><i></i><div><strong id="spotD"></strong><span id="spotT"></span></div></div>
+  <button id="bTv" hidden>Replay</button>
+  <div id="tv" aria-live="polite"><strong>Replay</strong><span id="tvN"></span><small>Tap or press any key to skip</small></div>
   <p id="news" role="status"></p>
   <p id="toast" role="status"></p>
   <p id="hint"></p>
@@ -92,30 +94,32 @@
   <div id="bPick"><label>Player<select id="bWho"></select></label><label>Course<select id="bCourse"></select></label><label>Level<select id="bLevel"></select></label></div>
   <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div><button id="bookGo">Back to the clubhouse</button></dialog>
 <dialog id="help" aria-labelledby="helpT"><h2 id="helpT" tabindex="-1" autofocus>Controls and settings</h2>
-  <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="qual"></div>
+  <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="again"></div><div class="seg" id="qual"></div>
   <dl><dt>Swing</dt><dd>Hold Space or the Swing button. Let go at the power you want. Tap again as the marker crosses the snap line: early hooks, late slices. A short backswing comes down slowly and is easy to time. Swinging past full, into the red, adds up to 10% but comes down fast, and a bad snap costs more. A quick tap also works in place of holding: tap to start, tap for power, tap for snap. Putts have no snap.</dd>
       <dt>Aim</dt><dd>Left and right arrows, or drag the view. The arrow on the grass shows the direction, not where the ball lands.</dd>
       <dt>Rangefinder</dt><dd>The button by the pin distance, or R. Click a spot, the flag or a tree to see how far it is. Drag to look around. You can also tap the enlarged map.</dd>
       <dt>Club</dt><dd>Up and down arrows. Distances shown are carry from your lie. Near the green, a chip lands early and rolls to the pin, and its distance counts the roll. In a greenside bunker you get a splash: a big swing for a short, high shot. Snap too early and it is heavy and falls short, too late and it is thin and flies long.</dd>
       <dt>Shape</dt><dd>The Shape button, or A and D to bend the ball left (draw) or right (fade), W and S to hit it higher or lower. A bent shot starts beside your line and comes back to it, so aim where you want it to land. Shaped shots have a smaller snap area.</dd>
+      <dt>Replay</dt><dd>The Replay button, or P, shows the last shot again. Great shots are replayed by themselves, which you can turn off above.</dd>
       <dt>Games</dt><dd>In match play and skins a player who can no longer win or halve a hole picks up, and gets no score for it. In a tournament the computer's players play the same holes while you do, and C shows the leaderboard.</dd>
-      <dt>Keys</dt><dd>G slope, R rangefinder, V map, C card, M sound</dd></dl>
+      <dt>Keys</dt><dd>G slope, P replay, R rangefinder, V map, C card, M sound</dd></dl>
   <p id="credits">Nicklastorp is modelled on the real course of Nicklastorp Golfklubb in Karlskrona, not made by or with the club. Map shapes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Ground heights from contours © Lantmäteriet (CC BY 4.0), and Copernicus DEM GLO-30 (© DLR and Airbus, provided by the EU and ESA) and Mapzen Terrain Tiles. Trees from the Meta and WRI canopy height map (CC BY 4.0).</p>
 <button id="helpGo">Back to the clubhouse</button></dialog>
 <p id="fail" hidden></p>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="js/util.js?v=32"></script>
-<script src="js/course.js?v=32"></script>
-<script src="js/rivals.js?v=32"></script>
-<script src="js/physics.js?v=32"></script>
-<script src="js/nicklastorp.js?v=32"></script>
-<script src="js/site.js?v=32"></script>
-<script src="js/scene.js?v=32"></script>
-<script src="js/golfer.js?v=32"></script>
-<script src="js/audio.js?v=32"></script>
-<script src="js/field.js?v=32"></script>
-<script src="js/book.js?v=32"></script>
-<script src="js/game.js?v=32"></script>
+<script src="js/util.js?v=33"></script>
+<script src="js/course.js?v=33"></script>
+<script src="js/rivals.js?v=33"></script>
+<script src="js/physics.js?v=33"></script>
+<script src="js/nicklastorp.js?v=33"></script>
+<script src="js/site.js?v=33"></script>
+<script src="js/replay.js?v=33"></script>
+<script src="js/scene.js?v=33"></script>
+<script src="js/golfer.js?v=33"></script>
+<script src="js/audio.js?v=33"></script>
+<script src="js/field.js?v=33"></script>
+<script src="js/book.js?v=33"></script>
+<script src="js/game.js?v=33"></script>
 </body>
 </html>

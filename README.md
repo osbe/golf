@@ -77,6 +77,8 @@ Any player can be a person or one of the computer's six players. Play 18 holes, 
 - Iris Holm: holes the long putts
 - Otto Vinge: bends almost every shot and aims at every pin
 
+**Replay.** The Replay button, or P, shows the last shot again: the swing from the side, the ball flying off, and where it came down. Great shots, such as one holed from off the green or stopped by the flag, are replayed by themselves. Tap to skip. You can turn these off under Controls and settings.
+
 **Rounds and statistics** in the menu keeps every round. Unfinished rounds stay there until you resume or delete them, right down to the shot you were on, so you can have several going. Finished ones have their scorecard, and add to your best scores, average, fairways hit, greens in regulation, putts, longest drive, and the count of birdies, pars and so on. Choose the player, course and level to look at. Players are told apart by name, and the computer's rounds don't count. A fairway counts when your first shot on a par 4 or 5 ends on the fairway or green, and a green in regulation when you are on it with two strokes left for par.
 
 Rounds are saved in your browser. When the game runs as a Claude artifact, they are also saved privately to your account there, so they follow you to your other devices.
@@ -126,16 +128,17 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/physics.js`: clubs, ball flight, bounce, roll, and the computer player
 - `js/field.js`: the computer's players in a tournament, played beside the game in a web worker
 - `js/book.js`: saved rounds and statistics
+- `js/replay.js`: which cameras a replay uses, and where they stand
 - `js/scene.js`: land, sea, sky, light and mist, trees, birds and flag
 - `js/golfer.js`: the golfer and the swing
 - `js/game.js`: turns, controls, cameras and scorecard
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=32`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=33`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=32/?v=33/' index.html
+sed -i 's/?v=33/?v=34/' index.html
 ```
 
 To change the islands, edit `G.HOLES` at the top of `js/course.js`. The comment there explains each field.
