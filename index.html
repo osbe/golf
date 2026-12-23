@@ -6,7 +6,7 @@
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on three 18-hole courses: detailed models of Nicklastorp, Trummenäs and Carlskrona in Karlskrona, Sweden. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=46">
+<link rel="stylesheet" href="css/style.css?v=47">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -25,16 +25,20 @@
     <path fill="#5b3d25" d="M834 500h9v52h-9zM868 520h7v44h-7z"/><path fill="#246038" d="M800 512q-8-34 22-40 14-30 40-8 30 6 20 40-40 18-82 8zM850 528q0-24 22-26 26 4 24 28-24 10-46-2z"/><path fill="#3a8a48" d="M808 496q2-20 24-20 14-18 30-6-34 6-54 26z"/>
     <path stroke="#fff" stroke-width="4" d="M728 552V446"/><path fill="#c4122f" d="M728 446l44 15-44 17z"/><ellipse cx="728" cy="553" rx="6" ry="2.4" fill="#14381c"/>
     <path fill="#2c6b35" d="M0 800V742q190-70 390-50 170 14 260 108z"/><path fill="#55a548" d="M0 800V764q190-62 380-44 150 14 226 80z"/><path fill="#7cc75a" d="M330 748q70-20 150-2 50 14 72 34-120 10-196-6-40-10-26-26z"/>
-    <path id="sPath" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85" d="M452 748C500 330 640 250 716 551"/><circle id="sBall" cx="452" cy="748" r="8" fill="#fff"/>
+    <path id="sPath" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85" d="M452 748C500 330 640 250 678 549"/><clipPath id="sCup"><path d="M0-900H1200V553H734Q728 557 722 553V900H0z"/></clipPath><g clip-path="url(#sCup)"><circle id="sBall" cx="452" cy="748" r="8" fill="#fff"/></g>
   </svg>
   <div><strong>Blekinge Golf</strong><span id="sText" class="busy">Loading the course</span></div>
 </div>
 <script>{                          // how far the loading has come, 0 to 1. The game itself takes the last steps.
-  const $ = id => document.getElementById(id), line = $('sPath'), all = line.getTotalLength(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let want = 0, at = 0, n = 0, ready = false, held = 0, was = 0;
+  const $ = id => document.getElementById(id), line = $('sPath'), all = line.getTotalLength(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let want = 0, at = 0, n = 0, ready = false, held = 0, putt = 0, was = 0;
   const draw = () => { const p = line.getPointAtLength(all * at); $('sBall').setAttribute('cx', p.x); $('sBall').setAttribute('cy', p.y); $('sBall').setAttribute('r', 8 - 4 * at); line.style.strokeDasharray = all * at + ' ' + all * 2; $('splash')?.setAttribute('aria-valuenow', Math.round(at * 100)); };
+  const drop = () => {              // down on the green: a hop, a roll to the flag, and in
+    const p = Math.min(1, putt), roll = Math.min(1, p / .8), hop = roll < .4 ? Math.sin(roll / .4 * Math.PI) * 17 : 0, fall = Math.max(0, (p - .8) / .2);
+    $('sBall').setAttribute('cx', 678 + 50 * (1 - (1 - roll) ** 1.6)); $('sBall').setAttribute('cy', 549 - hop + 13 * fall * fall); line.style.opacity = .85 * (1 - roll);
+  };
   const step = now => {
     if (!$('splash')) return; const dt = Math.min(.25, (now - was) / 1000 || 0); was = now;
-    if (at < want) { at = calm ? want : Math.min(want, at + dt * .8); draw(); } else if (ready && (held += dt) > .35) return window.splash.end();
+    if (at < want) { at = calm ? want : Math.min(want, at + dt * .8); draw(); } else if (ready && putt < 1) { putt = calm ? 1 : putt + Math.min(dt, .05) / 1.1; drop(); } else if (ready && (held += dt) > .3) return window.splash.end();
     requestAnimationFrame(step);
   };
   window.splash = { to:v => want = Math.max(want, v), done:() => { ready = true; want = 1; $('sText').textContent = 'Ready'; $('sText').className = ''; }, end:() => { const s = $('splash'); if (!s || s.classList.contains('gone')) return; s.classList.add('gone'); setTimeout(() => s.remove(), calm ? 0 : 450); } };
@@ -107,20 +111,20 @@
 <p id="fail" hidden></p>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="js/util.js?v=46"></script>
-<script src="js/course.js?v=46"></script>
-<script src="js/rivals.js?v=46"></script>
-<script src="js/physics.js?v=46"></script>
-<script src="js/nicklastorp.js?v=46"></script>
-<script src="js/trummenas.js?v=46"></script>
-<script src="js/carlskrona.js?v=46"></script>
-<script src="js/site.js?v=46"></script>
-<script src="js/replay.js?v=46"></script>
-<script src="js/scene.js?v=46"></script>
-<script src="js/golfer.js?v=46"></script>
-<script src="js/audio.js?v=46"></script>
-<script src="js/field.js?v=46"></script>
-<script src="js/book.js?v=46"></script>
-<script src="js/game.js?v=46"></script>
+<script src="js/util.js?v=47"></script>
+<script src="js/course.js?v=47"></script>
+<script src="js/rivals.js?v=47"></script>
+<script src="js/physics.js?v=47"></script>
+<script src="js/nicklastorp.js?v=47"></script>
+<script src="js/trummenas.js?v=47"></script>
+<script src="js/carlskrona.js?v=47"></script>
+<script src="js/site.js?v=47"></script>
+<script src="js/replay.js?v=47"></script>
+<script src="js/scene.js?v=47"></script>
+<script src="js/golfer.js?v=47"></script>
+<script src="js/audio.js?v=47"></script>
+<script src="js/field.js?v=47"></script>
+<script src="js/book.js?v=47"></script>
+<script src="js/game.js?v=47"></script>
 </body>
 </html>

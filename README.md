@@ -145,10 +145,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=46`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=47`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=46/?v=47/' index.html
+sed -i 's/?v=47/?v=48/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
