@@ -21,7 +21,7 @@ Then open http://localhost:8000. three.js and the fonts load from the web, so yo
 
 ## Play
 
-1. **Aim** with the left and right arrows, or drag the view. A crosshair a few metres ahead shows the line, but not where the ball will land.
+1. **Aim** with the left and right arrows, or drag the view. An arrow on the grass shows the direction, but not where the ball will land.
 2. **Pick a club** with the up and down arrows. The distance shown is the carry from your lie.
 3. **Hold** Space or the Swing button for the backswing, and **let go** at the power you want.
 4. **Tap** again as the marker crosses the yellow line. Early hooks, late slices. Putts and Novice shots have no snap.
