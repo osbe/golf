@@ -20,7 +20,7 @@ const pick = (h, aim, list) => {    // the first place with a clear view. list: 
 R.cuts = (s, h, tall) => {
   const go = (o, f, r) => [o.x + Math.sin(s.dir) * f + Math.cos(s.dir) * r, o.z - Math.cos(s.dir) * f + Math.sin(s.dir) * r], k = tall ? 1.35 : 1, me = R.at(s, 0), E = R.at(s, s.end), cuts = [], [bx, bz] = go(s, 0, -.6), body = { x:bx, y:h.hAt(s.x, s.z) + 1, z:bz };
   // the swing, from in front of the player
-  const side = pick(h, body, [[.7, 4], [-.8, 4], [2.4, 3.2], [-2.6, 3], [3.6, 1.2], [-3.6, .6]].map(([f, r]) => [...go(s, f * k, r * k), 1.3])), one = s.small ? Math.min(s.end * .4, .9) : Math.min(.75, s.end * .5);
+  const side = pick(h, body, [[.7, 4], [-.8, 4], [2.4, 3.2], [-2.6, 3], [3.6, 1.2], [-3.6, .6]].map(([f, r]) => [...go(s, f * k, r * k), 1.3])), one = s.small ? Math.min(s.end * .4, .9) : Math.min(1.4, s.end * .5);   // long enough to see what the player made of it
   cuts.push({ a:-Math.min(s.ts, 1.6), b:one, p:side, look:body, swing:1 });
   let from = one; const arrive = s.small ? one : Math.max(one, s.land - 1.7);
   // away it goes, from behind

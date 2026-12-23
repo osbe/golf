@@ -147,7 +147,7 @@ const begin = resume => {
   setTimeout(() => {
     shot = reel = null; $('bAgain').hidden = $('bTv').hidden = true; loadHole(R.holes[R.i]); wind = windFor(hole.n); scape();
     if (!resume || R.fresh) for (const p of R.players) Object.assign(p, { ball:{ x:0, z:0 }, strokes:0, holed:!!p.out });
-    P = R.players.find(p => !p.out); club = clubs[0]; if (R.mode === 3) fieldOut(); dir = G.suggest(hole, { x:0, z:0 }).dir; surf = 'tee'; Go.setClub(club); Go.dress(P.kit); Go.place(0, 0, dir, hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); R.fresh = false; save();
+    P = R.players.find(p => !p.out); club = clubs[0]; if (R.mode === 3) fieldOut(); dir = G.suggest(hole, { x:0, z:0 }).dir; surf = 'tee'; Go.dress(P.kit); Go.fresh(P.kit); Go.setClub(club); Go.place(0, 0, dir, hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); R.fresh = false; save();
     t = 0; phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${hole.n + 1}, ${hole.name}` + (R.mode === 1 && R.i ? `. ${lead(R)}` : R.mode === 2 && B.skins(R).pot > 1 ? `. For ${skins(B.skins(R).pot)}` : R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) turn();
   }, 60);
 };
@@ -160,7 +160,7 @@ const turn = () => {
   const left = R.players.filter(p => !p.holed); if (!left.length) return endHole();
   P = nextUp(left);
   surf = hole.surf(P.ball.x, P.ball.z); const s = G.suggest(hole, P.ball); dir = dir0 = s.dir; club = s.club; bend = high = 0; more(false); nudge(false); phase = 'aim'; t = 0; fresh(); sw = null; acc = 0; held = false;
-  body.className = P.cpu ? 'wait' : ''; Go.dress(P.kit); S.path = []; S.focus = null; S.ball.visible = true; useClub(club.i); S.growTufts(P.ball.x, P.ball.z, dir);
+  body.className = P.cpu ? 'wait' : ''; Go.dress(P.kit); Go.fresh(P.kit); S.path = []; S.focus = null; S.ball.visible = true; useClub(club.i); S.growTufts(P.ball.x, P.ball.z, dir);
   S.showGrid = !P.cpu && (surf === 'green' || club.touch); $('bGrid').setAttribute('aria-pressed', S.showGrid); mark(0); meterSet(null); behind(); snap(); save();
   $('bAgain').hidden = !shot || P.cpu; $('bTv').hidden = true;
   $('hint').textContent = P.cpu ? '' : done(P) || P.strokes > 1 ? '' : club.putter ? '' : (phone.matches ? 'Hold Swing' : 'Hold Swing or Space') + ', let go for power' + (R.level ? ', tap at the yellow line' : '') + (phone.matches ? '. Drag to aim' : '');
@@ -183,6 +183,7 @@ const result = () => {
     toast(st.putt ? `${near(d)} left` : `${D(dist(was, b))}, ${G.SURF[s].label.toLowerCase()}. ${near(d)} to the pin`); if (!st.putt && s === 'green' && d < 3) G.audio.play('clap', .7);
   }
   if (!P.holed && P.strokes >= hole.par + 7) { P.holed = true; P.scores[R.i] = P.last = P.strokes; toast(`Picked up at ${P.strokes}`, 1); }
+  if (st.mode === 'cup') { if (!st.putt || shot.from > 2.5 || P.strokes < hole.par) feel('yes', 1); } else if (st.mode === 'water' || hole.oob(b.x, b.z)) feel('oh', 1); else if (st.putt && shot.from < 3) feel('oh', .8);
   if (duel()) catchUp();
   if (!P.holed && R.players.length === 1) save();
   hudScore(); phase = 'rest'; t = 0; { const left = R.players.filter(p => !p.holed); if (left.length) { const b = nextUp(left).ball; S.scout(b.x, b.z, G.suggest(hole, b).dir); } }
@@ -314,16 +315,17 @@ const hit = () => {
   thru = Math.max(0, t - sw.dur);   // a late tap must not start the follow-through again
   const power = sw.power, err = sw.err ?? 1, rnd = R.level === 0 && !P.cpu ? () => .5 : Math.random;
   startShot(); st = G.launch({ ...P.ball, dir, club, power, err, curve:bend, height:high, len:P.cpu ? G.RIVALS[P.rival || 0].len : 1, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.drive = surf === 'tee' && hole.par > 3; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
-  S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
+  if (!club.putter) feel('swing', err); S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
   if (R.level && !P.cpu && !club.putter) { const e = err, over = power > 1 && !club.touch; toast(club.splash ? e === 0 ? 'Clean splash' : (Math.abs(e) < .35 ? 'Slightly ' : '') + (e < 0 ? 'heavy' : 'thin') : (e === 0 ? over ? 'Crushed it!' : 'Pure' + (bend || high ? ' ' + shapeName(bend, high).toLowerCase() + (bend ? '' : ' shot') : '') : (over ? 'Overswung, ' : '') + (Math.abs(e) < .35 ? over ? 'slight ' : 'Slight ' : '') + (e < 0 ? 'hook' : 'slice')).replace(/^./, c => c.toUpperCase()), 0, 1300); }
   $('hint').textContent = '';
 };
 let thru = 0;
+const feel = (kind, amt) => { Go.react(kind, thru, amt); shot.look.re.push({ kind, at:st.t, amt }); };   // the golfer shows what they think of it, and again in the replay
 
 // ---- Replay ---- shot: the last one, as it was seen. reel: the replay that is running.
 let shot = null, reel = null, take = [], tick0 = 0;
 const swingTo = (ph, a) => { if (ph === 'back' && a.t <= tick0) take = []; tick0 = a.t; take.push({ ph, a }); Go.move(ph, a); };
-const startShot = () => { shot = { x:P.ball.x, z:P.ball.z, dir, club:club.i, surf, kit:P.kit, name:P.name, cpu:P.cpu, power:sw.power, err:sw.err ?? 1, from:dist(P.ball, hole.pin), strokes:P.strokes, peg:S.peg.visible ? S.peg.position.clone() : null, move:{ u:Math.min(1.08, sw.power), v:grow, dur:sw.dur, rate:sw.rate }, take, ev:[], land:0, n:0 }; };
+const startShot = () => { shot = { x:P.ball.x, z:P.ball.z, dir, club:club.i, surf, kit:P.kit, name:P.name, cpu:P.cpu, power:sw.power, err:sw.err ?? 1, from:dist(P.ball, hole.pin), strokes:P.strokes, peg:S.peg.visible ? S.peg.position.clone() : null, move:{ u:Math.min(1.08, sw.power), v:grow, dur:sw.dur, rate:sw.rate }, look:{ ...Go.look, re:[] }, take, ev:[], land:0, n:0 }; };
 const wrapShot = () => {             // the ball has stopped: is this one worth seeing again?
   const s = shot; s.f.push(st.x, st.y, st.z); s.end = (s.f.length / 3 - 1) / G.reel.HZ; s.land ||= s.end; s.holed = st.mode === 'cup'; s.ts = 0; for (let i = 0, was = null; i < s.take.length; i++) { const e = s.take[i]; s.ts += was && was.ph === e.ph ? Math.max(0, e.a.t - was.a.t) : e.a.t; e.T = s.ts; was = e; }
   const near = dist(st, hole.pin), dry = st.mode !== 'water' && !hole.oob(st.x, st.z), n = P.strokes + 1 - hole.par;
@@ -332,7 +334,7 @@ const wrapShot = () => {             // the ball has stopped: is this one worth 
 const replay = () => {
   if (!shot || !shot.end || reel || !(phase === 'rest' || phase === 'aim' && !P.cpu)) return; const s = shot, c = G.CLUBS[s.club]; s.auto = false; fresh(); big(false); shapes(false); more(false); carry = null; $('carry').hidden = true; $('toast').className = '';
   reel = { cuts:G.reel.cuts(s, hole, S.cam.aspect < 1), k:0, q:0, ev:0, fresh:true, back:phase === 'aim' ? { dir, club:club.i, bend, high } : null }; reel.q = reel.cuts[0].a;
-  Go.dress(s.kit); Go.setClub(c); Go.place(s.x, s.z, s.dir, hole); if (reel.back) S.growTufts(s.x, s.z, s.dir); S.aim.visible = S.pline.visible = S.showGrid = false; S.ball.visible = true; S.path = [];
+  Go.dress(s.kit); Go.look = s.look; Go.off = null; Go.setClub(c); Go.place(s.x, s.z, s.dir, hole); if (reel.back) S.growTufts(s.x, s.z, s.dir); S.aim.visible = S.pline.visible = S.showGrid = false; S.ball.visible = true; S.path = [];
   S.peg.visible = !!s.peg; if (s.peg) S.peg.position.copy(s.peg); $('tvN').textContent = s.name; phase = 'replay'; t = 0; held = false; runReplay(0);
 };
 const runReplay = dt => {
@@ -346,7 +348,7 @@ const runReplay = dt => {
 };
 const filmReplay = dt => {
   const s = shot, r = reel, c = r.cuts[r.k], b = S.ball.position; cam.p.set(c.p.x, c.p.y, c.p.z); cam.tl.set(b.x, b.y, b.z);
-  if (c.swing) { cam.tl.set(c.look.x, c.look.y, c.look.z); if (r.q > .15) cam.tl.lerp(b, smooth(.15, .7, r.q) * (S.cam.aspect < 1 ? .92 : s.small ? .5 : .75)); }
+  if (c.swing) { cam.tl.set(c.look.x, c.look.y, c.look.z); if (r.q > .15) { const w = smooth(.15, .7, r.q); if (s.small) cam.tl.lerp(b, w * (S.cam.aspect < 1 ? .92 : .5)); else cam.tl.add(b.clone().sub(cam.tl).setLength(.35 * w)); } }   // a long shot is followed in the next cut
   if (r.fresh) { cam.l.copy(cam.tl); r.fresh = false; } else cam.l.lerp(cam.tl, 1 - Math.exp(-dt * 9));
 };
 const cut = () => {                  // over, or skipped: back to where the game was
