@@ -102,23 +102,56 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
 #bookGo{margin-top:14px}#bookT{outline:0}#resume{padding:4px 6px}#cardGo,#bookGo{width:100%;background:var(--red);color:#fff;font-size:22px}
 #fail{position:fixed;inset:auto 16px 16px;background:var(--tile);padding:16px;border-radius:4px;margin:0}
 
-@media(min-width:821px) and (max-width:1020px){
+.ph{display:none}
+@media(min-width:821px) and (max-width:1020px) and (min-height:561px){
   #hud #deck{gap:6px}.step{grid-template-columns:40px 112px 40px}#aimBox{grid-template-columns:40px 72px 40px}#swing{min-width:92px}
   #hud #bShape{width:46px}#bShape i{display:block}#hud #bShape strong,#hud #bShape span{display:none}
 }
-@media(max-width:820px){
-  #hint{bottom:auto;top:140px;left:12px;right:96px;width:auto;transform:none;text-align:left}
-  #hud #deck{flex-wrap:wrap;width:calc(100vw - 28px);max-width:440px;justify-content:space-between}
-  #swing{order:-1;flex:1 0 calc(100% - 92px)}#bShape{order:-2}#shapes{right:auto;left:0;grid-template-columns:auto repeat(3,54px)}.step{grid-template-columns:44px minmax(0,1fr) 44px;flex:1.2}.step span{white-space:nowrap}#aimBox{grid-template-columns:44px minmax(0,1fr) 44px;flex:1}
-  .step button{height:46px}#hud .step strong{font-size:18px}
-  #map{bottom:158px;height:min(17vh,150px)}#meter{bottom:158px;right:66px;height:min(34vh,280px)}
+/* Phones, either way up: only what the moment needs. The rest waits behind two buttons at the top right, or until you aim. */
+@media(max-width:820px),(max-height:560px){
+  #hud section{box-shadow:0 1px 6px #0004}
+  /* top left: one small plate for the hole and the score */
+  #plaque,#who{left:10px;width:158px;min-width:0;height:36px;padding:3px 8px 3px 3px;gap:8px;display:flex;align-items:center}
+  #plaque{top:10px;border-radius:4px 4px 0 0!important}#who{top:46px;border-radius:0 0 4px 4px!important}
+  #plaque b,#who b{min-width:32px;height:30px;font-size:20px;padding:0 4px;order:-1}#holeName{display:none!important}
+  #hud #holeInfo,#hud #pShot{font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hud #who strong{font-size:15px;white-space:nowrap;flex:none;max-width:76px;overflow:hidden;text-overflow:ellipsis}
+  [data-solo] #pName{display:none!important}body:not([data-solo]) :is(#who,#plaque){width:208px}
+  /* top right: distance, then wind if there is any */
+  #pinBox{top:10px;right:10px;padding:3px 10px 3px 3px;gap:8px;min-width:0}#bRange{width:44px}#hud #pinBox strong{font-size:20px}
+  #wind{top:66px;right:10px;min-width:0;padding:3px 10px 3px 4px;gap:6px}#wind svg{width:30px}#wind span{display:none!important}#hud #wind strong{font-size:16px}[data-calm] #wind{display:none}
+  .ph{display:grid;place-items:center;position:absolute;right:10px;width:44px;height:44px;padding:0;background:var(--board);color:#fff;box-shadow:0 1px 6px #0004}.ph:hover{background:#155640}.ph svg{width:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  #bMap{top:110px}#bMore{top:160px}[data-calm] #bMap{top:66px}[data-calm] #bMore{top:116px}.ph[aria-expanded=true]{background:var(--yellow);color:var(--ink)}
+  #tools{display:none;right:60px;top:160px;grid-auto-flow:column}[data-calm] #tools{top:116px}#tools.open{display:grid}
+  #map{display:none}#map.big{display:block;height:min(76vh,calc((100vw - 28px)*2))}
+  /* bottom: club and shape over a wide Swing button, in reach of a thumb */
+  #hud #deck{bottom:10px;display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:6px;padding:6px;width:min(calc(100vw - 20px),400px)}
+  #clubBox{grid-template-columns:48px minmax(0,1fr) 48px}#hud .step strong{font-size:18px}.step span{white-space:nowrap}.step button{height:46px}
+  #swing{grid-column:1/-1;min-height:60px}[data-small] #clubBox{grid-column:1/-1}[data-small] #bShape{display:none}
+  #hud #aimBox{display:none;position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);grid-template-columns:44px 76px 44px;background:var(--board);border-radius:4px;box-shadow:0 1px 6px #0004}#hud #aimBox.open{display:grid}#aimBox button{height:44px}#aimBox strong{display:none!important}#hud #aimBox span{color:#fff;font-size:16px}
+  #shapes{right:0;left:auto;grid-template-columns:auto repeat(3,54px)}#deck:has(#shapes:not([hidden])) #aimBox{display:none!important}
+  /* the meter stays slim and quiet until the swing starts */
+  #meter{right:14px;bottom:148px;width:14px;height:min(26vh,200px);opacity:.75;border-width:2px}#deck:has(#shapes:not([hidden]))~#meter,#deck:has(#shapes:not([hidden]))~#hint{visibility:hidden}#meter span{display:none}#mMark{left:-4px!important;right:-4px!important}
+  body:is([data-phase=back],[data-phase=down]) #meter{width:32px;right:70px;height:min(40vh,320px);opacity:1;border-width:3px}body:is([data-phase=back],[data-phase=down]) #meter span{display:block}
+  #toast{width:max-content}
+  #hint{left:14px;right:44px;width:auto;bottom:150px;transform:none;font-size:15px;line-height:1.35}#deck:has(#aimBox.open)~#hint{bottom:206px}
+  /* swinging, watching, waiting: clear the view */
+  body:is([data-phase=back],[data-phase=down]) :is(#clubBox,#bShape,#aimBox,.ph,#tools,#wind,#plaque,#who,#bRange){display:none!important}
+  body:is([data-phase=back],[data-phase=down]) #hud #deck{background:none;box-shadow:none}body:is([data-phase=back],[data-phase=down]) #swing{min-height:84px}body:is([data-phase=back],[data-phase=down]) #pinBox{padding-left:10px}
+  body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) :is(#deck,#meter,.ph,#tools,#bRange,#wind){display:none!important}body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) #pinBox{padding-left:10px}
+  body.wait :is(#deck,#meter){display:none!important}body.range :is(#deck,#meter,.ph,#tools){display:none!important}body.range #hint{bottom:24px!important;right:14px;text-align:center}
+  body.intro :is(.ph,#pinBox,#wind){display:none!important}body.intro #hint{bottom:24px;right:14px;text-align:center}
+  /* clubhouse: the start button is always in reach */
+  .go{position:sticky;bottom:-12px;background:var(--board);padding:10px 0 14px;margin:12px 0 0;z-index:1}body.menu #menu{padding:12px}#round button,#sky button{padding:4px 2px}
+}
+@media(max-height:560px) and (min-width:600px){
+  #hud #deck{left:auto;right:64px;transform:none;grid-template-columns:200px 84px 130px;width:auto}#swing{grid-column:auto}[data-small] #clubBox{grid-column:1/3}
+  body:is([data-phase=back],[data-phase=down]) #hud #deck{grid-template-columns:200px}body:is([data-phase=back],[data-phase=down]) #meter{right:334px;height:66vh}
+  #meter{bottom:14px;height:44vh}#hint{bottom:14px;right:auto;width:34vw}#deck:has(#aimBox.open)~#hint{bottom:14px}#map.big{height:92vh;top:4vh}
 }
 @media(max-width:480px){
-  #hud section strong{font-size:18px}#who{min-width:0}#tools{top:136px}#toast{font-size:23px;top:25%}
-  #plaque,#who{left:10px}#wind,#pinBox,#tools{right:10px}#wind{min-width:0}#plaque b,#who b{min-width:38px;height:38px;font-size:26px}
+  #toast{font-size:23px;top:22%}
   dialog{padding:16px 12px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}#bPick select{font-size:16px;padding:0 4px}#book li strong{font-size:18px}#book li button{padding:4px 10px}
   #setup{padding:20px 18px}.seg button{font-size:16px}
- th,td{font-size:17px;min-width:24px;padding:0 2px}
+  th,td{font-size:17px;min-width:24px;padding:0 2px}
 }
-@media(max-height:560px){#who{top:14px;left:212px}#tools{top:14px;right:196px;grid-auto-flow:column}#map{height:42vh}#meter{height:46vh}#hint{bottom:88px}}
 @media(prefers-reduced-motion:reduce){#hud,#toast{transition:none}}

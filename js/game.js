@@ -29,6 +29,7 @@ const behind = () => {
 const snap = () => { cam.p.copy(cam.tp); cam.l.copy(cam.tl); };
 let carry = null;                   // where a drive on a par 4 or 5 first came down: its distance stands there for a moment
 const film = dt => {
+  if (body.dataset.phase !== phase) body.dataset.phase = phase;   // the style sheet shows what this phase needs
   if (phase === 'menu' || phase === 'intro') {
     const g = hole.pin; if (phase === 'menu') { const a = t * .025 + 2.3, r = 62; cam.p.set(g.x + Math.sin(a) * r, g.y + (hole.site ? 30 : 13) + 3 * Math.sin(t * .05), g.z + Math.cos(a) * r); cam.l.set(g.x + Math.sin(a + 1.75) * 12, g.y + 2, g.z + Math.cos(a + 1.75) * 12); }
     else { const k = clamp(t / 5.2), e = k * k * (3 - 2 * k), a = Math.atan2(g.x, -g.z); behind(); const L = Math.hypot(g.x, g.z), q = lerp(L - 22, -6, e), side = Math.sin(e * Math.PI) * 16;
@@ -89,6 +90,7 @@ const hud = () => {
   $('holeNo').textContent = hole.n + 1; $('holeName').textContent = hole.name; $('holeInfo').textContent = `Par ${hole.par}, ${D(hole.length)}`;
   const sp = Math.hypot(wind.x, wind.z); $('windV').textContent = sp < .3 ? 'Calm' : set.units === 'yd' ? Math.round(sp * 2.237) + ' mph' : sp.toFixed(1) + ' m/s'; $('arrow').style.opacity = sp < .3 ? .25 : 1;
   if (!P) return;
+  body.toggleAttribute('data-solo', R.players.length === 1); body.toggleAttribute('data-calm', sp < .3); body.toggleAttribute('data-small', !!(club.putter || club.touch));
   $('pName').textContent = P.name; const n = toPar(P); $('pScore').textContent = rel(n); $('pScore').className = n < 0 ? 'under' : '';
   $('pShot').textContent = `Shot ${P.strokes + 1}, ${G.SURF[surf].label.toLowerCase()}`;
   const d = dist(P.ball, hole.pin), up = hole.pin.y - hole.hAt(P.ball.x, P.ball.z); $('pinD').textContent = near(d); $('pinH').textContent = Math.abs(up) < .05 ? 'Level' : (set.units === 'yd' ? (surf === 'green' ? Math.round(Math.abs(up) * 39.37) + ' in' : Math.round(Math.abs(up) * 3.28) + ' ft') : Math.abs(up).toFixed(Math.abs(up) < 3 ? 2 : 0) + ' m') + (up > 0 ? ' up' : ' down');
@@ -115,6 +117,8 @@ const useClub = i => { club = clubs[i]; Go.setClub(club); setPeg(); hud(); aimHu
 let bend = 0, high = 0;             // -1 draw .. 1 fade, -1 low .. 1 high. Straight again for every shot
 const shapeName = (b, h) => [['Low', '', 'High'][h + 1], ['draw', h ? '' : 'Straight', 'fade'][b + 1]].filter(Boolean).join(' ').replace(/^./, c => c.toUpperCase());
 const arc = (b, h) => { const y = 9 - h * 5; return `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29Q${16 - b * 13} ${(29 + y) / 2} 16 ${y}"/><path d="M${16 - 4 - b * 2.5} ${y + 5 - b * 2}L16 ${y}L${16 + 4 - b * 2.5} ${y + 5 + b * 2}"/></svg>`; };
+const phone = matchMedia('(max-width:820px),(max-height:560px)');   // as in the style sheet: there, tools sit behind a button and the aim arrows come out when you start to aim
+const more = on => { $('bMore').setAttribute('aria-expanded', !!on); $('tools').classList.toggle('open', !!on); }, nudge = on => $('aimBox').classList.toggle('open', !!on);
 const shapes = on => { $('shapes').hidden = !on; $('bShape').setAttribute('aria-expanded', !!on); };
 const shapeHud = () => { const no = !!(club.touch || club.putter); $('bShape').disabled = no; if (no || P.cpu) shapes(false); $('shapeN').textContent = no ? 'None' : shapeName(bend, high); $('shapeI').innerHTML = arc(no ? 0 : bend, no ? 0 : high); $('bShape').classList.toggle('on', !no && !!(bend || high)); for (const b of $('shapes').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.b === bend && +b.dataset.h === high); };
 const setShape = (b, h) => { if (phase !== 'aim' || P.cpu || rf || club.touch || club.putter) return; b = clamp(b, -1, 1); h = clamp(h, -1, 1); if (b === bend && h === high) return; bend = b; high = h; G.audio.play('tick'); hud(); aimHud(); shapeHud(); };
@@ -128,7 +132,7 @@ const clubStep = d => {               // through the clubs that make sense from 
 let rf = null, spot = null;         // the view (heading, how far down the hole it looks) and the last reading
 const range = on => {
   if (on && (phase !== 'aim' || P.cpu)) return; shapes(false); rf = on ? { yaw:dir, far:clamp(dist(P.ball, hole.pin), 25, 230) } : null; spot = null; $('spot').hidden = true;
-  body.classList.toggle('range', !!on); $('bRange').setAttribute('aria-pressed', !!on); S.aim.visible = !on && phase === 'aim' && !P.cpu && !club.putter; if (on) { big(false); $('hint').textContent = 'Click a spot to measure it. Drag to look around'; } else if (phase === 'aim') $('hint').textContent = ''; if (phase === 'aim') drawMap();
+  body.classList.toggle('range', !!on); $('bRange').setAttribute('aria-pressed', !!on); S.aim.visible = !on && phase === 'aim' && !P.cpu && !club.putter; if (on) { big(false); $('hint').textContent = (phone.matches ? 'Tap' : 'Click') + ' a spot to measure it. Drag to look around'; } else if (phase === 'aim') $('hint').textContent = ''; if (phase === 'aim') drawMap();
 };
 const mark3 = (x, z, name = '', y = Math.max(hole.hAt(x, z), hole.level(x, z))) => {
   const h = Math.max(hole.hAt(x, z), hole.level(x, z)) - hole.hAt(P.ball.x, P.ball.z), a = Math.abs(h), s = hole.surf(x, z);
@@ -167,10 +171,10 @@ let mind = null;                    // a computer player's thinking, a few milli
 const turn = () => {
   const left = R.players.filter(p => !p.holed); if (!left.length) return endHole();
   P = nextUp(left);
-  surf = hole.surf(P.ball.x, P.ball.z); const s = G.suggest(hole, P.ball); dir = dir0 = s.dir; club = s.club; bend = high = 0; phase = 'aim'; t = 0; range(false); sw = null; acc = 0; held = false;
+  surf = hole.surf(P.ball.x, P.ball.z); const s = G.suggest(hole, P.ball); dir = dir0 = s.dir; club = s.club; bend = high = 0; more(false); nudge(false); phase = 'aim'; t = 0; range(false); sw = null; acc = 0; held = false;
   body.className = P.cpu ? 'wait' : ''; Go.dress(P.kit); S.path = []; S.focus = null; S.ball.visible = true; useClub(club.i); S.growTufts(P.ball.x, P.ball.z, dir);
   S.showGrid = !P.cpu && (surf === 'green' || club.touch); $('bGrid').setAttribute('aria-pressed', S.showGrid); mark(0); meterSet(null); behind(); snap(); save();
-  $('hint').textContent = P.cpu ? '' : done(P) || P.strokes > 1 ? '' : club.putter ? '' : 'Hold Swing or Space, let go for power' + (R.level ? ', tap at the yellow line' : '');
+  $('hint').textContent = P.cpu ? '' : done(P) || P.strokes > 1 ? '' : club.putter ? '' : (phone.matches ? 'Hold Swing' : 'Hold Swing or Space') + ', let go for power' + (R.level ? ', tap at the yellow line' : '') + (phone.matches ? '. Drag to aim' : '');
   if (club.chip && !P.cpu) $('hint').textContent = 'Chip: it lands early and rolls the rest';
   if (club.splash && !P.cpu) $('hint').textContent = 'Splash: swing big, the sand takes most of it' + (R.level ? '. Early is heavy and short, late is thin and long' : '');
   if (R.players.length > 1) toast(`${P.name} to play`, 0, 1500);
@@ -223,7 +227,7 @@ const meterSet = v => { $('mSet').hidden = v == null; if (v != null) $('mSet').s
 const press = () => { if (rf) return range(false);
   G.audio.start();
   if (phase === 'intro') { if (t > .25) turn(); return; }
-  if (phase === 'aim' && !P.cpu) { phase = 'back'; t = 0; held = true; $('hint').textContent = ''; big(false); shapes(false); return; }
+  if (phase === 'aim' && !P.cpu) { phase = 'back'; t = 0; held = true; $('hint').textContent = ''; big(false); shapes(false); more(false); nudge(false); return; }
   if (phase === 'back' && !P.cpu && !held && t > .12) return strike0();
   if (phase === 'down' && !P.cpu && sw.err == null && !club.putter && sw.tap !== false) { sw.err = snapErr(); if (t >= sw.dur) hit(); }
   if (phase === 'rest' && t > .4) next();
@@ -300,9 +304,9 @@ $('swing').addEventListener('pointerdown', e => { e.preventDefault(); if (e.butt
 for (const n of ['pointerup', 'pointercancel']) $('swing').addEventListener(n, release);
 $('swing').addEventListener('contextmenu', e => e.preventDefault());
 let drag = null; const view = $('view');
-view.addEventListener('pointerdown', e => { if (phase === 'intro' || phase === 'rest') return press(); big(false); shapes(false); drag = { x:e.clientX, y:e.clientY, d:rf ? rf.yaw : dir, f:rf?.far, moved:false }; view.setPointerCapture(e.pointerId); });
-view.addEventListener('pointermove', e => { if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true; if (rf) { if (drag?.moved) { rf.yaw = drag.d + (drag.x - e.clientX) / innerWidth * .7; rf.far = clamp(drag.f * Math.exp((e.clientY - drag.y) / innerHeight * 2.5), 12, 500); } return; } if (drag && phase === 'aim' && !P.cpu) { dir = drag.d + (drag.x - e.clientX) / innerWidth * -(club.putter ? .35 : .9); aimHud(); } });
-for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (rf && drag && !drag.moved && n === 'pointerup') measure(e.clientX, e.clientY); drag = null; });
+view.addEventListener('pointerdown', e => { if (phase === 'intro' || phase === 'rest') return press(); big(false); shapes(false); more(false); if (phase === 'flight') held = true; drag = { x:e.clientX, y:e.clientY, d:rf ? rf.yaw : dir, f:rf?.far, moved:false }; view.setPointerCapture(e.pointerId); });
+view.addEventListener('pointermove', e => { if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true; if (rf) { if (drag?.moved) { rf.yaw = drag.d + (drag.x - e.clientX) / innerWidth * .7; rf.far = clamp(drag.f * Math.exp((e.clientY - drag.y) / innerHeight * 2.5), 12, 500); } return; } if (drag && phase === 'aim' && !P.cpu) { dir = drag.d + (drag.x - e.clientX) / innerWidth * -(club.putter ? .35 : .9); if (drag.moved) nudge(true); aimHud(); } });
+for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (rf && drag && !drag.moved && n === 'pointerup') measure(e.clientX, e.clientY); if (phase === 'flight') held = false; drag = null; });
 $('bShape').onclick = () => { if (phase === 'aim' && !P.cpu) { range(false); shapes($('shapes').hidden); } };
 $('shapes').onclick = e => { const b = e.target.closest('button'); if (b) { setShape(+b.dataset.b, +b.dataset.h); shapes(false); $('bShape').focus({ preventScroll:true }); if (e.detail) $('bShape').blur(); } };
 $('bRange').onclick = () => { if (phase === 'aim') range(!rf); };
@@ -314,6 +318,8 @@ $('map').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDe
 $('bGrid').onclick = () => { S.showGrid = !S.showGrid; $('bGrid').setAttribute('aria-pressed', S.showGrid); };
 $('bCard').onclick = () => { if (R && !$('card').open) card('look'); };
 $('bMenu').onclick = () => menu();
+$('bMap').onclick = () => { more(false); range(false); big(); };
+$('bMore').onclick = () => more($('bMore').getAttribute('aria-expanded') !== 'true'); $('tools').addEventListener('click', () => more(false));
 for (const b of document.querySelectorAll('#hud button')) b.addEventListener('click', e => { if (e.detail) b.blur(); });
 
 // ---- Clubhouse ----
