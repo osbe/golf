@@ -44,7 +44,8 @@
     <fieldset><legend>Round</legend><div class="seg" id="round"></div></fieldset>
     <fieldset><legend>Light</legend><div class="seg" id="sky"></div><p id="skyNote"></p></fieldset>
     <label id="pick" hidden>Hole <select id="oneHole"></select></label>
-    <div class="go"><button type="submit" id="start" disabled>Loading the course…</button><button type="button" id="resume" hidden>Resume round</button></div>
+    <div class="go"><button type="submit" id="start" disabled>Loading the course…</button><button type="button" id="resume" hidden>Resume round<small id="resumeN"></small></button></div>
+    <button type="button" id="bBook">Rounds and statistics</button>
     <details><summary>Controls and settings</summary>
       <dl><dt>Swing</dt><dd>Hold Space or the Swing button. Let go at the power you want. Tap again as the marker crosses the snap line: early hooks, late slices. A short backswing comes down slowly and is easy to time. Swinging past full, into the red, adds up to 10% but comes down fast, and a bad snap costs more. A quick tap also works in place of holding: tap to start, tap for power, tap for snap. Putts have no snap.</dd>
       <dt>Aim</dt><dd>Left and right arrows, or drag the view. The crosshair on the grass shows the line, not where the ball lands.</dd>
@@ -59,6 +60,9 @@
 </main>
 
 <dialog id="card"><h2 id="cardT">Scorecard</h2><div id="cardB"></div><button id="cardGo">Continue</button></dialog>
+<dialog id="book" aria-labelledby="bookT"><h2 id="bookT" tabindex="-1" autofocus>Rounds and statistics</h2><div id="bookB">
+  <div id="bPick"><label>Player<select id="bWho"></select></label><label>Course<select id="bCourse"></select></label><label>Level<select id="bLevel"></select></label></div>
+  <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div><button id="bookGo">Back to the clubhouse</button></dialog>
 <p id="fail" hidden></p>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
@@ -70,6 +74,7 @@
 <script src="js/scene.js"></script>
 <script src="js/golfer.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/book.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

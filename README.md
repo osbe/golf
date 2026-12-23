@@ -58,7 +58,11 @@ You can also tap three times instead of holding: start, power, snap.
 | Amateur | Yes | No |
 | Professional | Yes, tighter | Yes |
 
-Any player can be a person or the computer. Play 18 holes, either nine, or a single hole. The round is saved in your browser, and you can resume it from the menu.
+Any player can be a person or the computer. Play 18 holes, either nine, or a single hole.
+
+**Rounds and statistics** in the menu keeps every round. Unfinished rounds stay there until you resume or delete them, right down to the shot you were on, so you can have several going. Finished ones have their scorecard, and add to your best scores, average, fairways hit, greens in regulation, putts, longest drive, and the count of birdies, pars and so on. Choose the player, course and level to look at. Players are told apart by name, and the computer's rounds don't count. A fairway counts when your first shot on a par 4 or 5 ends on the fairway or green, and a green in regulation when you are on it with two strokes left for par.
+
+Rounds are saved in your browser. When the game runs as a Claude artifact, they are also saved privately to your account there, so they follow you to your other devices.
 
 **Light** in the menu sets the time and weather. Auto follows the round, from mist on the 1st to evening sun on the 18th. Or pick Mist, Clear, Evening or Grey for the whole round. The light changes the look and the sounds, not how the ball flies.
 
@@ -102,6 +106,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/site.js`: holes cut from a real site, and the list of courses
 - `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
 - `js/physics.js`: clubs, ball flight, bounce, roll, and the computer player
+- `js/book.js`: saved rounds and statistics
 - `js/scene.js`: land, sea, sky, light and mist, trees, birds and flag
 - `js/golfer.js`: the golfer and the swing
 - `js/game.js`: turns, controls, cameras and scorecard
