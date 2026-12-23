@@ -26,18 +26,25 @@ B.connect = async () => { try { const [db, user] = await Promise.all([window.cla
 const put = (r, soon) => { all[r.id] = r; write(KEY, all); dirty.add(r.id); if (col) { if (soon) flush(); else wait ||= setTimeout(flush, 5000); } };
 B.id = () => now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 B.save = R => { R.id ||= B.id(); if (all[R.id]?.done || !R.players.some(p => p.strokes || p.scores.length)) return; put({ id:R.id, at:now(), open:clean(R) }); };
-B.finish = R => { R.id ||= B.id(); put({ id:R.id, at:now(), done:1, course:R.course || 0, tee:R.tee, level:R.level, holes:[...R.holes], players:R.players.map(p => ({ name:p.name, cpu:!!p.cpu, scores:[...p.scores], log:clean(p.log || []) })) }, 1); };
+B.finish = R => { R.id ||= B.id(); put({ id:R.id, at:now(), done:1, course:R.course || 0, tee:R.tee, level:R.level, mode:R.mode || 0, won:[...(R.won || [])], holes:[...R.holes], players:R.players.map(p => ({ name:p.name, cpu:!!p.cpu, scores:[...p.scores], log:clean(p.log || []) })) }, 1); };
 B.remove = id => put({ id, at:now(), gone:1 }, 1);
 const list = f => Object.values(all).filter(r => f(r) && !r.gone).sort((a, b) => b.at - a.at);
 B.open = () => list(r => r.open?.players); B.done = () => list(r => r.done);
 { const old = read('islands-round'); if (old?.players) { old.id ||= B.id(); all[old.id] ||= { id:old.id, at:now(), open:clean(old) }; write(KEY, all); } write('islands-round', null); }   // from before there was a book
 
+// ---- Games ---- round.mode: 0 strokes, 1 match play, 2 skins. round.won: for each hole played, the place in round.players of who won it, or -1.
+B.winner = (r, i) => { const s = r.players.map(p => p.scores[i] ?? 99), m = Math.min(...s); return s.filter(v => v === m).length === 1 ? s.indexOf(m) : -1; };
+B.match = r => {                    // up: holes the first player leads by
+  const won = r.won || [], up = won.reduce((a, w) => a + (w === 0) - (w === 1), 0), left = r.holes.length - won.length; return { up, left, over:!left || Math.abs(up) > left };
+};
+B.skins = r => { let pot = 1; const each = r.players.map(() => 0); for (const w of r.won || []) if (w < 0) pot++; else { each[w] += pot; pot = 1; } return { each, pot }; };   // pot: what the next hole is worth
+
 // ---- Numbers ----
 // Each hole's log: p strokes from the green, f 1 or 0 for the fairway from the tee (par 4 and 5), g 1 on the green in par less two, x penalties, d length of the drive in metres.
 B.tally = (rows, par) => {          // rows: [{ r: round, p: player }]. par(round, i): par of its i-th hole
-  const t = { rounds:rows.length, holes:0, over:0, kinds:[0, 0, 0, 0, 0], logged:0, putts:0, fair:0, fairs:0, greens:0, pens:0, drive:0, aces:0, best18:null, best9:null };
+  const t = { rounds:rows.length, holes:0, over:0, kinds:[0, 0, 0, 0, 0], logged:0, putts:0, fair:0, fairs:0, greens:0, pens:0, drive:0, aces:0, best18:null, best9:null, match:[0, 0, 0], skins:0, skinRounds:0 };
   for (const q of rows) {
-    let sum = 0, n = 0;
+    let sum = 0, n = 0; const me = q.r.players.indexOf(q.p); if (q.r.mode === 1) { const u = B.match(q.r).up * (me ? -1 : 1); t.match[u > 0 ? 0 : u < 0 ? 1 : 2]++; } if (q.r.mode === 2) { t.skinRounds++; t.skins += B.skins(q.r).each[me]; }
     q.p.scores.forEach((s, i) => { if (s == null) return; const o = s - par(q.r, i), l = q.p.log?.[i]; n++; sum += o; t.kinds[Math.max(0, Math.min(4, o + 2))]++; if (s === 1) t.aces++;
       if (l) { t.logged++; t.putts += l.p; t.greens += l.g || 0; t.pens += l.x || 0; if (l.f != null) { t.fairs++; t.fair += l.f; } t.drive = Math.max(t.drive, l.d || 0); } });
     t.holes += n; t.over += sum; const k = n === 18 ? 'best18' : n === 9 ? 'best9' : ''; if (k && n === q.r.holes.length && (!t[k] || sum < t[k].over)) t[k] = { over:sum, r:q.r };

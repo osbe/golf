@@ -4,8 +4,9 @@ const $ = id => document.getElementById(id), S = G.scene, Go = G.golfer, body = 
 const { clamp, lerp, smooth, dist } = G, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const store = { get:k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set:(k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const LEVELS = [['Novice', 'No wind, and every shot flies straight. The blue tick shows the power that reaches the pin.', 0], ['Amateur', 'Snap timing matters: early hooks, late slices. Swing into the red for extra length, but it comes down fast. No wind.', .2], ['Professional', 'Wind that changes from hole to hole, and a tight snap.', .135]];
+const MODES = [['Strokes', 'Fewest strokes over the round wins.'], ['Match play', 'Two players. Each hole is won, lost or halved, and the most holes wins. It ends when the lead can no longer be caught.'], ['Skins', 'Two to four players. Win a hole outright to take its skin. A tied hole carries its skin over to the next.']];
 const ROUNDS = [['18 holes', 0, 18], ['Front 9', 0, 9], ['Back 9', 9, 18], ['One hole', 0, 1]];
-const set = Object.assign({ names:['Player 1', 'Player 2', 'Player 3', 'Player 4'], kinds:['human', 'off', 'off', 'off'], level:0, course:0, tee:1, round:0, one:0, sky:0, units:'yd', sound:1, qual:matchMedia('(pointer:coarse)').matches ? 1 : 2 }, store.get('islands-settings'));
+const set = Object.assign({ names:['Player 1', 'Player 2', 'Player 3', 'Player 4'], kinds:['human', 'off', 'off', 'off'], level:0, mode:0, course:0, tee:1, round:0, one:0, sky:0, units:'yd', sound:1, qual:matchMedia('(pointer:coarse)').matches ? 1 : 2 }, store.get('islands-settings'));
 const course = () => G.COURSES[(R ? R.course : set.course) || 0];
 let R = null, hole = null, phase = 'menu', P = null, st = null, clubs = G.CLUBS, club, dir = 0, wind = { x:0, z:0 }, surf = 'tee', t = 0, sw = null, held = false, acc = 0, base = null, lastHole = -1;
 
@@ -91,7 +92,7 @@ const hud = () => {
   const sp = Math.hypot(wind.x, wind.z); $('windV').textContent = sp < .3 ? 'Calm' : set.units === 'yd' ? Math.round(sp * 2.237) + ' mph' : sp.toFixed(1) + ' m/s'; $('arrow').style.opacity = sp < .3 ? .25 : 1;
   if (!P) return;
   body.toggleAttribute('data-solo', R.players.length === 1); body.toggleAttribute('data-calm', sp < .3); body.toggleAttribute('data-small', !!(club.putter || club.touch));
-  $('pName').textContent = P.name; const n = toPar(P); $('pScore').textContent = rel(n); $('pScore').className = n < 0 ? 'under' : '';
+  $('pName').textContent = P.name; hudScore();
   $('pShot').textContent = `Shot ${P.strokes + 1}, ${G.SURF[surf].label.toLowerCase()}`;
   const d = dist(P.ball, hole.pin), up = hole.pin.y - hole.hAt(P.ball.x, P.ball.z); $('pinD').textContent = near(d); $('pinH').textContent = Math.abs(up) < .05 ? 'Level' : (set.units === 'yd' ? (surf === 'green' ? Math.round(Math.abs(up) * 39.37) + ' in' : Math.round(Math.abs(up) * 3.28) + ' ft') : Math.abs(up).toFixed(Math.abs(up) < 3 ? 2 : 0) + ' m') + (up > 0 ? ' up' : ' down');
   $('clubN').textContent = club.name; const small = club.putter || club.touch, lie = G.liePower(club, surf), r = small ? club.range * (club.touch ? lie : 1) : reach(); $('clubD').textContent = small ? near(r) + ' at full' + (club.touch && lie < .99 ? `, ${Math.round(lie * 100)}%` : '') : D(r) + (lie < .99 ? `, ${Math.round(lie * 100)}%` : ' carry');
@@ -161,7 +162,7 @@ const begin = resume => {
     loadHole(R.holes[R.i]); wind = windFor(hole.n); scape();
     if (!resume || R.fresh) for (const p of R.players) Object.assign(p, { ball:{ x:0, z:0 }, strokes:0, holed:false });
     P = R.players[0]; club = clubs[0]; dir = G.suggest(hole, { x:0, z:0 }).dir; surf = 'tee'; Go.setClub(club); Go.dress(P.kit); Go.place(0, 0, dir, hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); R.fresh = false; save();
-    t = 0; phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${hole.n + 1}, ${hole.name}`, 0, 3000); if (resume) turn();
+    t = 0; phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${hole.n + 1}, ${hole.name}` + (R.mode === 1 && R.i ? `. ${lead(R)}` : R.mode === 2 && B.skins(R).pot > 1 ? `. For ${skins(B.skins(R).pot)}` : ''), 0, 3000); if (resume) turn();
   }, 60);
 };
 const hud0 = () => { $('hint').textContent = ''; };
@@ -193,29 +194,46 @@ const result = () => {
     toast(st.putt ? `${near(d)} left` : `${D(dist(was, b))}, ${G.SURF[s].label.toLowerCase()}. ${near(d)} to the pin`); if (!st.putt && s === 'green' && d < 3) G.audio.play('clap', .7);
   }
   if (!P.holed && P.strokes >= hole.par + 7) { P.holed = true; P.scores[R.i] = P.last = P.strokes; toast(`Picked up at ${P.strokes}`, 1); }
+  if (R.mode) catchUp();
   if (!P.holed && R.players.length === 1) save();
   hudScore(); phase = 'rest'; t = 0; { const left = R.players.filter(p => !p.holed); if (left.length) { const b = nextUp(left).ball; S.scout(b.x, b.z, G.suggest(hole, b).dir); } }
 };
-const hudScore = () => { const n = toPar(P); $('pScore').textContent = rel(n); $('pScore').className = n < 0 ? 'under' : ''; };
-const endHole = () => { phase = 'card'; R.i++; const over = R.i >= R.holes.length; if (over) { best = bestYet(); B.finish(R); } else { R.fresh = true; save(); } card(over ? 'over' : 'next'); };
+const hudScore = () => { const [text, good] = standing(R, P), b = $('pScore'); b.textContent = text; b.className = (good ? 'under' : '') + (R.mode ? ' txt' : ''); };
+const skins = n => n + (n === 1 ? ' skin' : ' skins');
+const standing = (r, p) => {         // where a player stands, for the plate: [text, ahead]
+  const me = r.players.indexOf(p); if (r.mode === 1) { const u = B.match(r).up * (me ? -1 : 1); return [u ? Math.abs(u) + (u > 0 ? ' up' : ' dn') : 'A/S', u > 0]; }
+  if (r.mode === 2) { const n = B.skins(r).each[me]; return [skins(n), n > 0]; } const n = toPar(p, r); return [rel(n), n < 0];
+};
+const lead = r => { const m = B.match(r); return m.up ? `${r.players[m.up > 0 ? 0 : 1].name} ${Math.abs(m.up)} up` : 'All square'; };
+const won = (r, p) => {              // how a finished match or skins game went for a player
+  const me = r.players.indexOf(p); if (r.mode === 2) return skins(B.skins(r).each[me]); const m = B.match(r), u = m.up * (me ? -1 : 1), by = m.left ? `${Math.abs(u)} & ${m.left}` : `${Math.abs(u)} up`; return u ? (u > 0 ? 'won ' : 'lost ') + by : 'halved';
+};
+const catchUp = () => {              // match play and skins: whoever can no longer win or halve the hole picks up
+  const low = Math.min(...R.players.map(p => p.holed ? p.scores[R.i] ?? 99 : 99)); for (const p of R.players) if (!p.holed && p.strokes >= low) { p.holed = true; p.scores[R.i] = null; p.last = low + 1; if (p.log) p.log[R.i] = null; if (p === P) toast(`${p.name} can't catch ${low} and picks up`, 1, 2600); }
+};
+const endHole = () => { phase = 'card'; if (R.mode) (R.won ||= [])[R.i] = B.winner(R, R.i); R.i++; const over = R.i >= R.holes.length || R.mode === 1 && B.match(R).over; hudScore(); if (over) { best = bestYet(); B.finish(R); } else { R.fresh = true; save(); } card(over ? 'over' : 'next'); };
 
 // ---- Scorecard ----
 let cardMode;
 const sheet = (r, order) => {        // the card as a table
   const ix = r.holes.map((_, i) => i), parts = ix.length > 9 ? [ix.slice(0, 9), ix.slice(9)] : [ix];
   const sum = (a, f) => a.reduce((q, i) => q + (f(i) || 0), 0), par = i => parOf(r, i);
-  return parts.map((a, k) => { const last = k === parts.length - 1; return `<div class="scroll"><table><thead><tr><th>Hole</th>${a.map(i => `<th>${r.holes[i] + 1}</th>`).join('')}<th>${parts.length > 1 && !last ? 'Out' : 'Total'}</th>${last ? '<th>Par</th>' : ''}</tr></thead><tbody><tr class="par"><td>Par</td>${a.map(i => `<td>${par(i)}</td>`).join('')}<td>${sum(last ? ix : a, par)}</td>${last ? '<td></td>' : ''}</tr>${order.map(p => `<tr><td>${esc(p.name)}</td>${a.map(i => `<td class="${p.scores[i] < par(i) ? 'u' : ''}">${p.scores[i] ?? ''}</td>`).join('')}<td class="sum">${sum(last ? ix : a, i => p.scores[i]) || ''}</td>${last ? `<td class="${toPar(p, r) < 0 ? 'u' : ''}">${done(p) ? rel(toPar(p, r)) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`; }).join('');
+  const game = r.mode || 0, sk = game === 2 && B.skins(r).each, full = p => !p.scores.some((s, i) => s == null && i < (r.won || []).length), pl = p => r.players.indexOf(p), hw = p => (r.won || []).filter(w => w === pl(p)).length;
+  return parts.map((a, k) => { const last = k === parts.length - 1; return `<div class="scroll"><table><thead><tr><th>Hole</th>${a.map(i => `<th>${r.holes[i] + 1}</th>`).join('')}<th>${parts.length > 1 && !last ? 'Out' : 'Total'}</th>${last ? `<th>${['Par', 'Won', 'Skins'][game]}</th>` : ''}</tr></thead><tbody><tr class="par"><td>Par</td>${a.map(i => `<td>${par(i)}</td>`).join('')}<td>${sum(last ? ix : a, par)}</td>${last ? '<td></td>' : ''}</tr>${order.map(p => `<tr><td>${esc(p.name)}</td>${a.map(i => `<td class="${p.scores[i] != null && p.scores[i] < par(i) ? 'u' : ''}${game && r.won?.[i] === pl(p) ? ' w' : ''}">${p.scores[i] ?? (game && i < (r.won || []).length ? '–' : '')}</td>`).join('')}<td class="sum">${full(p) && sum(last ? ix : a, i => p.scores[i]) || ''}</td>${!last ? '' : game ? `<td class="sum">${game === 1 ? hw(p) : sk[pl(p)]}</td>` : `<td class="${toPar(p, r) < 0 ? 'u' : ''}">${done(p) ? rel(toPar(p, r)) : ''}</td>`}</tr>`).join('')}</tbody></table></div>`; }).join('');
 };
 const of = (a, b, w) => `${a} of ${b} ${w}`;
 const sums = p => { const l = p.log.filter(Boolean), f = l.filter(h => h.f != null), n = (k, a = l) => a.reduce((q, h) => q + (h[k] || 0), 0), d = Math.max(0, ...l.map(h => h.d || 0)); return [f.length && of(n('f', f), f.length, 'fairways'), of(n('g'), l.length, 'greens in regulation'), n('p') + (n('p') === 1 ? ' putt' : ' putts'), d && 'longest drive ' + D(d)].filter(Boolean).join(', '); };
 let best = '';                      // the line under a finished round that beats the ones before it
-const bestYet = () => R.holes.length < 9 ? '' : R.players.filter(p => !p.cpu).map(p => { const was = B.done().filter(r => (r.course || 0) === (R.course || 0) && r.level === R.level && r.holes.length === R.holes.length).flatMap(r => r.players.filter(q => !q.cpu && same(q.name, p.name)).map(q => toPar(q, r))); return was.length && toPar(p) < Math.min(...was) ? `<p class="best">${esc(p.name)}: best ${R.holes.length} holes here as ${LEVELS[R.level][0].toLowerCase()}, ${Math.min(...was) - toPar(p)} better than before</p>` : ''; }).join('');
+const bestYet = () => R.holes.length < 9 ? '' : R.players.filter(p => !p.cpu).map(p => { const was = B.done().filter(r => (r.course || 0) === (R.course || 0) && r.level === R.level && r.holes.length === R.holes.length).flatMap(r => r.players.filter(q => !q.cpu && done(q) === r.holes.length && same(q.name, p.name)).map(q => toPar(q, r))); return done(p) === R.holes.length && was.length && toPar(p) < Math.min(...was) ? `<p class="best">${esc(p.name)}: best ${R.holes.length} holes here as ${LEVELS[R.level][0].toLowerCase()}, ${Math.min(...was) - toPar(p)} better than before</p>` : ''; }).join('');
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const card = mode => {
   cardMode = mode;
-  const order = [...R.players].sort((a, b) => toPar(a) - toPar(b)); $('cardB').innerHTML = sheet(R, order) + (mode === 'next' ? '' : R.players.filter(p => !p.cpu && p.log).map(p => `<p class="sums">${R.players.length > 1 ? esc(p.name) + ': ' : ''}${sums(p)}</p>`).join('')) + (mode === 'over' ? best : '');
-  const w = order[0], tie = order.length > 1 && toPar(order[1]) === toPar(w);
-  $('cardT').textContent = mode === 'over' ? order.length === 1 ? `Round complete, ${rel(toPar(w)) === 'E' ? 'level par' : rel(toPar(w))}` : tie ? 'All square at the top' : `${w.name} wins` : mode === 'next' ? `After ${R.i} ${R.i === 1 ? 'hole' : 'holes'}` : 'Scorecard';
+  const sk = R.mode === 2 && B.skins(R), rank = p => R.mode === 1 ? -B.match(R).up * (p === R.players[0] ? 1 : -1) : sk ? -sk.each[R.players.indexOf(p)] : toPar(p), order = [...R.players].sort((a, b) => rank(a) - rank(b)); $('cardB').innerHTML = sheet(R, order) + (mode === 'next' ? '' : R.players.filter(p => !p.cpu && p.log).map(p => `<p class="sums">${R.players.length > 1 ? esc(p.name) + ': ' : ''}${sums(p)}</p>`).join('')) + (mode === 'over' ? best : '');
+  const w = order[0], tie = order.length > 1 && rank(order[1]) === rank(w), hw = R.mode && mode === 'next' ? R.won.at(-1) : -1, by = hw < 0 ? null : R.players[hw].name;
+  const m = R.mode === 1 && B.match(R), was = sk && hw >= 0 && sk.each[hw] - B.skins({ ...R, won:R.won.slice(0, -1) }).each[hw];
+  $('cardT').textContent = m ? mode === 'over' ? tie ? 'Match halved' : `${w.name} ${won(R, w).replace('won', 'wins')}` : (mode === 'next' ? (by ? `${by} wins the hole. ` : 'Hole halved. ') : '') + lead(R) + `, ${m.left} to play`
+    : sk ? mode === 'over' ? (tie ? sk.each[R.players.indexOf(w)] ? `Tied on ${skins(-rank(w))}` : 'Nobody won a skin' : `${w.name} wins with ${skins(-rank(w))}`) + (sk.pot > 1 ? `. ${skins(sk.pot - 1)} left unwon` : '') : mode === 'next' ? by ? `${by} takes ${skins(was)}` : `Hole tied. The next is for ${skins(sk.pot)}` : `This hole is for ${skins(sk.pot)}`
+    : mode === 'over' ? order.length === 1 ? `Round complete, ${rel(toPar(w)) === 'E' ? 'level par' : rel(toPar(w))}` : tie ? 'All square at the top' : `${w.name} wins` : mode === 'next' ? `After ${R.i} ${R.i === 1 ? 'hole' : 'holes'}` : 'Scorecard';
   $('cardGo').textContent = mode === 'over' ? 'Back to the clubhouse' : mode === 'next' ? `Play hole ${R.holes[R.i] + 1}` : 'Back to the game'; if (!$('card').open) $('card').showModal();
 };
 $('card').addEventListener('close', () => { if (cardMode === 'next') begin(); else if (cardMode === 'over') menu(); cardMode = null; });
@@ -329,23 +347,25 @@ for (const b of document.querySelectorAll('#hud button')) b.addEventListener('cl
 const seg = (id, list, cur, f) => { $(id).innerHTML = list.map((n, i) => `<button type="button" id="${id}${i}" aria-pressed="${i === cur}">${n}</button>`).join(''); [...$(id).children].forEach((b, i) => b.onclick = () => { f(i); store.set('islands-settings', set); segs(); $(id + i).focus(); }); };
 const segs = () => {
   seg('course', G.COURSES.map(c => c.name), set.course, i => { if (set.course === i) return; set.course = i; $('start').textContent = 'Loading…'; setTimeout(() => { if (phase === 'menu') menu(); $('start').textContent = 'Tee off'; }, 40); }); seg('tee', G.TEES.map(t => t[1]), set.tee, i => set.tee = i); $('tees').hidden = !set.course; $('courseName').textContent = G.COURSES[set.course].name; listHoles();
-  seg('level', LEVELS.map(l => l[0]), set.level, i => set.level = i); $('levelNote').textContent = LEVELS[set.level][1]; seg('round', ROUNDS.map(r => r[0]), set.round, i => set.round = i); $('pick').hidden = set.round !== 3;
+  seg('level', LEVELS.map(l => l[0]), set.level, i => set.level = i); $('levelNote').textContent = LEVELS[set.level][1]; seg('mode', MODES.map(m => m[0]), set.mode, i => { set.mode = i; if (i) { if (set.kinds[1] === 'off') set.kinds[1] = 'cpu'; if (i === 1) set.kinds[2] = set.kinds[3] = 'off'; rows(); } }); $('modeNote').textContent = MODES[set.mode][1]; seg('round', ROUNDS.map(r => r[0]), set.round, i => set.round = i); $('pick').hidden = set.round !== 3;
   $('skyNote').textContent = S.SKIES[set.sky][1]; seg('sky', S.SKIES.map(s => s[0]), set.sky, i => { if (set.sky === i) return; set.sky = i; setTimeout(() => { if (phase === 'menu') { lastHole = -1; menu(); } }, 40); });
   seg('units', ['Yards', 'Metres'], +(set.units === 'm'), i => set.units = i ? 'm' : 'yd'); seg('sound', ['Sound off', 'Sound on'], set.sound, i => { if (+G.audio.on !== i) G.audio.toggle(); set.sound = i; }); seg('qual', ['Fast', 'Balanced', 'Finest'], set.qual, i => { set.qual = S.quality = i; S.scale = 1; Object.assign(pace, { sum:0, n:0, was:null, off:false }); S.resize(); });
 };
+let ready = false;                  // the rows are filled in: from then on the game follows who is playing
 const rows = () => {
+  ready = false;
   $('rows').innerHTML = set.names.map((_, i) => `<div class="row"><input id="n${i}" maxlength="14" aria-label="Name of player ${i + 1}"><select id="k${i}" aria-label="Player ${i + 1} is">${(i ? ['human', 'cpu', 'off'] : ['human', 'cpu']).map(k => `<option value="${k}">${{ human:'Person', cpu:'Computer', off:'Not playing' }[k]}</option>`).join('')}</select></div>`).join('');
-  set.names.forEach((n, i) => { const a = $('n' + i), b = $('k' + i), sync = () => { set.names[i] = a.value; set.kinds[i] = b.value; a.parentNode.className = 'row' + (b.value === 'off' ? ' off' : ''); const k = set.kinds.lastIndexOf(set.kinds.findLast(v => v !== 'off')); [...$('rows').children].forEach((e, j) => e.hidden = j > k + 1); store.set('islands-settings', set); }; a.value = n; b.value = set.kinds[i]; a.oninput = b.onchange = sync; }); set.names.forEach((_, i) => $('n' + i).oninput());
+  set.names.forEach((n, i) => { const a = $('n' + i), b = $('k' + i), sync = () => { set.names[i] = a.value; set.kinds[i] = b.value; a.parentNode.className = 'row' + (b.value === 'off' ? ' off' : ''); const k = set.kinds.lastIndexOf(set.kinds.findLast(v => v !== 'off')); [...$('rows').children].forEach((e, j) => e.hidden = j > k + 1); { const n = set.kinds.filter(v => v !== 'off').length; if (set.mode && ready && (n < 2 || set.mode === 1 && n > 2)) { set.mode = 0; segs(); } } store.set('islands-settings', set); }; a.value = n; b.value = set.kinds[i]; a.oninput = b.onchange = sync; }); set.names.forEach((_, i) => $('n' + i).oninput()); ready = true; $('k0').onchange();
 };
 const listHoles = () => { $('oneHole').innerHTML = G.COURSES[set.course].holes.map((h, i) => `<option value="${i}">${i + 1}. ${h.name ? h.name + ',' : ''} ${h.name ? 'par' : 'Par'} ${h.par}</option>`).join(''); $('oneHole').value = set.one; }; $('oneHole').onchange = e => { set.one = +e.target.value; store.set('islands-settings', set); };
 $('setup').onsubmit = e => {
   e.preventDefault(); G.audio.start(); const r = ROUNDS[set.round], holes = set.round === 3 ? [set.one] : Array.from({ length:r[2] - r[1] }, (_, i) => r[1] + i);
   const players = set.kinds.map((k, i) => ({ k, i })).filter(q => q.k !== 'off').map(({ k, i }) => ({ id:i, kit:i, name:set.names[i].trim() || 'Player ' + (i + 1), cpu:k === 'cpu', scores:[] }));
-  R = { level:set.level, course:set.course, tee:set.tee, holes, i:0, players, seed:1 + Math.random() * 9999 | 0 }; begin();
+  R = { mode:set.mode, won:[], level:set.level, course:set.course, tee:set.tee, holes, i:0, players, seed:1 + Math.random() * 9999 | 0 }; begin();
 };
 const resume = r => { if (!r) return; G.audio.start(); R = JSON.parse(JSON.stringify(r.open)); $('book').close(); begin(true); };
 $('resume').onclick = () => resume(B.open()[0]);
-const state = r => { const o = r.open, h = o.players.filter(p => !p.cpu), p = h[0] || o.players[0]; return `hole ${o.holes[Math.min(o.i, o.holes.length - 1)] + 1}${done(p) ? ', ' + (toPar(p, o) ? rel(toPar(p, o)) : 'level par') : ''}`; };
+const state = r => { const o = r.open, h = o.players.filter(p => !p.cpu), p = h[0] || o.players[0]; return `hole ${o.holes[Math.min(o.i, o.holes.length - 1)] + 1}${o.mode ? ', ' + standing(o, p)[0].replace('A/S', 'all square').replace('dn', 'down') : done(p) ? ', ' + (toPar(p, o) ? rel(toPar(p, o)) : 'level par') : ''}`; };
 
 // ---- Rounds and statistics ----
 const day = at => new Date(at).toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }), len = r => r.holes.length === 1 ? `Hole ${r.holes[0] + 1}` : r.holes.length === 18 ? '18 holes' : r.holes[0] ? 'Back 9' : 'Front 9';
@@ -361,11 +381,11 @@ const book = () => {
   const tile = (v, n, x = '') => `<div><b>${v}</b><span>${n}</span>${x ? `<small>${x}</small>` : ''}</div>`, top = q => q ? rel(q.over) : '–', where = q => q ? `${esc(G.COURSES[q.r.course || 0].name)}, ${LEVELS[q.r.level][0].toLowerCase()}` : '';
   $('bStats').innerHTML = !rounds.length ? '<p>Finish a round and your scores and statistics show up here.</p>' : !t.holes ? '<p>No finished rounds like that yet.</p>' :
     '<div class="tiles">' + tile(t.rounds, t.rounds === 1 ? 'round' : 'rounds', `${t.holes} ${t.holes === 1 ? 'hole' : 'holes'}`) + tile(top(t.best18), 'best 18 holes', where(t.best18)) + tile(top(t.best9), 'best 9 holes', where(t.best9)) + tile(one(t.over / t.holes * 18), 'average', 'to par over 18 holes')
-    + tile(pc(t.fair, t.fairs), 'fairways hit', t.fairs ? of(t.fair, t.fairs, '') : '') + tile(pc(t.greens, t.logged), 'greens in regulation', t.logged ? of(t.greens, t.logged, '') : '') + tile(t.logged ? (t.putts / t.logged * 18).toFixed(1) : '–', 'putts', 'over 18 holes') + tile(t.drive ? D(t.drive) : '–', 'longest drive') + '</div>'
+    + tile(pc(t.fair, t.fairs), 'fairways hit', t.fairs ? of(t.fair, t.fairs, '') : '') + tile(pc(t.greens, t.logged), 'greens in regulation', t.logged ? of(t.greens, t.logged, '') : '') + tile(t.logged ? (t.putts / t.logged * 18).toFixed(1) : '–', 'putts', 'over 18 holes') + tile(t.drive ? D(t.drive) : '–', 'longest drive') + (t.match.some(Boolean) ? tile(t.match.join('–'), 'matches', 'won, lost, halved') : '') + (t.skinRounds ? tile(t.skins, 'skins won', `in ${t.skinRounds} ${t.skinRounds === 1 ? 'game' : 'games'}`) : '') + '</div>'
     + `<table class="kinds"><thead><tr>${['Eagle or better', 'Birdie', 'Par', 'Bogey', 'Double or worse'].map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody><tr>${t.kinds.map((n, i) => `<td class="${i < 2 && n ? 'u' : ''}">${n}</td>`).join('')}</tr></tbody></table>`;
   const row = (r, text, act, what = '') => `<li data-id="${esc(r.id)}"><div><strong>${text}</strong><span>${what}${LEVELS[(r.open || r).level][0]}, ${day(r.at)}</span></div>${act}<button data-do="del">Delete</button></li>`;
   $('bOpen').innerHTML = open.length ? '<h3>Unfinished</h3><ul>' + open.map(r => row(r, `${esc(G.COURSES[r.open.course || 0].name)}, ${state(r)}`, '<button data-do="go">Resume</button>')).join('') + '</ul>' : '';
-  $('bDone').innerHTML = fits.length ? '<h3>Finished</h3><ul>' + fits.map(r => { const p = r.players.find(q => !q.cpu && same(q.name, pickB.who)) || r.players[0]; return row(r, `${esc(G.COURSES[r.course || 0].name)}${same(p.name, pickB.who) ? '' : ', ' + esc(p.name)} ${rel(toPar(p, r))}`, `<button data-do="card" aria-expanded="${shown === r.id}">Card</button>`, len(r) + ', ') + (shown === r.id ? `<li class="sheet"><div>${sheet(r, [...r.players].sort((a, b) => toPar(a, r) - toPar(b, r)))}${r.players.filter(q => !q.cpu && q.log.length).map(q => `<p class="sums">${r.players.length > 1 ? esc(q.name) + ': ' : ''}${sums(q)}</p>`).join('')}</div></li>` : ''); }).join('') + '</ul>' : '';
+  $('bDone').innerHTML = fits.length ? '<h3>Finished</h3><ul>' + fits.map(r => { const p = r.players.find(q => !q.cpu && same(q.name, pickB.who)) || r.players[0]; return row(r, `${esc(G.COURSES[r.course || 0].name)}${same(p.name, pickB.who) ? '' : ', ' + esc(p.name)}${r.mode ? ', ' + won(r, p) : ' ' + rel(toPar(p, r))}`, `<button data-do="card" aria-expanded="${shown === r.id}">Card</button>`, (r.mode ? MODES[r.mode][0] + ', ' : '') + len(r) + ', ') + (shown === r.id ? `<li class="sheet"><div>${sheet(r, [...r.players].sort((a, b) => toPar(a, r) - toPar(b, r)))}${r.players.filter(q => !q.cpu && q.log.length).map(q => `<p class="sums">${r.players.length > 1 ? esc(q.name) + ': ' : ''}${sums(q)}</p>`).join('')}</div></li>` : ''); }).join('') + '</ul>' : '';
 };
 $('bBook').onclick = () => { shown = null; book(); $('book').showModal(); $('book').scrollTop = 0; };
 $('bookGo').onclick = () => $('book').close();
