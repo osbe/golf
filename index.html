@@ -6,7 +6,7 @@
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on three 18-hole courses: detailed models of Nicklastorp, Trummenäs and Carlskrona in Karlskrona, Sweden. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=44">
+<link rel="stylesheet" href="css/style.css?v=45">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -27,7 +27,7 @@
     <path fill="#2c6b35" d="M0 800V742q190-70 390-50 170 14 260 108z"/><path fill="#55a548" d="M0 800V764q190-62 380-44 150 14 226 80z"/><path fill="#7cc75a" d="M330 748q70-20 150-2 50 14 72 34-120 10-196-6-40-10-26-26z"/>
     <path id="sPath" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85" d="M452 748C500 330 640 250 716 551"/><circle id="sBall" cx="452" cy="748" r="8" fill="#fff"/>
   </svg>
-  <div><strong>Blekinge Golf</strong><span id="sText">Loading the course</span></div>
+  <div><strong>Blekinge Golf</strong><span id="sText" class="busy">Loading the course</span></div>
 </div>
 <script>{                          // how far the loading has come, 0 to 1. The game itself takes the last steps.
   const $ = id => document.getElementById(id), line = $('sPath'), all = line.getTotalLength(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let want = 0, at = 0, n = 0, ready = false, held = 0, was = 0;
@@ -37,9 +37,9 @@
     if (at < want) { at = calm ? want : Math.min(want, at + dt * .8); draw(); } else if (ready && (held += dt) > .35) return window.splash.end();
     requestAnimationFrame(step);
   };
-  window.splash = { to:v => want = Math.max(want, v), done:() => { ready = true; want = 1; $('sText').textContent = 'Ready'; }, end:() => { const s = $('splash'); if (!s || s.classList.contains('gone')) return; s.classList.add('gone'); setTimeout(() => s.remove(), calm ? 0 : 450); } };
+  window.splash = { to:v => want = Math.max(want, v), done:() => { ready = true; want = 1; $('sText').textContent = 'Ready'; $('sText').className = ''; }, end:() => { const s = $('splash'); if (!s || s.classList.contains('gone')) return; s.classList.add('gone'); setTimeout(() => s.remove(), calm ? 0 : 450); } };
   document.addEventListener('error', e => { if (e.target.tagName !== 'SCRIPT') return; window.splash.end(); $('fail').hidden = false; $('fail').textContent = 'Part of the game could not be loaded. Check the connection and reload.'; }, true);
-  $('splash').onclick = () => ready && window.splash.end(); document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') window.splash.to(.6 * ++n / document.scripts.length); }, true); draw(); requestAnimationFrame(step);
+  $('splash').onclick = () => ready && window.splash.end(); document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') window.splash.to(.25 * ++n / document.scripts.length); }, true); draw(); requestAnimationFrame(step);
 }</script>
 <canvas id="view" aria-label="The course"></canvas>
 
@@ -107,20 +107,20 @@
 <p id="fail" hidden></p>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="js/util.js?v=44"></script>
-<script src="js/course.js?v=44"></script>
-<script src="js/rivals.js?v=44"></script>
-<script src="js/physics.js?v=44"></script>
-<script src="js/nicklastorp.js?v=44"></script>
-<script src="js/trummenas.js?v=44"></script>
-<script src="js/carlskrona.js?v=44"></script>
-<script src="js/site.js?v=44"></script>
-<script src="js/replay.js?v=44"></script>
-<script src="js/scene.js?v=44"></script>
-<script src="js/golfer.js?v=44"></script>
-<script src="js/audio.js?v=44"></script>
-<script src="js/field.js?v=44"></script>
-<script src="js/book.js?v=44"></script>
-<script src="js/game.js?v=44"></script>
+<script src="js/util.js?v=45"></script>
+<script src="js/course.js?v=45"></script>
+<script src="js/rivals.js?v=45"></script>
+<script src="js/physics.js?v=45"></script>
+<script src="js/nicklastorp.js?v=45"></script>
+<script src="js/trummenas.js?v=45"></script>
+<script src="js/carlskrona.js?v=45"></script>
+<script src="js/site.js?v=45"></script>
+<script src="js/replay.js?v=45"></script>
+<script src="js/scene.js?v=45"></script>
+<script src="js/golfer.js?v=45"></script>
+<script src="js/audio.js?v=45"></script>
+<script src="js/field.js?v=45"></script>
+<script src="js/book.js?v=45"></script>
+<script src="js/game.js?v=45"></script>
 </body>
 </html>

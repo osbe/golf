@@ -14,11 +14,11 @@ G.SURF = {                          // how each surface plays
 };
 
 G.Hole = class {
-  constructor(n, pinSeed = 1, opt) { this.init(n, opt); this.build(pinSeed); }
-  build(pinSeed) {                  // heights, slopes, flag and trees
+  constructor(n, pinSeed = 1, opt) { this.init(n, opt); const work = this.build(pinSeed); if (opt?.wait) this.work = work; else G.finish(work); }
+  * build(pinSeed) {                // heights, slopes, flag and trees
     const n = this.n;
     const H = this.H = new Float32Array(this.nx * this.nz);
-    for (let j = 0, k = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++, k++) H[k] = this.height(this.x0 + i * this.cell, this.z0 + j * this.cell);
+    for (let j = 0, k = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++, k++) { if (!i) yield j / this.nz; H[k] = this.height(this.x0 + i * this.cell, this.z0 + j * this.cell); }
     const gx = this.gx = new Float32Array(H.length), gz = this.gz = new Float32Array(H.length), nx = this.nx, c2 = 2 * this.cell;
     for (let j = 1; j < this.nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const k = j * nx + i; gx[k] = (H[k + 1] - H[k - 1]) / c2; gz[k] = (H[k + nx] - H[k - nx]) / c2; }
     // Pin: anywhere a real greenkeeper would cut it, chosen by the round's seed. At least four paces from the edge of the green,
@@ -29,7 +29,7 @@ G.Hole = class {
       spots.push({ x, z, e, k, b:this.bunkerD(x, z) }); }
     let fit; for (const [e, b, k] of [[3.7, 4.6, .028], [3.7, 4.6, .034], [3.7, 4, .042], [3.2, 3.5, .05], [2.5, 2.5, 9]]) { fit = spots.filter(q => q.e >= e && q.b >= b && q.k < k); if (fit.length > 24) break; }
     const best = (fit.length ? fit : spots)[(fit.length || spots.length) * p() | 0];
-    this.pin = { x:best.x, z:best.z, y:this.hAt(best.x, best.z) };
+    yield; this.pin = { x:best.x, z:best.z, y:this.hAt(best.x, best.z) };
     this.plant();
   }
   hAt(x, z) {                       // exactly the triangle that is drawn

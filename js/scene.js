@@ -204,9 +204,10 @@ const light = (h, t, sky, seed) => {
   // mist fills the low ground: its floor is the lowest tenth of the land, or the sea
   const lo = Float32Array.from(h.H).sort()[h.H.length * .1 | 0], u = U.uSun.value, c = U.uSunC.value; AIR.set([mist, lo, 7, u.x, u.y, u.z, c.r, c.g, c.b, 1 - dull]);
 };
-S.load = (hole, t, sky = 0, seed = 3) => {             // build the drawn land for one hole; t 0..1 is the time of day
+S.load = (...a) => G.finish(S.loading(...a));
+S.loading = function* (hole, t, sky = 0, seed = 3) {             // build the drawn land for one hole; t 0..1 is the time of day
   const sc = S.sc, h = hole; S.hole = h; S.plant = null; for (const o of S.scars) sc.remove(o); S.scars = [];
-  light(h, t, sky, seed);
+  light(h, t, sky, seed); yield;
   if (S.land) { sc.remove(S.land); S.land.geometry.dispose(); S.landU.uMask.value.dispose(); S.landU.uDepth.value.dispose(); S.landU.uMow.value.dispose(); }
   const n = h.H.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = new Uint32Array((h.nx - 1) * (h.nz - 1) * 6); let o = 0;
   for (let j = 0, k = 0; j < h.nz; j++) for (let i = 0; i < h.nx; i++, k++) {
@@ -217,7 +218,7 @@ S.load = (hole, t, sky = 0, seed = 3) => {             // build the drawn land f
   // Surface map: distances to fairway, green, bunker, tee.
   const w = Math.ceil(h.w / .6), d = Math.ceil(h.d / .6), m = new Uint8Array(w * d * 4), mw = new Uint8Array(w * d * 4).fill(128), cuts = h.cuts().map(stretch), enc = v => G.clamp(v / 16 + .5) * 255;
   for (let j = 0, k = 0; j < d; j++) for (let i = 0; i < w; i++, k += 4) {
-    const x = h.x0 + (i + .5) / w * h.w, z = h.z0 + (j + .5) / d * h.d;
+    if (!i) yield .15 * j / d; const x = h.x0 + (i + .5) / w * h.w, z = h.z0 + (j + .5) / d * h.d;
     if (h.over(x, z) < -.6) { m[k] = m[k + 1] = m[k + 2] = m[k + 3] = 255; continue; }
     m[k] = enc(h.fwD(x, z)); m[k + 1] = enc(h.greenD(x, z)); m[k + 2] = enc(h.bunkerD(x, z)); m[k + 3] = enc(h.teeD(x, z));
     if (m[k] < 146) mw[k] = 127.5 + 127 * Math.cos(cutD(cuts, x, z) * Math.PI / STRIPE);
@@ -225,22 +226,25 @@ S.load = (hole, t, sky = 0, seed = 3) => {             // build the drawn land f
   const mask = new T.DataTexture(m, w, d); mask.magFilter = T.LinearFilter; mask.minFilter = T.LinearFilter; mask.needsUpdate = true; S.mask = { m, w, d }; const mow = new T.DataTexture(mw, w, d); mow.magFilter = mow.minFilter = T.LinearFilter; mow.needsUpdate = true;
   // Tree shade, painted once, plus depth for the sea.
   const s2 = 2, cw = Math.ceil(h.w * s2), ch = Math.ceil(h.d * s2), su = U.uSun.value, rr = G.rng(4);
-  const px = canvas(cw, ch, c => {
+  const c = canvas(cw, ch, () => {}).getContext('2d'); let trees = 0;
     c.fillStyle = '#fff'; c.fillRect(0, 0, cw, ch);
-    const busy = h.trees.length > 500; for (const t of h.trees) for (let i = 0; i < (busy ? (t.play < 45 ? 14 : 6) : t.pine ? 26 : 34); i++) {
+    const busy = h.trees.length > 500; for (const t of h.trees) { if (++trees % 8 === 0) yield .15 + .15 * trees / h.trees.length; for (let i = 0; i < (busy ? (t.play < 45 ? 14 : 6) : t.pine ? 26 : 34); i++) {
       const u = t.pine ? .2 + rr() * .78 : .35 + rr() * .6, q = t.r * (t.pine ? 1.05 - u : 1) * Math.sqrt(rr()) * .9, a = rr() * 6.28, y = u * t.h, k = y / su.y;
       const x = (t.x + Math.cos(a) * q - su.x * k - h.x0) * s2, z = (t.z + Math.sin(a) * q - su.z * k - h.z0) * s2, r = (.5 + rr() * .7) * s2 * t.r * (busy ? .8 : .42);
       const gr = c.createRadialGradient(x, z, 0, x, z, r); gr.addColorStop(0, 'rgba(0,0,0,.42)'); gr.addColorStop(.6, 'rgba(0,0,0,.24)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x - r, z - r, r * 2, r * 2);
-    }
+    } }
     for (const t of h.trees) if (t.play < 60) { const x = (t.x - h.x0) * s2, z = (t.z - h.z0) * s2, r = (.7 + t.r * .32) * s2, gr = c.createRadialGradient(x, z, 0, x, z, r); gr.addColorStop(0, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x - r, z - r, r * 2, r * 2); }   // little sky reaches the foot of a tree
-  }).getContext('2d').getImageData(0, 0, cw, ch).data;
+  yield; const px = c.getImageData(0, 0, cw, ch).data; yield;
   const dp = new Uint8Array(cw * ch * 4);
-  for (let j = 0, k = 0; j < ch; j++) for (let i = 0; i < cw; i++, k += 4) { dp[k] = px[k]; const X = h.x0 + (i + .5) / s2, Z = h.z0 + (j + .5) / s2; dp[k + 1] = G.clamp((h.over(X, Z) + 4) / 8) * 255; dp[k + 2] = G.clamp((h.ditchD(X, Z) + 3) / 8) * 255; dp[k + 3] = G.clamp((h.pathD(X, Z) + 3) / 8) * 255; }
+  for (let j = 0, k = 0; j < ch; j++) for (let i = 0; i < cw; i++, k += 4) { if (!i) yield .3 + .2 * j / ch; dp[k] = px[k]; const X = h.x0 + (i + .5) / s2, Z = h.z0 + (j + .5) / s2; dp[k + 1] = G.clamp((h.over(X, Z) + 4) / 8) * 255; dp[k + 2] = G.clamp((h.ditchD(X, Z) + 3) / 8) * 255; dp[k + 3] = G.clamp((h.pathD(X, Z) + 3) / 8) * 255; }
   const depth = new T.DataTexture(dp, cw, ch); depth.magFilter = depth.minFilter = T.LinearFilter; depth.needsUpdate = true;
-  S.landM = S.landM || landMaterial(); S.landU.uMask.value = mask; S.landU.uMow.value = mow; S.landU.uDepth.value = S.seaU.uDepth.value = depth; S.landU.uOrg.value.set(h.x0, h.z0); S.landU.uSize.value.set(h.w, h.d);
+  yield; S.landM = S.landM || landMaterial(); S.landU.uMask.value = mask; S.landU.uMow.value = mow; S.landU.uDepth.value = S.seaU.uDepth.value = depth; S.landU.uOrg.value.set(h.x0, h.z0); S.landU.uSize.value.set(h.w, h.d);
   const cut = .5 + h.n * .9; S.landU.uCut.value.set(Math.cos(cut), Math.sin(cut));
-  S.land = new T.Mesh(g, S.landM); S.land.receiveShadow = true; sc.add(S.land); S.seaU.uPlane.value = 0; dress(h);
-  placeTrees(h); placePin(h); placeBirds(h); S.r.compile(sc, S.cam);   // get every shader ready now, not at the first shot
+  S.land = new T.Mesh(g, S.landM); S.land.receiveShadow = true; sc.add(S.land); S.seaU.uPlane.value = 0; yield; dress(h);
+  yield; placeTrees(h); placePin(h); placeBirds(h);
+  // Get every shader ready now, not at the first shot. One at a time, as each can take a while on some graphics cards.
+  const todo = [], seen = new Set(); sc.traverse(o => { if (o.material && !seen.has(o.material)) { seen.add(o.material); todo.push(o); } }); let one; sc.traverse = f => f(one);
+  try { let k = 0; for (one of todo) { yield .5 + .5 * k++ / todo.length; S.r.compile(sc, S.cam); } } finally { delete sc.traverse; }
 };
 
 // ---- Birds: swallows and a few crows ----

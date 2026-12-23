@@ -57,18 +57,18 @@ const prim = (p, x, y, z) => {
   if (p.clip) d = Math.max(d, x * p.clip[0] + y * p.clip[1] + z * p.clip[2] - p.clip[3]); return d;
 };
 
-function grow({ P, s, soft }) {     // surface nets: turn the shape field into a mesh
+function* grow({ P, s, soft }) {     // surface nets: turn the shape field into a mesh
   const field = (x, y, z, Q = P) => { let d = 9; for (const p of Q) { const e = prim(p, x, y, z), h = Math.max(soft - Math.abs(d - e), 0) / soft; d = Math.min(d, e) - h * h * soft * .25; } return d; };
   const lo = V(9, 9, 9), hi = V(-9, -9, -9); for (const p of P) { const pts = p.c ? [p.c.clone().add(p.r), p.c.clone().sub(p.r)] : [p.a, p.a.clone().add(p.v)].flatMap(q => [q.clone().addScalar(Math.max(p.r0, p.r1)), q.clone().subScalar(Math.max(p.r0, p.r1))]); for (const q of pts) { lo.min(q); hi.max(q); } }
   const o = lo.subScalar(s * 2.5), [nx, ny, nz] = hi.sub(o).toArray().map(v => Math.ceil(v / s) + 3), F = new Float32Array(nx * ny * nz).fill(1), at = (i, j, k) => (k * ny + j) * nx + i, I = new Int32Array(F.length).fill(-1), N = 5, near = new Map(), bk = (i, j, k) => ((k / N | 0) * 512 + (j / N | 0)) * 512 + (i / N | 0);
   // Look at blocks first and fill in only those the surface can pass through, with only the shapes close by.
   for (let k = 0; k < nz; k += N) for (let j = 0; j < ny; j += N) for (let i = 0; i < nx; i += N) {
-    const c = (N - 1) / 2, x = o.x + (i + c) * s, y = o.y + (j + c) * s, z = o.z + (k + c) * s, ds = P.map(p => prim(p, x, y, z)), d = Math.min(...ds), far = Math.abs(d) > s * N * 1.7, Q = far ? null : P.filter((_, i) => ds[i] < .1 + s * N); if (Q) near.set(bk(i, j, k), Q);
+    if (!i) yield; const c = (N - 1) / 2, x = o.x + (i + c) * s, y = o.y + (j + c) * s, z = o.z + (k + c) * s, ds = P.map(p => prim(p, x, y, z)), d = Math.min(...ds), far = Math.abs(d) > s * N * 1.7, Q = far ? null : P.filter((_, i) => ds[i] < .1 + s * N); if (Q) near.set(bk(i, j, k), Q);
     for (let r = k; r < Math.min(nz, k + N); r++) for (let q = j; q < Math.min(ny, j + N); q++) for (let p = i; p < Math.min(nx, i + N); p++) F[at(p, q, r)] = far ? d : field(o.x + p * s, o.y + q * s, o.z + r * s, Q);
   }
   const pos = [], nor = [], idx = [], si = [], sw = [], ao = [], edge = [];
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-    let n = 0, a = 0, b = 0, c = 0, neg = 0; const q0 = at(i, j, k), f = q => F[q0 + (q & 1) + (q >> 1 & 1) * nx + (q >> 2) * nx * ny];
+    if (!i) yield; let n = 0, a = 0, b = 0, c = 0, neg = 0; const q0 = at(i, j, k), f = q => F[q0 + (q & 1) + (q >> 1 & 1) * nx + (q >> 2) * nx * ny];
     for (let q = 0; q < 8; q++) neg += f(q) < 0; if (!neg || neg === 8) continue;
     for (let q = 0; q < 8; q++) for (const w of [1, 2, 4]) if (!(q & w)) { const u = f(q), v = f(q | w); if (u < 0 !== v < 0) { const t = u / (u - v); a += (q & 1) + (w === 1 ? t : 0); b += (q >> 1 & 1) + (w === 2 ? t : 0); c += (q >> 2) + (w === 4 ? t : 0); n++; } }
     const x = o.x + (i + a / n) * s, y = o.y + (j + b / n) * s, z = o.z + (k + c / n) * s, e = s * .3, Q = near.get(bk(i, j, k)) || P; I[q0] = pos.length / 3; pos.push(x, y, z);
@@ -162,22 +162,23 @@ const ik = (a, c, l1, l2, pole) => { // elbow or knee between two fixed ends; pu
 };
 const HINGE = .62, LOW = .06, SPINE = .43, FEET = .085;   // share of the lean taken at the hips; lower back; upper back; ankles ahead of the hips
 const Go = G.golfer = { g:null, club:null };
-Go.init = () => {
+Go.init = () => G.finish(Go.growing());
+Go.growing = function* () {
   Go.paint = { uC:{ value:Array.from({ length:10 }, () => new T.Color()) }, uPat:{ value:0 }, uTw:{ value:0 } };
-  const g = Go.g = new T.Group(), geo = geom([grow(parts.body), grow(parts.head), collar()]), bs = B.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; return b; }), m = Go.mesh = new T.SkinnedMesh(geo, dressed(new T.MeshLambertMaterial()));
+  const g = Go.g = new T.Group(), geo = geom([yield* grow(parts.body), yield* grow(parts.head), collar()]), bs = B.map(() => { const b = new T.Bone(); b.matrixAutoUpdate = false; return b; }), m = Go.mesh = new T.SkinnedMesh(geo, dressed(new T.MeshLambertMaterial()));
   for (const b of bs) g.add(b); g.add(m); m.bind(new T.Skeleton(bs, B.map(n => bind[n].clone().invert())), new T.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; Go.bones = bs;
   const L = c => new T.Color(c).convertSRGBToLinear(); Go.L = L;
   // peak of the cap, a flat curved blade
   const bg = new T.SphereGeometry(1, 28, 12), bp = bg.attributes.position; for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), z = bp.getZ(i); bp.setXYZ(i, .088 * x + .112, .0065 * bp.getY(i) + .204 - 3.2 * (z * .083) ** 2 - .012 * Math.max(0, x), z * .083); } bg.computeVertexNormals();
   Go.brim = new T.Mesh(bg, new T.MeshLambertMaterial()); Go.brim.castShadow = true; bs[2].add(Go.brim);
   const solid = q => { const h = new T.BufferGeometry(); h.setAttribute('position', new T.Float32BufferAttribute(q.pos, 3)); h.setAttribute('normal', new T.Float32BufferAttribute(q.nor, 3)); h.setAttribute('color', new T.Float32BufferAttribute(q.ao.flatMap(a => [a, a, a]), 3)); h.setIndex(q.idx); return h; };
-  Go.tail = new T.Mesh(solid(grow(parts.tail)).translate(0, -1.5, 0), new T.MeshLambertMaterial({ vertexColors:true })); Go.tail.castShadow = true; bs[2].add(Go.tail);
+  Go.tail = new T.Mesh(solid(yield* grow(parts.tail)).translate(0, -1.5, 0), new T.MeshLambertMaterial({ vertexColors:true })); Go.tail.castShadow = true; bs[2].add(Go.tail);
   // clubs
   const steel = new T.MeshPhongMaterial({ color:L('#aeb4ba'), specular:0xffffff, shininess:90 }), dark = new T.MeshPhongMaterial({ color:L('#1b1d22'), specular:0x999999, shininess:70 }), grip = new T.MeshLambertMaterial({ color:L('#1c1c1c') });
   Go.club = new T.Group(); Go.club.matrixAutoUpdate = false; Go.shaft = new T.Mesh(new T.CylinderGeometry(.0045, .0075, 1, 8).translate(0, .5, 0), steel); const gr = new T.Mesh(new T.CylinderGeometry(.0098, .0132, .27, 14).translate(0, .065, 0), grip);
   const wood = new T.Mesh(new T.SphereGeometry(1, 20, 14).scale(.058, .032, .052).translate(.03, 0, -.045), dark), iron = new T.Mesh(new T.BoxGeometry(.078, .05, .012, 4, 3, 1), steel), pt = new T.Mesh(new T.BoxGeometry(.11, .024, .026), steel);
   iron.geometry.translate(0, 0, -.004); { const p = iron.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) < 0) p.setY(i, p.getY(i) * (.55 + .3 * (p.getX(i) + .039) / .039)); iron.geometry.translate(.036, 0, 0); iron.geometry.computeVertexNormals(); }
-  pt.geometry.translate(.03, 0, 0); Go.heads = [wood, iron, pt]; const fist = grow(parts.hand), mirror = { ...fist, pos:fist.pos.map((v, i) => i % 3 === 2 ? -v : v), nor:fist.nor.map((v, i) => i % 3 === 2 ? -v : v), idx:fist.idx.map((_, i, a) => a[i - i % 3 + [0, 2, 1][i % 3]]) };
+  pt.geometry.translate(.03, 0, 0); Go.heads = [wood, iron, pt]; const fist = yield* grow(parts.hand), mirror = { ...fist, pos:fist.pos.map((v, i) => i % 3 === 2 ? -v : v), nor:fist.nor.map((v, i) => i % 3 === 2 ? -v : v), idx:fist.idx.map((_, i, a) => a[i - i % 3 + [0, 2, 1][i % 3]]) };
   Go.fists = [mirror, fist].map((f, i) => { const h = new T.Mesh(solid(f), new T.MeshLambertMaterial({ vertexColors:true })); h.position.y = [HL, HR][i]; return h; });
   Go.club.add(Go.shaft, gr, ...Go.fists, ...Go.heads); Go.club.traverse(o => o.castShadow = true); g.add(Go.club); G.scene.sc.add(g);
   Go.dress(0);

@@ -70,9 +70,9 @@ const film = dt => {
 };
 
 // ---- Map ----
-const drawBase = () => {
+const drawBase = function* () {
   const { m, w, d } = S.mask, c = document.createElement('canvas'); c.width = w; c.height = d; const x = c.getContext('2d'), im = x.createImageData(w, d);
-  for (let i = 0; i < m.length; i += 4) { const X = hole.x0 + (i / 4 % w + .5) / w * hole.w, Z = hole.z0 + ((i / 4 / w | 0) + .5) / d * hole.d, h = hole.ditchD(X, Z) < .3 ? -1 : hole.over(X, Z), q = v => (v / 255 - .5) * 16; let r = [29, 90, 114];
+  for (let i = 0; i < m.length; i += 4) { if (i / 4 % w === 0) yield i / m.length; const X = hole.x0 + (i / 4 % w + .5) / w * hole.w, Z = hole.z0 + ((i / 4 / w | 0) + .5) / d * hole.d, h = hole.ditchD(X, Z) < .3 ? -1 : hole.over(X, Z), q = v => (v / 255 - .5) * 16; let r = [29, 90, 114];
     if (h < 0) r = h > -1.2 ? [52, 128, 146] : r; else { r = q(m[i + 1]) < 0 ? [150, 205, 104] : q(m[i + 2]) < 0 ? [238, 222, 176] : q(m[i]) < 0 || q(m[i + 3]) < 0 ? [112, 165, 66] : hole.pathD(X, Z) < 0 ? [176, 164, 138] : [66, 104, 44]; const k = 1 + hole.grad(X, Z)[0] * 1.6; r = r.map(v => v * clamp(k, .7, 1.25)); }
     im.data.set([...r, 255], i); }
   x.putImageData(im, 0, 0); x.fillStyle = '#1f4a24cc'; for (const q of hole.trees) { x.beginPath(); x.arc((q.x - hole.x0) / hole.w * w, (q.z - hole.z0) / hole.d * d, q.r / .6 * .8, 0, 7); x.fill(); } base = c;
@@ -147,7 +147,9 @@ const read = (x, z) => { spot = { x, z, text:near(dist(P.ball, { x, z })) }; G.a
 // ---- Turns ----
 const scape = () => G.audio.scene({ shore:hole.ponds.some(p => p.sea), wind:Math.hypot(wind.x, wind.z), mood:S.mood });
 const seed = () => R.seed + 977 * (R.mode === 3 ? Math.floor(R.i / 18) : 0);   // each round of a tournament has its own pins and wind
-const loadHole = n => { hole = course().make(n, R ? seed() : 3, R ? R.tee : set.tee); hole.course = course(); S.load(hole, n / 17, set.sky, R ? seed() : 3); scape(); drawBase(); lastHole = R ? -1 : n + 100 * set.course; S.path = []; };
+const loadHole = n => G.finish(loading(n));
+const part = function* (work, a, b) { for (const v of work) yield v && a + (b - a) * v; };      // work reports how far it has come, 0 to 1
+const loading = function* (n) { const h = course().make(n, R ? seed() : 3, R ? R.tee : set.tee, true); yield* part(h.work, 0, .1); h.course = course(); yield* part(S.loading(h, n / 17, set.sky, R ? seed() : 3), .1, .9); hole = h; scape(); yield* part(drawBase(), .9, 1); lastHole = R ? -1 : n + 100 * set.course; S.path = []; };
 const windFor = (n, sd = seed()) => { const r = G.rng(sd * 13 + n * 7), a = r() * 6.283, v = R.level === 2 ? 1 + r() * r() * 9 + r() * 2 : 0; return { x:Math.sin(a) * v, z:Math.cos(a) * v }; };
 const begin = resume => {
   body.className = 'intro'; phase = 'load'; P = null; hud0();
@@ -506,9 +508,10 @@ const menu = () => { fresh(); carry = null; $('carry').hidden = true; if ($('car
 
 // ---- Start ----
 let last = 0; const pace = { sum:0, n:0, was:null, off:false };
+const covered = () => { const s = $('splash'); return s && !s.classList.contains('gone'); };   // nothing to draw while the splash screen hides it
 const loop = now => {
   requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = Math.min(raw, .05);
-  if (phase === 'load' || G.debug.manual) return; if (phase === 'menu') t += dt; else update(dt); if (phase === 'load' || !hole) return; film(dt); S.render(dt, wind);
+  if (phase === 'load' || G.debug.manual || covered()) return; if (phase === 'menu') t += dt; else update(dt); if (phase === 'load' || !hole) return; film(dt); S.render(dt, wind);
   // Too slow for this machine? Draw fewer pixels, then drop the reflections. If that does not help, something else sets the pace: put it back.
   if (raw > .1 || pace.off || phase === 'intro') return; pace.sum += raw; if (++pace.n < 45) return;
   const avg = pace.sum / pace.n; pace.sum = pace.n = 0;
@@ -517,11 +520,16 @@ const loop = now => {
   if ((S.scale || 1) > .55) S.scale = (S.scale || 1) * .82; else if (S.quality > 0) S.quality--; else return pace.off = true; S.resize();
 };
 const splash = window.splash || { to() {}, done() {}, end() {} };
-const start = () => {
-  try { S.quality = set.qual; S.init(view); Go.init(); } catch (e) { $('fail').hidden = false; splash.end(); $('fail').textContent = 'This game needs WebGL graphics, which this browser did not provide.'; console.error(e); return; }
-  if (!set.sound) G.audio.toggle(); S.resize(); addEventListener('resize', S.resize); rows(); menu(); splash.done(); $('start').disabled = false; $('start').textContent = 'Tee off'; requestAnimationFrame(loop); B.connect();
+// Work in short turns, so the splash screen can move in between. A timer would crawl in a tab that is out of sight.
+const turns = new MessageChannel(), rest = () => new Promise(f => { turns.port1.onmessage = f; turns.port2.postMessage(0); });
+const inTurns = async (work, from, to) => { for (;;) { const t0 = performance.now(); do { const r = work.next(); if (r.done) return splash.to(to); if (r.value) splash.to(from + (to - from) * r.value); } while (performance.now() - t0 < 10); await rest(); } };
+const start = async () => {
+  try {
+    S.quality = set.qual; S.init(view); await rest(); await inTurns(Go.growing(), .25, .32); S.resize(); await inTurns(loading(G.COURSES[set.course].menu), .32, .97);
+  } catch (e) { $('menu').inert = false; $('fail').hidden = false; splash.end(); $('fail').textContent = 'This game needs WebGL graphics, which this browser did not provide.'; console.error(e); return; }
+  if (!set.sound) G.audio.toggle(); addEventListener('resize', S.resize); rows(); menu(); film(0); S.render(0, wind); await rest(); splash.done(); $('menu').inert = false; $('start').disabled = false; $('start').textContent = 'Tee off'; requestAnimationFrame(loop); B.connect();
   const hot = window.claude?.hot; hot?.snapshot?.(() => ({ playing:phase !== 'menu' })); const back = d => { if (d?.playing && B.open().some(playable)) { splash.end(); $('resume').click(); } }; hot?.ready ? hot.ready(back) : back(hot?.data);
 };
 G.debug = { tick:(dt, n = 1) => { while (n--) { update(dt); if (phase === 'load') return; film(dt); } S.render(dt, wind); }, press, release, get:() => ({ phase, P, R, st, club, dir, hole, t, surf }), look:(p, l) => { cam.p.set(...p); cam.l.set(...l); }, put:(x, z) => { P.ball = { x, z }; P.strokes = 1; turn(); }, draw:() => S.render(0, wind) };
-if (window.THREE) { splash.to(.75); setTimeout(start, 30); } else { splash.end(); $('fail').hidden = false; $('fail').textContent = 'The 3D library could not be loaded. Check the connection and reload.'; }
+if (window.THREE) { splash.to(.25); $('menu').inert = true; setTimeout(start, 30); } else { splash.end(); $('fail').hidden = false; $('fail').textContent = 'The 3D library could not be loaded. Check the connection and reload.'; }
 }

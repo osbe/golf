@@ -20,3 +20,5 @@ G.rng = seed => () => {             // mulberry32: repeatable random numbers
 }
 G.fbm = (x, y, o = 3) => { let s = 0, a = .5; for (; o--; a *= .5, x = x * 2 + 17.3, y = y * 2 + 9.1) s += a * G.noise(x, y); return s; };
 G.YD = 1.09361;                     // yards per metre
+// Long jobs are written as generators that pause often, so they can be spread out while something moves on the screen.
+G.finish = work => { let r; do r = work.next(); while (!r.done); return r.value; };
