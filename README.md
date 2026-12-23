@@ -1,4 +1,4 @@
-# Eighteen Islands golf
+# Blekinge Golf
 
 A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, three real 18-hole courses, and a swing made of backswing, power and snap.
 
@@ -142,10 +142,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=36`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=37`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=36/?v=37/' index.html
+sed -i 's/?v=37/?v=38/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
