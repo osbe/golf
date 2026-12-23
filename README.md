@@ -1,13 +1,12 @@
 # Eighteen Islands golf
 
-A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, four 18-hole courses, and a swing made of backswing, power and snap.
+A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, three real 18-hole courses, and a swing made of backswing, power and snap.
 
-- **Eighteen Islands**: made-up holes on islands in the sea.
 - **Nicklastorp**: a model of the real course of Nicklastorp Golfklubb in Karlskrona, Sweden. Par 71, with white, yellow, blue, red and orange tees.
 - **Trummenäs**: a model of the real course of Trummenäs Golfklubb by the sea east of Karlskrona. Par 72, with the same five tees.
 - **Carlskrona**: a model of the real course of Carlskrona Golfklubb on the island of Almö, west of Karlskrona. Par 70, with the same five tees. Holes 15 and 16 are played along the sea.
 
-![The tee at Gull Rock, a par 3 across the water](docs/gull-rock.jpg)
+![The tee of the 16th at Carlskrona, with the sea along the right side](docs/carlskrona-16.jpg)
 
 ![The tee of the 4th at Nicklastorp, with the lake on the left](docs/nicklastorp-4.jpg)
 
@@ -87,7 +86,7 @@ Rounds are saved in your browser. When the game runs as a Claude artifact, they 
 
 **Light** in the menu sets the time and weather. Auto follows the round, from mist on the 1st to evening sun on the 18th. Or pick Mist, Clear, Evening or Grey for the whole round. The light changes the look and the sounds, not how the ball flies.
 
-![Evening at Three Stones](docs/evening.jpg)
+![Evening on the 8th at Trummenäs](docs/evening.jpg)
 
 ## How real are Nicklastorp, Trummenäs and Carlskrona?
 
@@ -111,7 +110,7 @@ To rebuild a course file from the sources, see [tools/README.md](tools/README.md
 
 ## How it works
 
-The ball flies under gravity, drag, spin and wind. Bounce, roll and lost distance depend on the surface: tee, fairway, green, fringe, first cut, rough, heavy rough, woods, path, bunker or shore. Roughly how far a ball runs after landing on flat ground:
+The ball flies under gravity, drag, spin and wind. Bounce, roll and lost distance depend on the surface: tee, fairway, green, fringe, first cut, rough, heavy rough, woods, path or bunker. Roughly how far a ball runs after landing on flat ground:
 
 | Surface | Driver | 7 iron |
 | --- | --- | --- |
@@ -127,8 +126,8 @@ The values are in `G.SURF` in `js/course.js`, with path and woods in `js/site.js
 
 A ball in the water costs one stroke and is dropped where it last crossed land.
 
-- `js/course.js`: the 18 holes as data, and how land, greens and bunkers are shaped
-- `js/site.js`: holes cut from a real site, and the list of courses
+- `js/course.js`: what every hole shares: surfaces, the grid of heights and where the flag goes
+- `js/site.js`: how a hole is cut from a real site, and the list of courses
 - `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
 - `js/trummenas.js`: the Trummenäs data, built the same way
 - `js/carlskrona.js`: the Carlskrona data, built the same way
@@ -143,25 +142,29 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=35`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=36`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=35/?v=36/' index.html
+sed -i 's/?v=36/?v=37/' index.html
 ```
 
-To change the islands, edit `G.HOLES` at the top of `js/course.js`. The comment there explains each field.
+Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
 
 ## Test
-
-```bash
-node test/sim.js 3 0
-```
 
 ```bash
 node test/sim.js 3 1
 ```
 
-This prints the club distances and plays every hole three times with the computer player, first on the islands, then at Nicklastorp. "bad 0" on the last line means that every tee and bunker is where it should be.
+```bash
+node test/sim.js 3 2
+```
+
+```bash
+node test/sim.js 3 3
+```
+
+This prints the club distances and plays every hole three times with the computer player, at Nicklastorp, Trummenäs and Carlskrona. "bad 0" on the last line means that every tee and bunker is where it should be.
 
 ## Data credits
 

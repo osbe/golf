@@ -217,14 +217,14 @@ G.drop = (hole, ball, from) => {    // nearest dry spot, no nearer the hole
   const D = dist(ball, hole.pin);
   for (let q = 0; q < 60; q += 1.5) for (let k = 0; k < 24; k++) {
     const a = k * .2618, p = { x:ball.x + Math.cos(a) * q, z:ball.z + Math.sin(a) * q }, s = hole.surf(p.x, p.z), [u, v] = hole.grad(p.x, p.z);
-    if (dist(p, hole.pin) >= D - .5 && hole.fit(p.x, p.z) && !['water', 'bunker', 'green', 'shore'].includes(s) && Math.hypot(u, v) < .3) return p;
+    if (dist(p, hole.pin) >= D - .5 && hole.fit(p.x, p.z) && !['water', 'bunker', 'green'].includes(s) && Math.hypot(u, v) < .3) return p;
   }
   return { x:from.x, z:from.z };
 };
 const worth = (hole, p, D = dist(p, hole.pin)) => { // rough count of strokes still needed
   const s = hole.surf(p.x, p.z);
   if (s === 'green') return 1 + G.smooth(.4, 11, D) * .95 + D * .012;
-  return 2.25 + D / 175 + ({ fairway:0, tee:0, fringe:-.1, semi:.05, rough:.25, deep:.5, woods:.7, path:.1, bunker:.4, shore:.6 }[s] || 0);
+  return 2.25 + D / 175 + ({ fairway:0, tee:0, fringe:-.1, semi:.05, rough:.25, deep:.5, woods:.7, path:.1, bunker:.4 }[s] || 0);
 };
 G.think = (...a) => { const g = G.ponder(...a); let r; while (!(r = g.next()).done); return r.value; };
 G.ponder = function* (hole, ball, wind, rnd, skill, me = G.RIVALS[0]) {  // a computer player's shot, worked out in small steps so the picture never waits

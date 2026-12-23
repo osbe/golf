@@ -1,4 +1,4 @@
-// Holes cut from one real, surveyed site (see nicklastorp.js, trummenas.js and carlskrona.js) instead of drawn as islands.
+// Holes cut from one real, surveyed site (see nicklastorp.js, trummenas.js and carlskrona.js).
 // Each hole turns the site so that play starts up the screen: x right, -z ahead of the tee.
 {
 const { clamp, lerp, smooth, noise } = G, i16 = s => new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
@@ -31,7 +31,7 @@ G.SURF.woods = { label:'Woods', e:.20, grab:.50, mu:.18, roll:3.8, drag:1.3, pow
 
 G.SiteHole = class extends G.Hole {
   init(n, opt = {}) {
-    const D = this.D = opt.site; open(D); const h = D.holes[n], key = G.TEES[opt.tee ?? 1][0], tee = h.tees[key]; this.site = true; this.n = n; this.par = h.par; this.name = opt.name; this.index = h.idx; this.spec = { trees:0 }; this.off = n * 5 + 3; this.teeCol = G.TEES[opt.tee ?? 1][2];
+    const D = this.D = opt.site; open(D); const h = D.holes[n], key = G.TEES[opt.tee ?? 1][0], tee = h.tees[key]; this.n = n; this.par = h.par; this.name = opt.name; this.index = h.idx; this.off = n * 5 + 3; this.teeCol = G.TEES[opt.tee ?? 1][2];
     const pair = f => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; }, mid = pair(D.green[h.green]).reduce((a, p, _, l) => [a[0] + p[0] / l.length, a[1] + p[1] / l.length], [0, 0]);
     const far = p => Math.hypot(p[0] - mid[0], p[1] - mid[1]), via = h.via.filter(p => far(p) < far(tee) - 40), a = via[0] || mid, turn = this.north = Math.atan2(a[0] - tee[0], a[1] - tee[1]), c = Math.cos(turn), s = Math.sin(turn);
     const loc = this.loc = (x, y) => [(x - tee[0]) * c - (y - tee[1]) * s, -((x - tee[0]) * s + (y - tee[1]) * c)]; this.world = (x, z) => [tee[0] + x * c - z * s, tee[1] - x * s - z * c];
@@ -63,7 +63,6 @@ G.SiteHole = class extends G.Hole {
   line() { const w = this.way.slice(0, -1); return [...w, this.pin ? [this.pin.x, this.pin.z] : this.way.at(-1)]; }
   cuts() { const D = this.D, mid = f => { let x = 0, y = 0; for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; } return [x * 2 / f.length, y * 2 / f.length]; };
     return D.holes.map((h, i) => i === this.n ? this.way : [h.tees.yellow, ...h.via, mid(D.green[h.green])].map(p => this.loc(p[0], p[1]))); }
-  landD() { return -99; }
   fwD(x, z) { return nearest(this.fair, x, z, 18); }
   greenD(x, z) { return nearest(this.greens, x, z, 12); }
   ownD(x, z) { return polyD(this.main, x, z); }
@@ -109,7 +108,8 @@ G.SiteHole = class extends G.Hole {
   }
 };
 G.COURSES = [
-  { name:'Eighteen Islands', holes:G.HOLES, menu:6, make:(n, s) => new G.Hole(n, s) },
-  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5], ['Carlskrona', G.CARLSKRONA, 14]].map(([name, site, menu]) => ({ name, real:true, holes:site.holes, menu, make:(n, s, tee) => new G.SiteHole(n, s, { tee, site, name }) })),
+  // Saved rounds know their course by its place in this list, so a course that is taken out leaves its name and pars here.
+  { name:'Eighteen Islands', gone:true, holes:[4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5].map(par => ({ par })) },
+  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5], ['Carlskrona', G.CARLSKRONA, 14]].map(([name, site, menu]) => ({ name, holes:site.holes, menu, make:(n, s, tee) => new G.SiteHole(n, s, { tee, site, name }) })),
 ];
 }

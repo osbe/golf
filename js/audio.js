@@ -15,7 +15,7 @@ A.start = () => {
 A.scene = s => { sc = s; };
 const breathe = () => {
   if (document.hidden) return; const t = ac.currentTime, w = Math.min(1, sc.wind / 9), gust = .55 + .45 * Math.sin(t * .55) * Math.sin(t * .23 + 1), swell = Math.max(0, Math.sin(t * .78 + Math.sin(t * .13) * 1.5)), set = (k, v) => amb[k].g.setTargetAtTime(v * 2, t, .35), late = sc.mood.t > .8 && !sc.mood.dull;
-  set('sea', sc.site ? 0 : .02 + .03 * swell); set('wash', sc.site ? 0 : .012 * swell ** 3); set('wind', (.008 + .1 * w) * gust); set('leaf', (.002 + .02 * w) * gust * (sc.site ? 1 : .5)); set('bug', late && sc.site ? .02 * (Math.sin(t * 2.1) > -.2 ? 1 : .15) : 0);
+  set('sea', sc.shore ? .008 + .012 * swell : 0); set('wash', sc.shore ? .006 * swell ** 3 : 0); set('wind', (.008 + .1 * w) * gust); set('leaf', (.002 + .02 * w) * gust); set('bug', late ? .02 * (Math.sin(t * 2.1) > -.2 ? 1 : .15) : 0);
   amb.wind.f.setTargetAtTime(260 + 260 * gust * (.4 + w), t, .4);
 };
 // Birds call from somewhere around you: v is how near.
@@ -32,7 +32,7 @@ const R = (a, b) => a + Math.random() * (b - a), CALLS = {
 };
 const call = () => {
   const m = sc.mood; if (A.on && !document.hidden && ac.state === 'running') {
-    const pool = sc.site ? m.t > .8 ? ['thrush', 'thrush', 'tit'] : m.mist > .4 ? ['cuckoo', 'thrush', 'finch', 'tit'] : m.dull ? ['crow', 'tit', 'crow'] : ['finch', 'tit', 'thrush', 'crow', 'cuckoo', 'finch'] : ['gull', 'gull', 'gull', m.dull ? 'gull' : 'finch'];
+    const pool = sc.shore && Math.random() < .4 ? ['gull'] : m.t > .8 ? ['thrush', 'thrush', 'tit'] : m.mist > .4 ? ['cuckoo', 'thrush', 'finch', 'tit'] : m.dull ? ['crow', 'tit', 'crow'] : ['finch', 'tit', 'thrush', 'crow', 'cuckoo', 'finch'];
     CALLS[pool[Math.random() * pool.length | 0]](R(.25, 1) ** 1.5);
   }
   setTimeout(call, R(2200, 8000) * (m.dull ? 1.8 : m.mist > .4 ? .7 : 1));
