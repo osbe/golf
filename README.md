@@ -66,6 +66,8 @@ Any player can be a person or one of the computer's six players. Play 18 holes, 
 
 **Games.** Strokes counts every shot. In **match play**, for two, each hole is won, lost or halved, and the match ends when the lead is larger than the holes left, for example 3 & 2. In **skins**, for two to four, you take a hole's skin by winning it outright, and a tied hole carries its skin over to the next. In both, a player who can no longer win or halve a hole picks up. Unfinished holes don't count in the statistics, but your matches and skins do.
 
+**Tournament.** One to four people against all six computer players, over one, two or four rounds of 18 holes. They play the same holes as you, with the same pins, wind and rules, while you play yours, so you never wait for their shots. The leaderboard follows along, and the Card button shows all of it. A tie for first goes to a sudden-death playoff on the 18th. You can stop at any time and resume later.
+
 **Computer players.** They choose their own shots, make their own mistakes, and are about equally good over a round. The level you pick decides how steady they all are.
 
 - Alva Lind: an all-rounder
@@ -122,6 +124,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
 - `js/rivals.js`: the computer's six players and what they are good at
 - `js/physics.js`: clubs, ball flight, bounce, roll, and the computer player
+- `js/field.js`: the computer's players in a tournament, played beside the game in a web worker
 - `js/book.js`: saved rounds and statistics
 - `js/scene.js`: land, sea, sky, light and mist, trees, birds and flag
 - `js/golfer.js`: the golfer and the swing
@@ -129,10 +132,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=31`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=32`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=31/?v=32/' index.html
+sed -i 's/?v=32/?v=33/' index.html
 ```
 
 To change the islands, edit `G.HOLES` at the top of `js/course.js`. The comment there explains each field.

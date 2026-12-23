@@ -26,18 +26,28 @@ B.connect = async () => { try { const [db, user] = await Promise.all([window.cla
 const put = (r, soon) => { all[r.id] = r; write(KEY, all); dirty.add(r.id); if (col) { if (soon) flush(); else wait ||= setTimeout(flush, 5000); } };
 B.id = () => now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 B.save = R => { R.id ||= B.id(); if (all[R.id]?.done || !R.players.some(p => p.strokes || p.scores.length)) return; put({ id:R.id, at:now(), open:clean(R) }); };
-B.finish = R => { R.id ||= B.id(); put({ id:R.id, at:now(), done:1, course:R.course || 0, tee:R.tee, level:R.level, mode:R.mode || 0, won:[...(R.won || [])], holes:[...R.holes], players:R.players.map(p => ({ name:p.name, cpu:!!p.cpu, scores:[...p.scores], log:clean(p.log || []) })) }, 1); };
+B.finish = R => { R.id ||= B.id(); put({ id:R.id, at:now(), done:1, course:R.course || 0, tee:R.tee, level:R.level, mode:R.mode || 0, won:[...(R.won || [])], holes:R.holes.slice(0, R.n), players:R.players.filter(p => !p.extra).map(p => ({ id:p.id, name:p.name, cpu:!!p.cpu, scores:p.scores.slice(0, R.n), log:clean((p.log || []).slice(0, R.n)) })),
+  ...(R.mode === 3 ? { n:R.n, i:R.n, champ:R.champ, po:clean(R.po || []), field:R.field.map(f => ({ name:f.name, rival:f.rival, scores:[...f.scores] })) } : {}) }, 1); };
 B.remove = id => put({ id, at:now(), gone:1 }, 1);
 const list = f => Object.values(all).filter(r => f(r) && !r.gone).sort((a, b) => b.at - a.at);
 B.open = () => list(r => r.open?.players); B.done = () => list(r => r.done);
 { const old = read('islands-round'); if (old?.players) { old.id ||= B.id(); all[old.id] ||= { id:old.id, at:now(), open:clean(old) }; write(KEY, all); } write('islands-round', null); }   // from before there was a book
 
-// ---- Games ---- round.mode: 0 strokes, 1 match play, 2 skins. round.won: for each hole played, the place in round.players of who won it, or -1.
+// ---- Games ---- round.mode: 0 strokes, 1 match play, 2 skins, 3 tournament. round.won: for each hole played, the place in round.players of who won it, or -1.
 B.winner = (r, i) => { const s = r.players.map(p => p.scores[i] ?? 99), m = Math.min(...s); return s.filter(v => v === m).length === 1 ? s.indexOf(m) : -1; };
 B.match = r => {                    // up: holes the first player leads by
   const won = r.won || [], up = won.reduce((a, w) => a + (w === 0) - (w === 1), 0), left = r.holes.length - won.length; return { up, left, over:!left || Math.abs(up) > left };
 };
 B.skins = r => { let pot = 1; const each = r.players.map(() => 0); for (const w of r.won || []) if (w < 0) pot++; else { each[w] += pot; pot = 1; } return { each, pot }; };   // pot: what the next hole is worth
+
+// A tournament: n holes, 18 to a round, then any playoff holes. field: the computer's players, who are not in round.players. champ: the winner's key. po: scores of each playoff hole.
+B.rounds = r => r.mode !== 3 ? [r] : Array.from({ length:Math.ceil(r.n / 18) }, (_, k) => k * 18).map(a => ({ ...r, mode:0, holes:r.holes.slice(a, Math.min(a + 18, r.n)), players:r.players.filter(p => !p.extra).map(p => ({ ...p, scores:p.scores.slice(a, Math.min(a + 18, r.n)), log:(p.log || []).slice(a, Math.min(a + 18, r.n)) })) }));
+B.board = (r, par, live) => {       // everyone in order. live: who in the field has finished the hole being played
+  const at = Math.min(r.i, r.n), row = (key, name, s, p, thru) => { let over = 0, today = 0; const day = Math.floor(Math.max(0, at - 1) / 18) * 18; for (let i = 0; i < thru; i++) if (s[i] != null) { over += s[i] - par(r, i); if (i >= day) today += s[i] - par(r, i); } return { key, name, p, over, today, thru, scores:s, tie:false, pos:0 }; };
+  const all = [...r.players.filter(p => !p.extra).map(p => row('p' + p.id, p.name, p.scores, p, at + (at < r.n && p.scores[at] != null ? 1 : 0))), ...r.field.map(f => row('f' + f.rival, f.name, f.scores, null, at + (at < r.n && live?.has(f.rival) && f.scores[at] != null ? 1 : 0)))];
+  all.sort((a, b) => (b.key === r.champ) - (a.key === r.champ) || a.over - b.over || !!b.p - !!a.p || b.thru - a.thru);
+  all.forEach((e, k) => { const q = all[k - 1], first = r.champ && k === 1; e.pos = q && !first && q.over === e.over ? q.pos : k + 1; }); for (const e of all) e.tie = all.filter(q => q.pos === e.pos).length > 1; return all;
+};
 
 // ---- Numbers ----
 // Each hole's log: p strokes from the green, f 1 or 0 for the fairway from the tee (par 4 and 5), g 1 on the green in par less two, x penalties, d length of the drive in metres.
