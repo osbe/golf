@@ -71,6 +71,7 @@ h1{margin:0;font-size:clamp(40px,7vw,52px);line-height:1;font-weight:700}
 #course{margin:14px 0}#tees{margin:0 0 14px}#tee button{padding:4px 2px}#credits{font-size:13px;color:var(--soft)}#credits a{color:#fff}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:6px}
 .row input,.row select,#pick select{height:44px;border:0;border-radius:3px;padding:0 12px;background:var(--tile);color:var(--ink);font:600 20px 'Barlow Condensed',sans-serif;width:100%}
+.row p{grid-column:1/-1;margin:-4px 0 2px;font-size:15px;line-height:1.3;color:var(--soft)}.row.cpu input{display:none}.row.cpu select{grid-column:1/-1}
 .row.off input{background:#2b5a48;color:var(--soft)}
 fieldset{border:0;padding:0;margin:14px 0 0}legend{padding:0;margin-bottom:4px;font-size:18px}
 .seg{display:flex;gap:4px;margin-bottom:6px}

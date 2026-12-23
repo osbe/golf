@@ -69,7 +69,7 @@ G.liePower = (club, surf) => {
 G.SNAP = -.18;
 G.tempo = p => { const dur = .95 - .1 * G.smooth(.7, 1, p) - .3 * G.clamp((p - 1) / .1), v = (p - G.SNAP) / dur; return { dur, v, rate:v / ((1 - G.SNAP) / .85) }; };
 // err: -1 early (hook) .. 1 late (slice). dir: heading in radians, 0 is up the hole.
-G.launch = ({ x, z, dir, club, power, err = 0, curve = 0, height = 0, surf = 'fairway', rnd = () => .5, hole }) => {
+G.launch = ({ x, z, dir, club, power, err = 0, curve = 0, height = 0, len = 1, surf = 'fairway', rnd = () => .5, hole }) => {
   const y = hole.hAt(x, z) + R, lie = G.SURF[surf], wob = () => (rnd() + rnd() + rnd() - 1.5) * 1.3;
   const s = { x, y, z, y0:y, t:0, mode:'air', wx:0, wy:0, wz:0, ev:[], dry:{ x, z }, x0:x, z0:z, putt:!!club.putter };
   if (club.putter) {
@@ -80,7 +80,7 @@ G.launch = ({ x, z, dir, club, power, err = 0, curve = 0, height = 0, surf = 'fa
   const over = club.touch ? 0 : Math.max(0, power - 1); let k = factor(G.shape(club, curve, height).tab, power * G.liePower(club, surf) * (1 + wob() * lie.var)) * (club.splash ? 1 : 1 - .04 * err * err), low = 0;
   if (club.splash) { k *= Math.sqrt(err < 0 ? 1 + .6 * err : 1 + .4 * err); low = Math.max(0, err) * .4; err *= .25; }   // too early digs in behind the ball: heavy, short. Too late takes no sand: thin, low and long
   err *= 1 + over * 7;
-  k *= PACE[height + 1]; const v = club.v * k, up = club.a * (club.splash ? 1 - low : surf === 'bunker' ? 1.12 : 1) * LOFT[height + 1], spin = club.spin * SPIN[height + 1] * lie.spin;
+  k *= PACE[height + 1]; if (!club.touch) k *= len; const v = club.v * k, up = club.a * (club.splash ? 1 - low : surf === 'bunker' ? 1.12 : 1) * LOFT[height + 1], spin = club.spin * SPIN[height + 1] * lie.spin;
   const a = dir + err * .075 + wob() * lie.var * .5 - (curve && shaped(club, curve, height, k, up, spin).turn);   // a draw or a fade starts beside the line and bends back to it
   s.vx = Math.sin(a) * Math.cos(up) * v; s.vz = -Math.cos(a) * Math.cos(up) * v; s.vy = Math.sin(up) * v;
   const w = spin * k, tilt = err * .42 + curve * BEND;   // tilted spin axis bends the flight
@@ -200,8 +200,8 @@ G.splashClub = (hole, ball, to, surf) => {
   for (const c of G.CLUBS) if (c.splash && c.range >= d * 1.12) { const q = G.chipPower(hole, ball, c, G.heading(ball, to), surf, to); if (q.p < .98 && q.left < 1.5 + d * .12) return c; }
   return null;
 };
-G.suggest = (hole, ball) => {       // sensible target and club for wherever the ball lies
-  const surf = hole.surf(ball.x, ball.z), D = dist(ball, hole.pin), far = G.pickClub(999, surf), reach = far.carry * G.liePower(far, surf);
+G.suggest = (hole, ball, far1 = 1) => {   // sensible target and club for wherever the ball lies. far1: how far the player hits it, against the usual
+  const surf = hole.surf(ball.x, ball.z), D = dist(ball, hole.pin), far = G.pickClub(999, surf), reach = far.carry * far1 * G.liePower(far, surf);
   let to = hole.pin;
   if (D > reach + 4 && surf !== 'green') {
     let best = -1; const L = hole.line();
@@ -211,7 +211,7 @@ G.suggest = (hole, ball) => {       // sensible target and club for wherever the
       const gain = D - dist(p, hole.pin); if (gain > best) { best = gain; to = p; }
     }
   }
-  return { dir:G.heading(ball, to), club:G.chipClub(hole, ball, to, surf) || G.splashClub(hole, ball, to, surf) || G.pickClub(dist(ball, to), surf), to };
+  return { dir:G.heading(ball, to), club:G.chipClub(hole, ball, to, surf) || G.splashClub(hole, ball, to, surf) || G.pickClub(dist(ball, to) / far1, surf), to };
 };
 G.drop = (hole, ball, from) => {    // nearest dry spot, no nearer the hole
   const D = dist(ball, hole.pin);
@@ -227,25 +227,28 @@ const worth = (hole, p, D = dist(p, hole.pin)) => { // rough count of strokes st
   return 2.25 + D / 175 + ({ fairway:0, tee:0, fringe:-.1, semi:.05, rough:.25, deep:.5, woods:.7, path:.1, bunker:.4, shore:.6 }[s] || 0);
 };
 G.think = (...a) => { const g = G.ponder(...a); let r; while (!(r = g.next()).done); return r.value; };
-G.ponder = function* (hole, ball, wind, rnd, skill) {  // a computer player's shot, worked out in small steps so the picture never waits
-  const surf = hole.surf(ball.x, ball.z), sug = G.suggest(hole, ball), D = dist(ball, hole.pin); let best = { v:99 };
-  const ideas = [], n = r => (r() + r() + r() - 1.5) * skill, wide = surf === 'green' ? .012 : .02;
-  const value = (o, r) => { const s = G.sim(G.launch({ ...ball, ...o, surf, hole, rnd:r }), hole, wind, r);
+G.ponder = function* (hole, ball, wind, rnd, skill, me = G.RIVALS[0]) {  // a computer player's shot, worked out in small steps so the picture never waits
+  const surf = hole.surf(ball.x, ball.z), len = me.len, carry = Math.pow(len, 1.4), sug = G.suggest(hole, ball, carry), D = dist(ball, hole.pin); let best = { v:99 };
+  const own = surf === 'green' ? me.putt : sug.club.touch || D < 45 ? me.short : me.long;
+  const ideas = [], n = r => (r() + r() + r() - 1.5) * skill * own, wide = surf === 'green' ? .012 : .02;
+  const value = (o, r) => { const s = G.sim(G.launch({ ...ball, ...o, len, surf, hole, rnd:r }), hole, wind, r);
     return s.mode === 'cup' ? 0 : s.mode === 'water' ? 1.3 + worth(hole, s.dry) : hole.oob(s.x, s.z) ? 2.2 + worth(hole, ball) : worth(hole, s); };
-  const attempt = (club, dir, power) => { const o = { club, dir, power }, v = value(o, G.rng(7)); ideas.push({ ...o, v }); if (v < best.v) best = ideas.at(-1); };
+  const attempt = (club, dir, power, curve = 0, height = 0) => { const o = { club, dir, power, curve, height }, v = value(o, G.rng(7)); ideas.push({ ...o, v }); if (v < best.v) best = ideas.at(-1); };
   if (surf === 'green') {
     const club = sug.club, a0 = G.heading(ball, hole.pin), p0 = (D + .35) / club.range;
     for (const k of [1, .85, 1.15, .7, 1.3, 1.5]) for (let i = -9; i <= 9; i++) yield attempt(club, a0 + i * Math.min(.03, .05 / Math.max(D, .5) + .012), Math.min(1, p0 * k));
   } else for (const di of [0, -1, 1]) {
     if (sug.club.touch && di > 0) continue; const c = sug.club.touch ? di ? G.CLUBS[12] : sug.club : G.CLUBS[G.clamp(sug.club.i + di, 0, 12)]; if (c.wood && surf === 'bunker') continue;
-    const need = dist(ball, sug.to) / (c.carry * G.liePower(c, surf));
+    const need = dist(ball, sug.to) / (c.carry * (c.touch ? 1 : carry) * G.liePower(c, surf));
     for (const a of [-.07, -.035, 0, .035, .07]) for (const k of c.touch ? [1.3, 1.15, 1, .87, .75] : [1, .93, .86, .78]) yield attempt(c, sug.dir + a, G.clamp(need * k, .04, 1));
   }
   if (surf !== 'green' && hole.treesAt(ball.x, ball.z).length && best.v > worth(hole, ball) - .75) {   // no way forward: look all round for a way out of the trees
-    for (const i of [3, 6, 9]) for (let a = -8; a <= 8; a++) for (const k of [.22, .4, .65]) yield attempt(G.CLUBS[i], sug.dir + a * .19, k);
+    for (const i of [3, 6, 9]) for (let a = -8; a <= 8; a++) for (const k of [.22, .4, .65]) yield attempt(G.CLUBS[i], sug.dir + a * .19, k, 0, i === 3 ? -1 : 0);   // the long iron low, under the branches
   }
+  if (surf !== 'green' && D > 60 && me.moves.length) for (const o of ideas.sort((a, b) => a.v - b.v).slice(0, 3)) if (!o.club.touch && !o.height) for (const [c, h] of me.moves) {   // the same shot, shaped
+    yield attempt(o.club, o.dir, G.clamp(o.power * o.club.carry / G.shape(o.club, c, h).carry, .04, 1), c, h); ideas.at(-1).v -= me.fond; }
   // Off the green, play the best few ideas again with human error and keep the one that holds up.
-  if (surf !== 'green') { best = { v:99 }; for (const o of ideas.sort((a, b) => a.v - b.v).slice(0, 6)) { let v = 0; for (let k = 0; k < 6; k++) { yield; const r = G.rng(k * 13 + 3); v += value({ club:o.club, dir:o.dir + n(r) * wide, power:G.clamp(o.power * (1 + n(r) * .06), .02, 1.05), err:n(r) * .45 * G.tempo(o.power).rate }, r) / 6; } if (v < best.v) best = { ...o, v }; } }
+  if (surf !== 'green') { best = { v:99 }; for (const o of ideas.sort((a, b) => a.v - b.v).slice(0, 6)) { let v = 0; for (let k = 0; k < 6; k++) { yield; const r = G.rng(k * 13 + 3), m = () => n(r) * me.care; v += value({ ...o, dir:o.dir + m() * wide, power:G.clamp(o.power * (1 + m() * .06), .02, 1.05), err:m() * .45 * G.tempo(o.power).rate }, r) / 6; } if (o.curve || o.height && me.moves.length) v -= me.fond; if (v < best.v) best = { ...o, v }; } }
   const power = G.clamp((best.power ?? .8) * (1 + n(rnd) * .06), .02, 1.05);
   return { ...best, club:best.club || sug.club, dir:(best.dir ?? sug.dir) + n(rnd) * wide, power, err:G.clamp(n(rnd) * .45 * G.tempo(power).rate, -1, 1) };
 };

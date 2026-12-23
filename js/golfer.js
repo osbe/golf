@@ -173,11 +173,13 @@ Go.init = () => {
   Go.club.add(Go.shaft, gr, ...Go.fists, ...Go.heads); Go.club.traverse(o => o.castShadow = true); g.add(Go.club); G.scene.sc.add(g);
   Go.dress(0);
 };
-Go.KIT = [['#e3e1da', '#2a3a5a', '#e3e1da', '#23406e', 1], ['#c22f35', '#d9cfb8', '#ffffff', '#f3ece0', 0], ['#2467a8', '#e9e6df', '#1b2e4a', '#e8f0f6', 2], ['#e0b11f', '#3a3d42', '#2b2b2b', '#2f3237', 3]]; // shirt, trousers, cap, trim, pattern
-const SKIN = ['#d9a07c', '#8d5b3f', '#e3b594', '#b47a55'], HAIR = ['#5a3b22', '#1a1412', '#b08a4e', '#2a1c14'];
+Go.KIT = [['#e3e1da', '#2a3a5a', '#e3e1da', '#23406e', 1], ['#c22f35', '#d9cfb8', '#ffffff', '#f3ece0', 0], ['#2467a8', '#e9e6df', '#1b2e4a', '#e8f0f6', 2], ['#e0b11f', '#3a3d42', '#2b2b2b', '#2f3237', 3],
+  ['#7fb7a4', '#e9e6df', '#ffffff', '#2f5d50', 1], ['#1d1f24', '#c8501e', '#1d1f24', '#f07b2e', 0], ['#dfe9f2', '#8fa3b8', '#dfe9f2', '#5b7c9c', 2], ['#c9a25e', '#5a4632', '#8a6b3f', '#6b4f2c', 3], ['#6b4a8c', '#e6e0ee', '#6b4a8c', '#d9c9ec', 1], ['#e85a8a', '#26365c', '#f4d35e', '#26365c', 2]]; // shirt, trousers, cap, trim, pattern
+// the first four are the players' own, the rest belong to the computer's players
+const SKIN = ['#d9a07c', '#8d5b3f', '#e3b594', '#b47a55', '#dca98a', '#c98f6b', '#efcdb4', '#9a6748', '#70452f', '#e0ab88'], HAIR = ['#5a3b22', '#1a1412', '#b08a4e', '#2a1c14', '#a5522a', '#2b1b12', '#e6d6ae', '#1a1412', '#120d0b', '#c06a2c'];
 Go.dress = n => {
-  n %= 4; const k = Go.KIT[n], c = [SKIN[n], k[0], k[1], '#dddcd8', k[2], '#e6e4de', '#33241b', HAIR[n], k[3], '#c9c6be'].map(Go.L); c.forEach((v, i) => Go.paint.uC.value[i].copy(v)); Go.paint.uPat.value = k[4];
-  Go.fists[0].material.color.copy(c[5]); Go.fists[1].material.color.copy(c[0]); Go.brim.material.color.copy(c[4]); Go.tail.material.color.copy(c[7]); Go.tail.visible = n === 2;
+  n %= Go.KIT.length; const k = Go.KIT[n], c = [SKIN[n], k[0], k[1], '#dddcd8', k[2], '#e6e4de', '#33241b', HAIR[n], k[3], '#c9c6be'].map(Go.L); c.forEach((v, i) => Go.paint.uC.value[i].copy(v)); Go.paint.uPat.value = k[4];
+  Go.fists[0].material.color.copy(c[5]); Go.fists[1].material.color.copy(c[0]); Go.brim.material.color.copy(c[4]); Go.tail.material.color.copy(c[7]); Go.tail.visible = [2, 4, 6, 8].includes(n);
 };
 Go.setClub = c => {
   Go.c = c; Go.len = c.len; Go.heads.forEach((h, i) => { h.visible = i === (c.putter ? 2 : c.wood ? 0 : 1); h.position.y = c.len; h.rotation.set(0, 0, 0); }); Go.shaft.scale.y = c.len;

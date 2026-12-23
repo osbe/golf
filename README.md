@@ -60,9 +60,18 @@ You can also tap three times instead of holding: start, power, snap.
 | Amateur | Yes | No |
 | Professional | Yes, tighter | Yes |
 
-Any player can be a person or the computer. Play 18 holes, either nine, or a single hole.
+Any player can be a person or one of the computer's six players. Play 18 holes, either nine, or a single hole.
 
 **Games.** Strokes counts every shot. In **match play**, for two, each hole is won, lost or halved, and the match ends when the lead is larger than the holes left, for example 3 & 2. In **skins**, for two to four, you take a hole's skin by winning it outright, and a tied hole carries its skin over to the next. In both, a player who can no longer win or halve a hole picks up. Unfinished holes don't count in the statistics, but your matches and skins do.
+
+**Computer players.** They choose their own shots, make their own mistakes, and are about equally good over a round. The level you pick decides how steady they all are.
+
+- Alva Lind: an all-rounder
+- Bruno Storm: very long, very wild, and likes to hit it high
+- Vera Frost: short and straight, nervous with the putter
+- Milo Sand: magic around the green
+- Iris Holm: holes the long putts
+- Otto Vinge: bends almost every shot and aims at every pin
 
 **Rounds and statistics** in the menu keeps every round. Unfinished rounds stay there until you resume or delete them, right down to the shot you were on, so you can have several going. Finished ones have their scorecard, and add to your best scores, average, fairways hit, greens in regulation, putts, longest drive, and the count of birdies, pars and so on. Choose the player, course and level to look at. Players are told apart by name, and the computer's rounds don't count. A fairway counts when your first shot on a par 4 or 5 ends on the fairway or green, and a green in regulation when you are on it with two strokes left for par.
 
@@ -109,6 +118,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/course.js`: the 18 holes as data, and how land, greens and bunkers are shaped
 - `js/site.js`: holes cut from a real site, and the list of courses
 - `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
+- `js/rivals.js`: the computer's six players and what they are good at
 - `js/physics.js`: clubs, ball flight, bounce, roll, and the computer player
 - `js/book.js`: saved rounds and statistics
 - `js/scene.js`: land, sea, sky, light and mist, trees, birds and flag
