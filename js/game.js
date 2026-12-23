@@ -106,11 +106,11 @@ const hud = () => {
   $('clubN').textContent = club.name; const small = club.putter || club.touch, lie = G.liePower(club, surf), r = small ? club.range * (club.touch ? lie : 1) : reach(); $('clubD').textContent = small ? near(r) + ' at full' + (club.touch && lie < .99 ? `, ${Math.round(lie * 100)}%` : '') : D(r) + (lie < .99 ? `, ${Math.round(lie * 100)}%` : ' carry');
   for (let i = 1; i < 5; i++) $('t' + i).textContent = small ? near(r * i / 4) : D(r * i / 4);
   const pin = club.touch ? (R.level === 0 ? G.chipPower(hole, P.ball, club, G.heading(P.ball, hole.pin), surf).p : 1) : small ? (d + clamp(up * 11, -d * .5, d) + .3) / r : d / r; $('mPin').hidden = !(R.level === 0 && pin < 1.08); $('mPin').style.bottom = pct(pin);
-  $('mSnap').hidden = $('tS').hidden = !!club.putter || R.level === 0; $('mSnap').style.bottom = pct(SN); $('mSnap').style.height = 2 * PURE * LEVELS[R.level][2] * ease() * G.tempo(1).v / 1.37 * 100 + '%'; $('mOver').hidden = small || R.level === 0;
+  $('mSnap').hidden = $('tS').hidden = !!club.putter || R.level === 0; $('mSnap').style.bottom = pct(SN); $('mOver').hidden = small || R.level === 0;
   $('meter').classList.toggle('sand', !!club.splash); $('tH').hidden = $('tT').hidden = !club.splash || R.level === 0; $('tS').textContent = club.splash ? 'Clean' : 'Snap';
 };
 const ease = () => club.touch ? 1.6 : 1 - .12 * (Math.abs(bend) + Math.abs(high));   // chips and splashes forgive more on the snap, shaped shots less
-const SN = G.SNAP, PURE = .17, pct = v => (v + .25) / 1.37 * 100 + '%';
+const SN = G.SNAP, LOW = .36, TALL = 1.12 + LOW, pct = v => (v + LOW) / TALL * 100 + '%';   // LOW: room under zero, enough to show a late snap
 let dir0 = 0;                       // where this shot started out facing
 const aimHud = () => {
   const from = R.level ? dir0 : G.heading(P.ball, hole.pin), off = Math.atan2(Math.sin(dir - from), Math.cos(dir - from)), a = Math.abs(off * 57.3); $('aimD').textContent = a < .1 ? R.level ? 'Straight' : 'At pin' : a.toFixed(1) + '° ' + (off < 0 ? 'left' : 'right');
@@ -293,7 +293,7 @@ $('card').addEventListener('close', () => { if (cardMode === 'next') begin(); el
 $('cardGo').onclick = () => $('card').close();
 
 // ---- Swing ----
-const mark = v => { $('meter').classList.toggle('over', (phase === 'back' ? v : phase === 'down' ? sw.power : 0) > 1 && !$('mOver').hidden); $('mMark').style.bottom = pct(v); $('mFill').style.height = Math.max(0, v) / 1.37 * 100 + '%'; };
+const mark = v => { if (phase !== 'flight') $('meter').classList.remove('pure'); $('meter').classList.toggle('over', (phase === 'back' ? v : phase === 'down' ? sw.power : 0) > 1 && !$('mOver').hidden); $('mMark').style.bottom = pct(v); $('mFill').style.height = Math.max(0, v) / TALL * 100 + '%'; };
 const meterSet = v => { $('mSet').hidden = v == null; if (v != null) $('mSet').style.bottom = pct(v); };
 const press = () => { if (phase === 'replay') return cut();
   G.audio.start();
@@ -310,10 +310,10 @@ const strike0 = () => { const p = clamp(powerAt(t), .01, 1.1); sw = { power:p, .
 let grow = 0; const motion = t => ({ t, u:Math.min(1.08, sw.power), v:grow, dur:sw.dur, rate:sw.rate });
 const tempo = p => club.putter ? { dur:.3 + .25 * p, rate:1, win:1 } : (q => ({ dur:q.dur, rate:q.rate, win:LEVELS[R.level][2] * ease() / Math.max(.3, q.rate) }))(G.tempo(club.touch ? Math.min(1, p) : p));   // win: seconds from pure to the worst miss
 const SEEN = .03;   // a frame is on the screen about this long after it is worked out
-const barAt = q => Math.max(-.25, lerp(sw.power, SN, q / sw.dur));
+const barAt = q => Math.max(-LOW + .02, lerp(sw.power, SN, q / sw.dur));
 const snapErr = () => { // judge the tap against the bar as the player saw it, and leave the bar there
-  const q = Math.max(0, t + (G.debug.manual ? 0 : Math.min(.05, (performance.now() - clock) / 1000) - SEEN)), e = (q - sw.dur) / sw.win; mark(sw.at = barAt(q));
-  return Math.abs(e) < PURE + .03 ? 0 : clamp(e - Math.sign(e) * PURE, -1, 1); };   // touching the yellow counts
+  const q = Math.max(0, t + (G.debug.manual ? 0 : Math.min(.05, (performance.now() - clock) / 1000) - SEEN)), e = (q - sw.dur) / sw.win, hair = Math.max(.018, Math.min(.13 * sw.win, .03 * sw.dur / (sw.power - SN)));   // seconds that still count as pure: at least 18 ms, but never so much that it looks off the line
+  const err = G.miss(e, hair / sw.win, G.missCost(club, surf)); mark(sw.at = err ? barAt(q) : SN); return err; };
 const strikeNoise = (power, err) => {
   const a = G.audio, v = club.chip ? .15 + .25 * power : club.splash ? .5 + .4 * power : clamp(.35 + power * .7);
   if (club.putter) a.play('putt', power); else if (surf === 'bunker') { a.play('sand', v); S.burst({ ...st, fx:Math.sin(dir) * 2, fz:-Math.cos(dir) * 2 }, 'sand', club.splash ? 1.1 + .7 * power - .5 * Math.max(0, err) : 1.1); } else { a.play(club.wood ? 'wood' : 'iron', v); if (!club.wood && !club.chip && surf !== 'tee' || surf === 'deep') S.burst({ ...st, fx:Math.sin(dir) * 3 * power, fz:-Math.cos(dir) * 3 * power }, 'turf', .8 * power + .2); if (!club.wood && !club.chip && surf !== 'tee') S.divot(st, dir, power); }
@@ -322,8 +322,8 @@ const hit = () => {
   thru = Math.max(0, t - sw.dur);   // a late tap must not start the follow-through again
   const power = sw.power, err = sw.err ?? 1, rnd = R.level === 0 && !P.cpu ? () => .5 : Math.random;
   startShot(); st = G.launch({ ...P.ball, dir, club, power, err, curve:bend, height:high, len:P.cpu ? G.RIVALS[P.rival || 0].len : 1, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.drive = surf === 'tee' && hole.par > 3; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); cam.l0 = cam.l.clone(); cam.go = 0; S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
-  if (!club.putter) feel('swing', err); S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
-  if (R.level && !P.cpu && !club.putter) { const e = err, over = power > 1 && !club.touch; toast(club.splash ? e === 0 ? 'Clean splash' : (Math.abs(e) < .35 ? 'Slightly ' : '') + (e < 0 ? 'heavy' : 'thin') : (e === 0 ? over ? 'Crushed it!' : 'Pure' + (bend || high ? ' ' + shapeName(bend, high).toLowerCase() + (bend ? '' : ' shot') : '') : (over ? 'Overswung, ' : '') + (Math.abs(e) < .35 ? over ? 'slight ' : 'Slight ' : '') + (e < 0 ? 'hook' : 'slice')).replace(/^./, c => c.toUpperCase()), 0, 1300); }
+  if (!club.putter) feel('swing', Math.abs(err) < .07 ? 0 : err); S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
+  if (R.level && !P.cpu && !club.putter) { const e = err, over = power > 1 && !club.touch, nigh = Math.abs(e) < .07, why = Math.abs(e) < .12 || over ? '' : !club.splash && G.missCost(club, surf) > 1.12 && surf !== 'tee' ? ', ' + G.SURF[surf].label.toLowerCase() : bend || high ? ', shaped shot' : ''; $('meter').classList.toggle('pure', !e); toast(nigh && e ? over ? 'Big hit, a touch ' + (e < 0 ? 'early' : 'late') : 'A touch ' + (e < 0 ? 'early' : 'late') : club.splash ? e === 0 ? 'Clean splash' : (Math.abs(e) < .35 ? 'Slightly ' : '') + (e < 0 ? 'heavy' : 'thin') : (e === 0 ? over ? 'Crushed it!' : 'Pure' + (bend || high ? ' ' + shapeName(bend, high).toLowerCase() + (bend ? '' : ' shot') : '') : (over ? 'Overswung, ' : '') + (Math.abs(e) < .35 ? over ? 'slight ' : 'Slight ' : '') + (e < 0 ? 'hook' : 'slice') + why).replace(/^./, c => c.toUpperCase()), 0, 1500); }
   $('hint').textContent = '';
 };
 let thru = 0;
@@ -391,10 +391,10 @@ const update = dt => {
     const real = Go.real(sw.dur, sw.rate), q = clamp((t - (sw.dur - real)) / real);
     if (w < 1) swingTo('down', motion(t)); else { sw.done = true; Go.move('thru', motion(t - sw.dur)); }
     if (!sw.wh && q > .5 && !club.putter) { sw.wh = 1; G.audio.play('whoosh', club.chip ? .15 : clamp(sw.power + .2)); }
-    if (w >= 1 && (sw.err != null || t > sw.dur + Math.min(sw.win, .4))) { if (sw.err == null) sw.err = snapErr(); hit(); }
+    if (w >= 1 && (sw.err != null || t > sw.dur + Math.min(sw.win, .4))) { if (sw.err == null) sw.err = Math.max(.35, snapErr()); hit(); }
   } else if (phase === 'replay') { runReplay(dt); const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 2); }
   else if (phase === 'flight' || phase === 'rest') {
-    thru += dt; Go.move('thru', motion(thru));
+    thru += dt; Go.move('thru', motion(thru)); body.classList.toggle('struck', phase === 'flight' && thru < 1.2 && !P.cpu && !!R.level && !club.putter);   // long enough to see where the snap was
     if (phase === 'flight') {
       acc += dt * (held && t > .8 ? 4 : 1); const h = 1 / 240;
       while (acc > h && (st.mode === 'air' || st.mode === 'roll')) { G.step(st, h, hole, wind, Math.random, R.level === 0); acc -= h; if (++shot.n % 4 === 0) shot.f.push(st.x, st.y, st.z); if (st.t * 240 % (st.putt ? 12 : 4) < 1 && S.path.length < 690) S.path.push({ x:st.x, y:st.y, z:st.z }); }

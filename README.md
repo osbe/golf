@@ -25,11 +25,13 @@ Then open http://localhost:8000. three.js and the fonts load from the web, so yo
 1. **Aim** with the left and right arrows, or drag the view. An arrow on the grass shows the direction, but not where the ball will land.
 2. **Pick a club** with the up and down arrows. The distance shown is the carry from your lie.
 3. **Hold** Space or the Swing button for the backswing, and **let go** at the power you want.
-4. **Tap** again as the marker crosses the yellow line. Early hooks, late slices. Putts and Novice shots have no snap.
+4. **Tap** again as the marker crosses the yellow line. The closer to the line, the straighter the ball: early hooks, late slices. Putts and Novice shots have no snap.
 
 How far you swing sets the tempo. A short backswing comes down slowly, so the snap is easy. Swing past full, into the red, for up to 10% more length: the club comes down fast, the snap is hard to time, and a miss bends more. Novice has no red area, as there is no snap to risk.
 
-**Shape the shot** with the Shape button, or A and D for a draw (bends left) or a fade (bends right), and W and S for a higher or lower ball. A bent shot starts beside your line and comes back to it, so aim where you want it to land: a driver swings about 8 metres wide on the way. Low shots fly under branches and wind and roll more, high shots stop faster. All of them have a smaller snap area. Every shot starts out straight, and chips, splashes and putts can't be shaped.
+What a miss costs also depends on the shot. The same small miss bends more with a driver or from heavy rough than with a wedge from the fairway. The marker stays where you tapped for a moment, so you can see if you were early or late.
+
+**Shape the shot** with the Shape button, or A and D for a draw (bends left) or a fade (bends right), and W and S for a higher or lower ball. A bent shot starts beside your line and comes back to it, so aim where you want it to land: a driver swings about 8 metres wide on the way. Low shots fly under branches and wind and roll more, high shots stop faster. All of them are harder to time. Every shot starts out straight, and chips, splashes and putts can't be shaped.
 
 **Distances.** Enlarge the map and tap any spot on it to see how far it is from your ball.
 
@@ -143,10 +145,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=43`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=44`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=43/?v=44/' index.html
+sed -i 's/?v=44/?v=45/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.

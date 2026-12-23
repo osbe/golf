@@ -68,6 +68,11 @@ G.liePower = (club, surf) => {
 // Tempo: a short backswing comes down slowly, a swing past full comes down in a rush.
 // The marker falls from the power to the snap line in dur seconds; rate is its speed, 1 at exactly full power.
 G.SNAP = -.18;
+// How much a mistimed snap costs with this club from this lie. 1 is a middle iron from the fairway.
+const TANGLE = { tee:.95, semi:1.06, rough:1.2, deep:1.45, bunker:1.25 };
+G.missCost = (club, surf) => (club.touch ? 1 : club.i === 0 ? 1.15 : club.wood ? 1.08 : G.lerp(1.04, .82, G.clamp((club.i - 3) / (LAST - 3)))) * (club.splash ? 1 : TANGLE[surf] || 1);
+// off: how far from the line the tap came, as a share of the time that makes the worst miss. A hair either side is pure, and from there it grows smoothly.
+G.miss = (off, hair, cost) => Math.sign(off) * G.clamp(Math.max(0, (Math.abs(off) - hair) / (1.17 - hair)) ** 1.2 * cost);
 G.tempo = p => { const dur = .95 - .1 * G.smooth(.7, 1, p) - .3 * G.clamp((p - 1) / .1), v = (p - G.SNAP) / dur; return { dur, v, rate:v / ((1 - G.SNAP) / .85) }; };
 // err: -1 early (hook) .. 1 late (slice). dir: heading in radians, 0 is up the hole.
 G.launch = ({ x, z, dir, club, power, err = 0, curve = 0, height = 0, len = 1, surf = 'fairway', rnd = () => .5, hole }) => {

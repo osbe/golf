@@ -52,14 +52,14 @@ body.wait .step,body.wait #swing,body.wait #bShape{opacity:.45}body.wait .step b
 
 #meter{position:absolute;right:68px;bottom:14px;width:30px;height:min(46vh,360px);background:var(--deep);border:3px solid var(--board);border-radius:4px;box-shadow:0 2px 10px #0005}
 #meter i{position:absolute;left:0;right:0}
-#mFill{bottom:18.25%;height:0;background:linear-gradient(#fff,#cfe0d2)}
-#mOver{top:0;bottom:calc(1.25/1.37*100%);background:var(--red,#d3122e);opacity:.75}#meter.over #mFill{background:#d3122e}#meter.over{border-color:#d3122e}
-#mSnap{background:var(--yellow);opacity:.95;transform:translateY(50%)}
+#mFill{bottom:calc(.36/1.48*100%);height:0;background:linear-gradient(#fff,#cfe0d2)}
+#mOver{top:0;bottom:calc(1.36/1.48*100%);background:var(--red,#d3122e);opacity:.75}#meter.over #mFill{background:#d3122e}#meter.over{border-color:#d3122e}
+#mSnap{background:var(--yellow);left:-9px!important;right:-9px!important;height:3px;z-index:1;transform:translateY(50%)}#meter.pure #mSnap{background:#fff;box-shadow:0 0 10px 3px var(--yellow)}
 #meter.sand{border-color:#b39a62;background:#5c4d2c}#meter.sand #mFill{background:linear-gradient(#f3e6c2,#d9c48c)}#meter.sand #tH,#meter.sand #tT{color:#f3e6c2;font-size:14px}
 #mSet,#mMark,#mPin{height:4px;transform:translateY(50%)}
 #mSet{background:var(--red)}#mMark{background:var(--red);left:-7px!important;right:-7px!important;height:5px}
 #mPin{background:#49a3ff;left:-7px!important}
-#meter span{position:absolute;left:36px;bottom:calc((var(--p) + .25)/1.37*100%);transform:translateY(50%);color:#fff;font-size:16px;line-height:1;text-shadow:0 1px 3px #000,0 0 6px #0008;white-space:nowrap}
+#meter span{position:absolute;left:36px;bottom:calc((var(--p) + .36)/1.48*100%);transform:translateY(50%);color:#fff;font-size:16px;line-height:1;text-shadow:0 1px 3px #000,0 0 6px #0008;white-space:nowrap}
 #carry{position:absolute;width:0;height:0}#carry div{position:absolute;bottom:6px;left:0;transform:translateX(-50%);color:#fff;text-align:center;white-space:nowrap;text-shadow:0 1px 4px #000,0 0 10px #000a}#carry strong{display:block;font-size:34px;line-height:1}#carry span{display:block;font-size:16px;line-height:1.1}
 #toast{position:absolute;left:50%;top:21%;transform:translate(-50%,-8px);margin:0;padding:8px 20px;background:var(--tile);color:var(--ink);border-radius:3px;box-shadow:0 3px 16px #0006;font:600 28px/1.15 'Barlow Condensed',sans-serif;text-align:center;opacity:0;transition:.25s;max-width:min(88vw,560px)}
 #toast.on{opacity:1;transform:translate(-50%,0)}#toast.red{background:var(--red);color:#fff}
@@ -138,13 +138,13 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
   #shapes{right:0;left:auto;grid-template-columns:auto repeat(3,54px)}#deck:has(#shapes:not([hidden])) #aimBox{display:none!important}
   /* the meter stays slim and quiet until the swing starts */
   #meter{right:14px;bottom:148px;width:14px;height:min(26vh,200px);opacity:.75;border-width:2px}#deck:has(#shapes:not([hidden]))~#meter,#deck:has(#shapes:not([hidden]))~#hint{visibility:hidden}#meter span{display:none}#mMark{left:-4px!important;right:-4px!important}
-  body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #meter{width:32px;right:70px;height:min(40vh,320px);opacity:1;border-width:3px}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #meter span{display:block}
+  body:is([data-phase=ready],[data-phase=back],[data-phase=down],.struck) #meter{width:32px;right:70px;height:min(40vh,320px);opacity:1;border-width:3px}body:is([data-phase=ready],[data-phase=back],[data-phase=down],.struck) #meter span{display:block}
   #toast{width:max-content}
   #hint{left:14px;right:44px;width:auto;bottom:150px;transform:none;font-size:15px;line-height:1.35}#deck:has(#aimBox.open)~#hint{bottom:206px}
   /* swinging, watching, waiting: clear the view */
   body:is([data-phase=ready],[data-phase=back],[data-phase=down]) :is(#clubBox,#bShape,#aimBox,.ph,#tools,#wind,#plaque,#who){display:none!important}
   body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #hud #deck{background:none;box-shadow:none}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #swing{min-height:84px}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #pinBox{padding-left:10px}
-  body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) :is(#deck,#meter,.ph,#tools,#wind){display:none!important}body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) #pinBox{padding-left:10px}
+  body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) :is(#deck,.ph,#tools,#wind){display:none!important}body:is([data-phase=flight],[data-phase=rest],[data-phase=go]):not(.struck) #meter{display:none!important}body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) #pinBox{padding-left:10px}
   #hud #bTv{bottom:24px}
   body.wait :is(#deck,#meter){display:none!important}
   body.intro :is(.ph,#pinBox,#wind){display:none!important}body.intro #hint{bottom:24px;right:14px;text-align:center}
@@ -154,7 +154,7 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
 @media(max-height:560px) and (min-width:600px){
   body.menu #menu{align-items:center}#setup{width:min(800px,100%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:16px 18px}#setup #opts{margin-top:0}#splash strong{font-size:48px}
   #hud #deck{left:auto;right:64px;transform:none;grid-template-columns:200px 84px 130px;width:auto}#swing{grid-column:auto}[data-small] #clubBox{grid-column:1/3}
-  body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #hud #deck{grid-template-columns:200px}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #meter{right:334px;height:66vh}
+  body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #hud #deck{grid-template-columns:200px}body:is([data-phase=ready],[data-phase=back],[data-phase=down],.struck) #meter{right:334px;height:66vh}
   #meter{bottom:14px;height:44vh}#hint{bottom:14px;right:auto;width:34vw}#deck:has(#aimBox.open)~#hint{bottom:14px}#map.big{height:92vh;top:4vh}
 }
 @media(max-width:480px){
