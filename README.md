@@ -70,6 +70,10 @@ Any player can be a person or one of the computer's six players. Play 18 holes, 
 
 **Tournament.** One to four people against all six computer players, over one, two or four rounds of 18 holes. They play the same holes as you, with the same pins, wind and rules, while you play yours, so you never wait for their shots. The leaderboard follows along, and the Card button shows all of it. A tie for first goes to a sudden-death playoff on the 18th. You can stop at any time and resume later.
 
+A gallery follows the tournament from behind ropes by the tee, along the fairway and round the green, and it grows towards the last hole. They clap for good shots, cheer when a birdie drops and groan when a short putt stays out. If your ball ends up among them, they step aside.
+
+![The gallery opens a lane for a shot to the green](docs/gallery.jpg)
+
 **Computer players.** They choose their own shots, make their own mistakes, and are about equally good over a round. The level you pick decides how steady they all are.
 
 - Alva Lind: an all-rounder
@@ -136,6 +140,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/carlskrona.js`: the Carlskrona data, built the same way
 - `js/rivals.js`: the computer's six players and what they are good at
 - `js/physics.js`: clubs, ball flight, bounce, roll, and the computer player
+- `js/crowd.js`: the gallery at a tournament: where people stand, and what they do
 - `js/field.js`: the computer's players in a tournament, played beside the game in a web worker
 - `js/book.js`: saved rounds and statistics
 - `js/replay.js`: which cameras a replay uses, and where they stand
@@ -145,10 +150,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=47`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=48`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=47/?v=48/' index.html
+sed -i 's/?v=48/?v=49/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.

@@ -40,6 +40,11 @@ const call = () => {
 A.toggle = () => { A.on = !A.on; if (out) out.gain.value = A.on ? .8 : 0; return A.on; };
 const tone = (f, len, v, type = 'sine', at = 0, to = f) => { if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); };
 const hiss = (f, q, len, v, at = 0, to = f, type = 'bandpass', rise = .004) => { if (!ac) return; const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + rise); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(b).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + len); };
+// Many voices on one vowel, each at its own pitch, gliding from up to down times that pitch.
+const crowd = (vowel, v, at, len, up, down) => { if (!ac) return; const t = ac.currentTime + at, mix = ac.createGain(); mix.gain.value = (vowel === 'o' ? 1.1 : .75) * v;
+  for (const [f, q, g] of vowel === 'a' ? [[760, 5, 1], [1200, 7, .6], [2600, 8, .18]] : [[430, 5, 1], [780, 7, .5], [2400, 9, .06]]) { const b = ac.createBiquadFilter(), k = ac.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; k.gain.value = g; mix.connect(b).connect(k).connect(out); }
+  for (let i = 0; i < 8 + 10 * v; i++) { const o = ac.createOscillator(), g = ac.createGain(), f = i % 3 ? R(105, 175) : R(200, 290), s = t + Math.random() * .22, l = len * R(.7, 1.1); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, s); o.frequency.linearRampToValueAtTime(f * up, s + l * .25); o.frequency.linearRampToValueAtTime(f * down, s + l); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(R(.03, .07), s + .12); g.gain.setTargetAtTime(0, s + l * .5, l * .2); o.connect(g).connect(mix); o.start(s); o.stop(s + l * 1.6); }
+  setTimeout(() => mix.disconnect(), (at + len * 2 + .6) * 1000); };
 A.play = (n, v = 1) => { if (!ac || !A.on) return; ({
   whoosh:() => hiss(500, 1.2, .32, .22 * v, 0, 1900, 'bandpass', .2),
   wood:() => { tone(1500, .09, .4 * v, 'triangle', 0, 820); hiss(2600, .8, .07, .8 * v); tone(3900, .16, .05 * v); },
@@ -49,6 +54,8 @@ A.play = (n, v = 1) => { if (!ac || !A.on) return; ({
   thud:() => { tone(85, .07, .22 * v, 'sine', 0, 50); hiss(1500, .5, .16, .3 * v, 0, 500); }, knock:() => { tone(900, .04, .3 * v, 'triangle', 0, 500); hiss(3000, 1, .03, .3 * v); },
   splash:() => { hiss(900, .5, .8, .7, 0, 350); hiss(2600, .6, .5, .3, .05); }, leaves:() => hiss(3600, .6, .28, .3), trunk:() => { tone(420, .1, .5, 'triangle', 0, 200); hiss(900, 2, .05, .5); }, pin:() => { tone(2100, .35, .2); tone(3170, .25, .1); },
   cup:() => { [0, .07, .12, .155].forEach((t, i) => { tone(620 - i * 40, .07, .4 / (i + 1), 'triangle', t, 420); hiss(1500, 2, .03, .3 / (i + 1), t); }); },
-  clap:() => { for (let i = 0; i < 90 * v; i++) hiss(1100 + Math.random() * 1300, 1.2, .035, .05 + Math.random() * .1, .25 + Math.random() ** 1.4 * 2.6); }, tick:() => tone(900, .03, .06, 'square'),
+  clap:() => { for (let i = 0; i < 90 * v; i++) hiss(1100 + Math.random() * 1300, 1.2, .035, .05 + Math.random() * .1, .25 + Math.random() ** 1.4 * 2.6); }, claps:() => { const l = 1.2 + 2 * v; for (let i = 0; i < 40 + 190 * v; i++) hiss(900 + Math.random() * 1700, 1.1, .03 + Math.random() * .02, (.055 + Math.random() * .14) * (.5 + v), .12 + Math.random() ** 1.5 * l); hiss(1500, .5, l, .05 * v, .15, 1200, 'bandpass', .3); },
+  cheer:() => { A.play('claps', v); crowd('a', v, .12, 1.5 + v, 1.16, .95); hiss(1300, .7, 1.6 + v, .22 * v, .1, 900, 'bandpass', .35); for (let i = 0; i < 4 * v; i++) { const at = .5 + Math.random() * 1.4; tone(R(900, 1300), .22, .025 * v, 'triangle', at, R(1500, 2100)); } },
+  oh:() => crowd('o', v, .1, 1.25, 1.06, .74), tick:() => tone(900, .03, .06, 'square'),
 }[n] || (() => {}))(); };
 }

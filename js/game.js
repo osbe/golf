@@ -149,7 +149,7 @@ const scape = () => G.audio.scene({ shore:hole.ponds.some(p => p.sea), wind:Math
 const seed = () => R.seed + 977 * (R.mode === 3 ? Math.floor(R.i / 18) : 0);   // each round of a tournament has its own pins and wind
 const loadHole = n => G.finish(loading(n));
 const part = function* (work, a, b) { for (const v of work) yield v && a + (b - a) * v; };      // work reports how far it has come, 0 to 1
-const loading = function* (n) { const h = course().make(n, R ? seed() : 3, R ? R.tee : set.tee, true); yield* part(h.work, 0, .1); h.course = course(); yield* part(S.loading(h, n / 17, set.sky, R ? seed() : 3), .1, .9); hole = h; scape(); yield* part(drawBase(), .9, 1); lastHole = R ? -1 : n + 100 * set.course; S.path = []; };
+const loading = function* (n) { const h = course().make(n, R ? seed() : 3, R ? R.tee : set.tee, true); h.crowd = R?.mode === 3 ? Math.min(1, .5 + .5 * R.i / (R.n - 1)) : 0; yield* part(h.work, 0, .1); h.course = course(); yield* part(S.loading(h, n / 17, set.sky, R ? seed() : 3), .1, .9); hole = h; scape(); yield* part(drawBase(), .9, 1); lastHole = R ? -1 : n + 100 * set.course; S.path = []; };
 const windFor = (n, sd = seed()) => { const r = G.rng(sd * 13 + n * 7), a = r() * 6.283, v = R.level === 2 ? 1 + r() * r() * 9 + r() * 2 : 0; return { x:Math.sin(a) * v, z:Math.cos(a) * v }; };
 const begin = resume => {
   body.className = 'intro'; phase = 'load'; P = null; hud0();
@@ -178,18 +178,21 @@ const turn = () => {
   if (R.players.length > 1) toast(`${P.name} to play`, 0, 1500);
   P.plan = null; mind = P.cpu ? G.ponder(hole, P.ball, wind, Math.random, SKILL[R.level], G.RIVALS[P.rival || 0]) : null;
 };
+const fans = (kind, v, else_) => { if (!G.crowd.on) { if (else_) G.audio.play('clap', else_); return; } shot.fans = [kind, v, st.x, st.z]; G.crowd.react(kind, v, st.x, st.z); };   // the gallery at a tournament, or a few hands clapping
+const openLane = dt => { if (!P || !G.crowd.on) return; if (phase === 'flight' && st.off && st.t > .6) { G.crowd.react('clap', st.off, P.ball.x, P.ball.z); st.off = 0; }
+  const fly = phase === 'flight' && st.mode === 'air' && !st.putt, on = phase === 'flight' || phase === 'rest', b = on ? st : P.ball; G.crowd.lane(fly ? null : { x:b.x, z:b.z, dir:on ? G.heading(b, hole.pin) : dir }, dt); };
 const result = () => {
   wrapShot();
   const b = { x:st.x, z:st.z }, was = P.ball, L = (P.log ||= [])[R.i] ||= { p:0, g:0, x:0 }, drive = !P.strokes && hole.par > 3; P.strokes++; if (surf === 'green') L.p++; if (drive) L.f = 0;
   { const s = st.mode === 'cup' ? 'green' : st.mode === 'water' || hole.oob(b.x, b.z) ? null : hole.surf(b.x, b.z); if (!s) L.x++; else { if (s === 'green' && P.strokes <= hole.par - 2) L.g = 1; if (drive) { L.d = +dist(was, b).toFixed(1); if (s === 'fairway' || s === 'green' || s === 'fringe') L.f = 1; } } }
   if (st.mode === 'cup') {
     P.holed = true; P.scores[R.i] = P.last = P.strokes; const n = P.strokes - hole.par, w = P.strokes === 1 ? 'Hole in one!' : n <= -3 ? 'Albatross!' : ['Eagle!', 'Birdie!', 'Par', 'Bogey', 'Double bogey'][n + 2] || `${P.strokes} strokes`;
-    toast(w, n < 0, 3000); if (n <= 0) G.audio.play('clap', n < 0 ? 1.4 : .6); P.ball = { x:hole.pin.x, z:hole.pin.z };
+    toast(w, n < 0, 3000); { const wow = n < 0 || shot.from > 7; if (n <= 0 || wow) fans(wow ? 'cheer' : 'clap', n < -1 || P.strokes === 1 ? 1 : wow ? .85 : .6, n < 0 ? 1.4 : n ? 0 : .6); else fans('clap', .3); } P.ball = { x:hole.pin.x, z:hole.pin.z };
   } else if (st.mode === 'water') { P.strokes++; P.ball = G.drop(hole, st.dry, was); toast('In the water. One stroke penalty', 1, 2600); }
   else if (hole.oob(b.x, b.z)) { P.strokes++; P.ball = { ...was }; toast('Out of bounds. Play again with a penalty stroke', 1, 2800); }
   else {
     P.ball = b; const s = hole.surf(b.x, b.z), d = dist(b, hole.pin);
-    toast(st.putt ? `${near(d)} left` : `${D(dist(was, b))}, ${G.SURF[s].label.toLowerCase()}. ${near(d)} to the pin`); if (!st.putt && s === 'green' && d < 3) G.audio.play('clap', .7);
+    toast(st.putt ? `${near(d)} left` : `${D(dist(was, b))}, ${G.SURF[s].label.toLowerCase()}. ${near(d)} to the pin`); if (!st.putt && s === 'green' && d < 8) fans(d < 1 ? 'cheer' : 'clap', d < 3 ? .8 : .45, d < 3 ? .7 : 0); else if (st.putt && shot.from < 5) fans('oh', .6 + .3 * (shot.from < 2.5)); else if (st.putt && d < .7) fans('clap', .3);
   }
   if (!P.holed && P.strokes >= hole.par + 7) { P.holed = true; P.scores[R.i] = P.last = P.strokes; toast(`Picked up at ${P.strokes}`, 1); }
   if (st.mode === 'cup') { if (!st.putt || shot.from > 2.5 || P.strokes < hole.par) feel('yes', 1); } else if (st.mode === 'water' || hole.oob(b.x, b.z)) feel('oh', 1); else if (st.putt && shot.from < 3) feel('oh', .8);
@@ -251,7 +254,7 @@ const endTour = tries => {           // everyone has to be in before the board i
   const key = p => p.extra ? 'f' + p.rival : 'p' + p.id;
   if (left?.length === 1) R.champ = key(left[0]); else if (left && left.every(p => p.cpu)) { R.champ = key(left[Math.random() * left.length | 0]); }   // only computer players left: they settle it among themselves
   else if (left) R.holes.push(17);
-  hudScore(); if (R.champ) { best = ''; B.finish(R); if (R.champ[0] === 'p') G.audio.play('clap', 1.6); } else { R.fresh = true; save(); } card(R.champ ? 'over' : 'next');
+  hudScore(); if (R.champ) { best = ''; B.finish(R); if (R.champ[0] === 'p') { if (G.crowd.on) G.crowd.react('cheer', 1, hole.pin.x, hole.pin.z); else G.audio.play('clap', 1.6); } } else { R.fresh = true; save(); } card(R.champ ? 'over' : 'next');
 };
 const table = (r, now) => {          // the leaderboard as a table
   const all = B.board(r, parOf, now), at = Math.min(r.i, r.n), days = Math.floor(at / 18), mid = at % 18 || all.some(e => e.thru > at), sum = (e, k) => e.scores.slice(k * 18, k * 18 + 18).reduce((a, b) => a + b, 0), many = r.n > 18;
@@ -324,7 +327,7 @@ const hit = () => {
   thru = Math.max(0, t - sw.dur);   // a late tap must not start the follow-through again
   const power = sw.power, err = sw.err ?? 1, rnd = R.level === 0 && !P.cpu ? () => .5 : Math.random;
   startShot(); st = G.launch({ ...P.ball, dir, club, power, err, curve:bend, height:high, len:P.cpu ? G.RIVALS[P.rival || 0].len : 1, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.drive = surf === 'tee' && hole.par > 3; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); cam.l0 = cam.l.clone(); cam.go = 0; S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
-  if (!club.putter) feel('swing', Math.abs(err) < .07 ? 0 : err); S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
+  if (!club.putter) feel('swing', Math.abs(err) < .07 ? 0 : err); st.off = surf === 'tee' && (Math.abs(err) < .1 ? .75 : .35); S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
   if (R.level && !P.cpu && !club.putter) {   // only good strokes get a badge. The meter shows the others: how far off the line, and which way
     if (!err) toast(club.splash ? 'Clean splash' : power > 1 && !club.touch ? 'Crushed it!' : 'Pure' + (bend || high ? ' ' + shapeName(bend, high).toLowerCase() + (bend ? '' : ' shot') : ''), 0, 1300); else $('toast').className = '';
     const m = $('meter'), g = $('mGap').style, at = sw.at ?? SN; m.classList.toggle('pure', !err); m.classList.toggle('early', err < 0); m.classList.toggle('late', err > 0);
@@ -357,7 +360,7 @@ const runReplay = dt => {
   if (!r.hit) { r.hit = true; S.peg.visible = false; const was = [club, dir, surf, st]; club = G.CLUBS[s.club]; dir = s.dir; surf = s.surf; st = { x:s.f[0], y:s.f[1], z:s.f[2] }; strikeNoise(s.power, s.err); [club, dir, surf, st] = was; }
   Go.move('thru', { ...s.move, t:r.q }); const b = G.reel.at(s, r.q); S.setBall(b.x, b.y, b.z); S.focus = c.swing ? V(s.x, s.f[1], s.z) : null;
   const from = Math.max(0, Math.floor(c.a * 60)), to = Math.min(s.f.length / 3 - 1, Math.floor(r.q * 60)), step = Math.max(s.small ? 3 : 1, Math.ceil(to / 680)); S.path = []; for (let i = 0; i <= to; i += step) S.path.push({ x:s.f[i * 3], y:s.f[i * 3 + 1], z:s.f[i * 3 + 2] }); S.path.push(b);
-  while (r.ev < s.ev.length && s.ev[r.ev].q <= r.q) noise(s.ev[r.ev++]);
+  while (r.ev < s.ev.length && s.ev[r.ev].q <= r.q) { const e = s.ev[r.ev++]; noise(e); if (s.fans && (e.type === 'cup' || e.type === 'splash')) G.crowd.react(...s.fans); }
 };
 const filmReplay = dt => {
   const s = shot, r = reel, c = r.cuts[r.k], b = S.ball.position; cam.p.set(c.p.x, c.p.y, c.p.z); cam.tl.set(b.x, b.y, b.z);
@@ -372,7 +375,7 @@ $('bAgain').onclick = $('bTv').onclick = e => { e.currentTarget.blur(); replay()
 const next = () => { if (phase !== 'rest') return; phase = 'go'; turn(); };
 const events = () => { for (const e of st.ev.splice(0)) { shot.ev.push({ ...e, q:st.t }); if (!shot.land && (e.type === 'bounce' || e.type === 'splash' || e.type === 'leaves')) shot.land = st.t;
   if (e.type === 'bounce' && st.drive) { st.drive = false; carry = { x:e.x, y:e.y, z:e.z, t:0 }; $('carryD').textContent = D(Math.hypot(e.x - st.x0, e.z - st.z0)); }
-  if (e.type === 'pin') toast('Off the flagstick!'); if (e.type === 'lip') toast('Lipped out'); noise(e); } };
+  if (e.type === 'pin') toast('Off the flagstick!'); if (e.type === 'lip') toast('Lipped out'); noise(e); if (e.type === 'splash') fans('oh', .9); } };
 const noise = e => { const a = G.audio, s = hole.surf(e.x, e.z);
   if (e.type === 'bounce') { if (s === 'bunker') { a.play('sand', .5); S.burst(e, 'sand', .7); } else if (s === 'path') { if (e.v > .4) a.play('knock', clamp(e.v / 12)); } else if (s === 'rough' || s === 'deep' || s === 'woods') { if (e.v > .7) a.play('thud', clamp(e.v / 14)); } else if (e.v > .7) a.play('bounce', clamp(e.v / 18)); }
   else if (e.type === 'splash') { a.play('splash'); S.burst(e, 'water', 1.6); S.ball.visible = false; } else if (e.type === 'leaves') a.play('leaves'); else if (e.type === 'wood') a.play('trunk'); else if (e.type === 'pin') { a.play('pin'); } else if (e.type === 'cup') { a.play('cup'); S.ball.visible = false; } };
@@ -380,7 +383,7 @@ const noise = e => { const a = G.audio, s = hole.surf(e.x, e.z);
 const keys = {}; let aimV = 0;
 let clock = 0;
 const update = dt => {
-  t += dt; clock = performance.now(); if (R?.mode === 3 && due.length) fieldTick(dt);
+  t += dt; clock = performance.now(); openLane(dt); if (R?.mode === 3 && due.length) fieldTick(dt);
   if (phase === 'aim') {
     Go.pose('idle', 0, 0, t);
     const k = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);

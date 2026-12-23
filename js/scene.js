@@ -241,7 +241,7 @@ S.loading = function* (hole, t, sky = 0, seed = 3) {             // build the dr
   yield; S.landM = S.landM || landMaterial(); S.landU.uMask.value = mask; S.landU.uMow.value = mow; S.landU.uDepth.value = S.seaU.uDepth.value = depth; S.landU.uOrg.value.set(h.x0, h.z0); S.landU.uSize.value.set(h.w, h.d);
   const cut = .5 + h.n * .9; S.landU.uCut.value.set(Math.cos(cut), Math.sin(cut));
   S.land = new T.Mesh(g, S.landM); S.land.receiveShadow = true; sc.add(S.land); S.seaU.uPlane.value = 0; yield; dress(h);
-  yield; placeTrees(h); placePin(h); placeBirds(h);
+  yield; placeTrees(h); placePin(h); placeBirds(h); G.crowd.fill(h, h.crowd || 0);
   // Get every shader ready now, not at the first shot. One at a time, as each can take a while on some graphics cards.
   const todo = [], seen = new Set(); sc.traverse(o => { if (o.material && !seen.has(o.material)) { seen.add(o.material); todo.push(o); } }); let one; sc.traverse = f => f(one);
   try { let k = 0; for (one of todo) { yield .5 + .5 * k++ / todo.length; S.r.compile(sc, S.cam); } } finally { delete sc.traverse; }
@@ -523,7 +523,7 @@ S.render = (dt, wind) => {
   if (S.showGrid) { let i = 0; for (const q of S.beadL) { const [a, e] = h.grad(q.x, q.z), s = Math.hypot(a, e); q.t = (q.t + dt * Math.min(1.6, s * 22)) % 1; const x = q.x - a / (s || 1) * (q.t - .5), z = q.z - e / (s || 1) * (q.t - .5); m4.makeTranslation(x, h.hAt(x, z) + .02, z); S.beads.setMatrixAt(i, m4); const v = s / .04; S.beads.setColorAt(i++, v < .5 ? col.copy(lowC).lerp(midC, v * 2) : col.copy(midC).lerp(hiC, Math.min(1, v * 2 - 1))); } S.beads.count = i; S.beads.instanceMatrix.needsUpdate = true; if (S.beads.instanceColor) S.beads.instanceColor.needsUpdate = true; }
   if (S.sprayOn > 0) { S.sprayOn -= dt; const a = S.spray.geometry.attributes.position; for (let i = 0; i < S.pn; i++) { S.pv[i * 3 + 1] -= 9.8 * dt; a.setXYZ(i, a.getX(i) + S.pv[i * 3] * dt, a.getY(i) + S.pv[i * 3 + 1] * dt, a.getZ(i) + S.pv[i * 3 + 2] * dt); } a.needsUpdate = true; }
   S.spray.visible = S.sprayOn > 0;
-  const mir = S.quality > 0 && h.ponds.length > 0; S.seaU.uMirror.value = mir ? 1 : 0; cullTrees(); if (mir && needMirror()) mirror();
+  const mir = S.quality > 0 && h.ponds.length > 0; S.seaU.uMirror.value = mir ? 1 : 0; cullTrees(); G.crowd.frame(dt, c, S.ball.position); if (mir && needMirror()) mirror();
   S.r.render(S.sc, c);
 };
 // Reflections only when water is in view. While the camera stands still, every third frame is enough.
