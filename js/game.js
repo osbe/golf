@@ -52,7 +52,7 @@ const film = dt => {
         else cam.tp.copy(cam.p);
       }
       if (st.mode === 'water') cam.tp.copy(cam.p);
-    } else if (rf) { const b = P.ball, w = [Math.sin(rf.yaw), -Math.cos(rf.yaw)], x = b.x - w[0] * 5, z = b.z - w[1] * 5, u = b.x + w[0] * rf.far, v = b.z + w[1] * rf.far; cam.tp.set(x, Math.max(hole.hAt(x, z), hole.hAt(b.x, b.z)) + 9, z); cam.tl.set(u, Math.max(hole.level(u, v), hole.hAt(u, v)) + 1, v); kp = kl = 7; }
+    }
     else behind();
     cam.p.lerp(cam.tp, 1 - Math.exp(-dt * kp)); cam.l.lerp(cam.tl, 1 - Math.exp(-dt * kl));
     const f = Math.max(hole.level(cam.p.x, cam.p.z), hole.hAt(cam.p.x, cam.p.z)) + .6; if (cam.p.y < f) cam.p.y = f;
@@ -60,8 +60,6 @@ const film = dt => {
   S.cam.position.copy(cam.p); S.cam.up.set(0, 1, 0); S.cam.lookAt(cam.l);
   if (carry) { const e = $('carry'), v = V(carry.x, carry.y + .5, carry.z).project((S.cam.updateMatrixWorld(), S.cam)), a = clamp(carry.t / .15) * (1 - smooth(1.2, 2.2, carry.t)) * smooth(1, .7, Math.abs(v.x)) * smooth(-.75, -.45, v.y); carry.t += dt;
     if (carry.t > 2.2 || !['flight', 'rest'].includes(phase)) carry = null; e.hidden = !carry || v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1; e.style.opacity = a; e.style.left = (v.x + 1) * 50 + '%'; e.style.top = (1 - v.y) * 50 + '%'; }
-  const z = rf ? 1.7 : 1; if (S.cam.zoom !== z) { S.cam.zoom = Math.abs(S.cam.zoom - z) < .005 ? z : lerp(S.cam.zoom, z, 1 - Math.exp(-dt * 7)); S.cam.updateProjectionMatrix(); }
-  if (rf) { const e = $('spot'), on = !!spot, v = on && V(spot.x, spot.y, spot.z).project((S.cam.updateMatrixWorld(), S.cam)); e.hidden = !on || v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1; if (on) { e.style.left = (v.x + 1) * 50 + '%'; e.style.top = (1 - v.y) * 50 + '%'; } }
 };
 
 // ---- Map ----
@@ -83,7 +81,7 @@ const drawMap = () => {
     for (const p of R.players) if (!p.holed && p !== P && p.strokes) dot(p.ball.x, p.ball.z, 2.2, Go.KIT[p.kit][0], '#0008');
     const b = S.ball.position; dot(b.x, b.z, 3, '#fff', '#0009');
     if (spot && phase === 'aim') { const [X, Y] = m(spot.x, spot.z); x.strokeStyle = '#ffd23e'; x.lineWidth = 1.2 * u; x.beginPath(); x.arc(X, Y, 4 * u, 0, 7); x.moveTo(X - 7 * u, Y); x.lineTo(X + 7 * u, Y); x.moveTo(X, Y - 7 * u); x.lineTo(X, Y + 7 * u); x.stroke();
-      if (big) { x.font = "600 24px 'Barlow Condensed',sans-serif"; const s = spot.text[0], w = x.measureText(s).width + 16, l = clamp(X - w / 2, 4, W - w - 4), t = Y > 60 ? Y - 48 : Y + 20; x.fillStyle = '#0d3a29'; x.fillRect(l, t, w, 30); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(s, l + 8, t + 16); } }
+      if (big) { x.font = "600 24px 'Barlow Condensed',sans-serif"; const s = spot.text, w = x.measureText(s).width + 16, l = clamp(X - w / 2, 4, W - w - 4), t = Y > 60 ? Y - 48 : Y + 20; x.fillStyle = '#0d3a29'; x.fillRect(l, t, w, 30); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(s, l + 8, t + 16); } }
   }
   const [fx, fz] = m(hole.pin.x, hole.pin.z); x.strokeStyle = '#fff'; x.lineWidth = u; for (const l of hole.oobs || []) { x.setLineDash([2 * u, 3 * u]); x.beginPath(); l.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...m(...p))); x.stroke(); x.setLineDash([]); } x.beginPath(); x.moveTo(fx, fz); x.lineTo(fx, fz - 13 * u); x.stroke(); x.fillStyle = '#d3122e'; x.beginPath(); x.moveTo(fx, fz - 13 * u); x.lineTo(fx + 9 * u, fz - 10 * u); x.lineTo(fx, fz - 7 * u); x.fill();
 };
@@ -127,35 +125,17 @@ const phone = matchMedia('(max-width:820px),(max-height:560px)');   // as in the
 const more = on => { $('bMore').setAttribute('aria-expanded', !!on); $('tools').classList.toggle('open', !!on); }, nudge = on => $('aimBox').classList.toggle('open', !!on);
 const shapes = on => { $('shapes').hidden = !on; $('bShape').setAttribute('aria-expanded', !!on); };
 const shapeHud = () => { const no = !!(club.touch || club.putter); $('bShape').disabled = no; if (no || P.cpu) shapes(false); $('shapeN').textContent = no ? 'None' : shapeName(bend, high); $('shapeI').innerHTML = arc(no ? 0 : bend, no ? 0 : high); $('bShape').classList.toggle('on', !no && !!(bend || high)); for (const b of $('shapes').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.b === bend && +b.dataset.h === high); };
-const setShape = (b, h) => { if (phase !== 'aim' || P.cpu || rf || club.touch || club.putter) return; b = clamp(b, -1, 1); h = clamp(h, -1, 1); if (b === bend && h === high) return; bend = b; high = h; G.audio.play('tick'); hud(); aimHud(); shapeHud(); };
+const setShape = (b, h) => { if (phase !== 'aim' || P.cpu || club.touch || club.putter) return; b = clamp(b, -1, 1); h = clamp(h, -1, 1); if (b === bend && h === high) return; bend = b; high = h; G.audio.play('tick'); hud(); aimHud(); shapeHud(); };
 $('shapes').innerHTML = '<i></i><span>Draw</span><span>Straight</span><span>Fade</span>' + [1, 0, -1].map(h => `<span>${['Low', 'Normal', 'High'][h + 1]}</span>` + [-1, 0, 1].map(b => `<button data-b="${b}" data-h="${h}" aria-label="${shapeName(b, h)}">${arc(b, h)}</button>`).join('')).join('');
 const setPeg = () => { const b = P.ball, tee = surf === 'tee' && !P.strokes, y = hole.hAt(b.x, b.z), lift = tee ? (club.wood ? .035 : .012) : surf === 'deep' ? -.006 : 0; S.peg.visible = tee; S.peg.position.set(b.x, y + lift, b.z); S.setBall(b.x, y + lift + G.BALL_R, b.z); };
 const clubStep = d => {               // through the clubs that make sense from here
   if (phase !== 'aim' || P.cpu) return; const bag = clubs.filter(c => surf === 'bunker' ? !c.chip && !c.putter : !c.splash && (surf === 'green' || surf === 'fringe' || !c.putter && !(c.chip && surf === 'tee')));
   useClub(bag[clamp(bag.indexOf(club) + d, 0, bag.length - 1)].i); G.audio.play('tick'); };
 
-// ---- Rangefinder: a raised, closer view. Point at a spot to read how far it is from the ball ----
-let rf = null, spot = null;         // the view (heading, how far down the hole it looks) and the last reading
-const range = on => {
-  if (on && (phase !== 'aim' || P.cpu)) return; shapes(false); rf = on ? { yaw:dir, far:clamp(dist(P.ball, hole.pin), 25, 230) } : null; spot = null; $('spot').hidden = true;
-  body.classList.toggle('range', !!on); $('bRange').setAttribute('aria-pressed', !!on); S.aim.visible = !on && phase === 'aim' && !P.cpu && !club.putter; if (on) { big(false); $('hint').textContent = (phone.matches ? 'Tap' : 'Click') + ' a spot to measure it. Drag to look around'; } else if (phase === 'aim') $('hint').textContent = ''; if (phase === 'aim') drawMap();
-};
-const mark3 = (x, z, name = '', y = Math.max(hole.hAt(x, z), hole.level(x, z))) => {
-  const h = Math.max(hole.hAt(x, z), hole.level(x, z)) - hole.hAt(P.ball.x, P.ball.z), a = Math.abs(h), s = hole.surf(x, z);
-  spot = { x, y, z, text:[near(dist(P.ball, { x, z })), `${name || G.SURF[s].label}, ${a < .3 ? 'level' : (set.units === 'yd' ? Math.round(a * 3.28) + ' ft' : a.toFixed(a < 3 ? 1 : 0) + ' m') + (h > 0 ? ' up' : ' down')}`] };
-  $('spotD').textContent = spot.text[0]; $('spotT').textContent = spot.text[1]; G.audio.play('tick'); drawMap();
-};
-const measure = (px, py) => {
-  const w = view.clientWidth, h = view.clientHeight, pin = hole.pin, at = y => { const v = V(pin.x, pin.y + y, pin.z).project(S.cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h, v.z]; }, a = at(0), b = at(2.3);
-  if (a[2] < 1 && Math.abs(px - a[0]) < 14 && py < a[1] + 12 && py > b[1] - 12) return mark3(pin.x, pin.z, 'Pin');
-  const o = S.cam.position, r = V(px / w * 2 - 1, 1 - py / h * 2, .5).unproject(S.cam).sub(o).normalize(), under = q => { const x = o.x + r.x * q, y = o.y + r.y * q, z = o.z + r.z * q; return y < Math.max(hole.hAt(x, z), hole.level(x, z)); };
-  for (let q = 2, last = 2; q < 900; last = q, q += .25 + q * .006) {
-    const x = o.x + r.x * q, y = o.y + r.y * q, z = o.z + r.z * q; if (hole.out(x, z)) break;
-    if (under(q)) { for (let i = 0; i < 14; i++) { const m = (last + q) / 2; under(m) ? q = m : last = m; } return mark3(o.x + r.x * q, o.z + r.z * q); }
-    for (const e of hole.treesAt(x, z)) { const u = (y - e.y) / e.h; if (u > .25 && u < 1 && Math.hypot(x - e.x, z - e.z) < e.r * .85 * Math.sqrt(1 - u * .8)) return mark3(e.x, e.z, 'Tree', y); }
-  }
-  spot = null; toast('No reading', 0, 900); drawMap();
-};
+// ---- Distances on the map: tap the enlarged map to read how far a spot is from the ball ----
+let spot = null;                    // the last reading
+const fresh = () => { shapes(false); spot = null; S.aim.visible = phase === 'aim' && !P.cpu && !club.putter; if (phase === 'aim') { $('hint').textContent = ''; drawMap(); } };
+const read = (x, z) => { spot = { x, z, text:near(dist(P.ball, { x, z })) }; G.audio.play('tick'); drawMap(); };
 
 // ---- Turns ----
 const scape = () => G.audio.scene({ shore:hole.ponds.some(p => p.sea), wind:Math.hypot(wind.x, wind.z), mood:S.mood });
@@ -179,7 +159,7 @@ let mind = null;                    // a computer player's thinking, a few milli
 const turn = () => {
   const left = R.players.filter(p => !p.holed); if (!left.length) return endHole();
   P = nextUp(left);
-  surf = hole.surf(P.ball.x, P.ball.z); const s = G.suggest(hole, P.ball); dir = dir0 = s.dir; club = s.club; bend = high = 0; more(false); nudge(false); phase = 'aim'; t = 0; range(false); sw = null; acc = 0; held = false;
+  surf = hole.surf(P.ball.x, P.ball.z); const s = G.suggest(hole, P.ball); dir = dir0 = s.dir; club = s.club; bend = high = 0; more(false); nudge(false); phase = 'aim'; t = 0; fresh(); sw = null; acc = 0; held = false;
   body.className = P.cpu ? 'wait' : ''; Go.dress(P.kit); S.path = []; S.focus = null; S.ball.visible = true; useClub(club.i); S.growTufts(P.ball.x, P.ball.z, dir);
   S.showGrid = !P.cpu && (surf === 'green' || club.touch); $('bGrid').setAttribute('aria-pressed', S.showGrid); mark(0); meterSet(null); behind(); snap(); save();
   $('bAgain').hidden = !shot || P.cpu; $('bTv').hidden = true;
@@ -307,7 +287,7 @@ $('cardGo').onclick = () => $('card').close();
 // ---- Swing ----
 const mark = v => { $('meter').classList.toggle('over', (phase === 'back' ? v : phase === 'down' ? sw.power : 0) > 1 && !$('mOver').hidden); $('mMark').style.bottom = pct(v); $('mFill').style.height = Math.max(0, v) / 1.37 * 100 + '%'; };
 const meterSet = v => { $('mSet').hidden = v == null; if (v != null) $('mSet').style.bottom = pct(v); };
-const press = () => { if (phase === 'replay') return cut(); if (rf) return range(false);
+const press = () => { if (phase === 'replay') return cut();
   G.audio.start();
   if (phase === 'intro') { if (t > .25) turn(); return; }
   if (phase === 'aim' && !P.cpu) { phase = phone.matches ? 'ready' : 'back'; t = 0; held = true; $('hint').textContent = ''; big(false); shapes(false); more(false); nudge(false); return; }
@@ -350,7 +330,7 @@ const wrapShot = () => {             // the ball has stopped: is this one worth 
   s.auto = !!set.again && (s.holed ? !st.putt || n <= -2 && s.from > 2 || !P.cpu && s.from > 7 : !P.cpu && dry && !st.putt && hole.surf(st.x, st.z) === 'green' && (s.from > 60 ? near < 1.6 : s.from > 25 && near < .6)); $('bTv').hidden = P.cpu && !s.holed;
 };
 const replay = () => {
-  if (!shot || !shot.end || reel || !(phase === 'rest' || phase === 'aim' && !P.cpu)) return; const s = shot, c = G.CLUBS[s.club]; s.auto = false; range(false); big(false); shapes(false); more(false); carry = null; $('carry').hidden = true; $('toast').className = '';
+  if (!shot || !shot.end || reel || !(phase === 'rest' || phase === 'aim' && !P.cpu)) return; const s = shot, c = G.CLUBS[s.club]; s.auto = false; fresh(); big(false); shapes(false); more(false); carry = null; $('carry').hidden = true; $('toast').className = '';
   reel = { cuts:G.reel.cuts(s, hole, S.cam.aspect < 1), k:0, q:0, ev:0, fresh:true, back:phase === 'aim' ? { dir, club:club.i, bend, high } : null }; reel.q = reel.cuts[0].a;
   Go.dress(s.kit); Go.setClub(c); Go.place(s.x, s.z, s.dir, hole); if (reel.back) S.growTufts(s.x, s.z, s.dir); S.aim.visible = S.pline.visible = S.showGrid = false; S.ball.visible = true; S.path = [];
   S.peg.visible = !!s.peg; if (s.peg) S.peg.position.copy(s.peg); $('tvN').textContent = s.name; phase = 'replay'; t = 0; held = false; runReplay(0);
@@ -389,7 +369,7 @@ const update = dt => {
   if (phase === 'aim') {
     Go.pose('idle', 0, 0, t);
     const k = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
-    if (k && rf) rf.yaw += k * dt * .5; else if (k && !P.cpu) { aimV = Math.min(1, aimV + dt * 1.3); dir += k * dt * (club.putter ? .02 + .22 * aimV : .03 + .45 * aimV); aimHud(); } else aimV = 0;
+    if (k && !P.cpu) { aimV = Math.min(1, aimV + dt * 1.3); dir += k * dt * (club.putter ? .02 + .22 * aimV : .03 + .45 * aimV); aimHud(); } else aimV = 0;
     if (mind && t > .4) { const t0 = performance.now(); let r; do r = mind.next(); while (!r.done && performance.now() - t0 < 4); if (r.done) { mind = null; club = r.value.club; bend = r.value.curve || 0; high = r.value.height || 0; useClub(club.i); P.plan = r.value; } }
     if (P.cpu && P.plan) { const d = P.plan.dir - dir; if (Math.abs(d) > .001) { dir += clamp(d, -dt * .3, dt * .3); aimHud(); } else if (t > 1.8) { phase = 'back'; t = 0; } }
   } else if (phase === 'ready') {   // on a phone the meter has just grown to full size: a moment to read it before the club moves
@@ -424,7 +404,7 @@ addEventListener('keydown', e => {
   if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
   if (k === ' ' || k === 'Enter') { if (k === 'Enter' && e.target.closest?.('button,canvas')) return; e.preventDefault(); if (!e.repeat) { if (phase === 'flight') held = true; press(); } return; }
   if (k.startsWith('Arrow')) { e.preventDefault(); keys[k] = 1; if (k === 'ArrowUp') clubStep(-1); if (k === 'ArrowDown') clubStep(1); return; }
-  if (!e.repeat) ({ g:() => $('bGrid').click(), v:() => big(), c:() => $('bCard').click(), r:() => $('bRange').click(), p:replay, m:() => { set.sound = +G.audio.toggle(); toast(set.sound ? 'Sound on' : 'Sound off'); segs(); }, w:() => setShape(bend, high + 1), s:() => setShape(bend, high - 1), a:() => setShape(bend - 1, high), d:() => setShape(bend + 1, high), Escape:() => { big(false); range(false); shapes(false); } }[k.length === 1 ? k.toLowerCase() : k] || (() => {}))();
+  if (!e.repeat) ({ g:() => $('bGrid').click(), v:() => big(), c:() => $('bCard').click(), p:replay, m:() => { set.sound = +G.audio.toggle(); toast(set.sound ? 'Sound on' : 'Sound off'); segs(); }, w:() => setShape(bend, high + 1), s:() => setShape(bend, high - 1), a:() => setShape(bend - 1, high), d:() => setShape(bend + 1, high), Escape:() => { big(false); shapes(false); } }[k.length === 1 ? k.toLowerCase() : k] || (() => {}))();
 });
 addEventListener('keyup', e => { keys[e.key] = 0; if (e.key === ' ' || e.key === 'Enter') { if (e.key === ' ' && phase !== 'menu' && e.target.tagName === 'BUTTON' && !$('card').open) e.preventDefault(); release(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; release(); });
@@ -432,21 +412,20 @@ $('swing').addEventListener('pointerdown', e => { e.preventDefault(); if (e.butt
 for (const n of ['pointerup', 'pointercancel']) $('swing').addEventListener(n, release);
 $('swing').addEventListener('contextmenu', e => e.preventDefault());
 let drag = null; const view = $('view');
-view.addEventListener('pointerdown', e => { if (phase === 'intro' || phase === 'rest' || phase === 'replay') return press(); big(false); shapes(false); more(false); if (phase === 'flight') held = true; drag = { x:e.clientX, y:e.clientY, d:rf ? rf.yaw : dir, f:rf?.far, moved:false }; view.setPointerCapture(e.pointerId); });
-view.addEventListener('pointermove', e => { if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true; if (rf) { if (drag?.moved) { rf.yaw = drag.d + (drag.x - e.clientX) / innerWidth * .7; rf.far = clamp(drag.f * Math.exp((e.clientY - drag.y) / innerHeight * 2.5), 12, 500); } return; } if (drag && phase === 'aim' && !P.cpu) { dir = drag.d + (drag.x - e.clientX) / innerWidth * -(club.putter ? .35 : .9); if (drag.moved) nudge(true); aimHud(); } });
-for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (rf && drag && !drag.moved && n === 'pointerup') measure(e.clientX, e.clientY); if (phase === 'flight') held = false; drag = null; });
-$('bShape').onclick = () => { if (phase === 'aim' && !P.cpu) { range(false); shapes($('shapes').hidden); } };
+view.addEventListener('pointerdown', e => { if (phase === 'intro' || phase === 'rest' || phase === 'replay') return press(); big(false); shapes(false); more(false); if (phase === 'flight') held = true; drag = { x:e.clientX, y:e.clientY, d:dir, moved:false }; view.setPointerCapture(e.pointerId); });
+view.addEventListener('pointermove', e => { if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true; if (drag && phase === 'aim' && !P.cpu) { dir = drag.d + (drag.x - e.clientX) / innerWidth * -(club.putter ? .35 : .9); if (drag.moved) nudge(true); aimHud(); } });
+for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (phase === 'flight') held = false; drag = null; });
+$('bShape').onclick = () => { if (phase === 'aim' && !P.cpu) { shapes($('shapes').hidden); } };
 $('shapes').onclick = e => { const b = e.target.closest('button'); if (b) { setShape(+b.dataset.b, +b.dataset.h); shapes(false); $('bShape').focus({ preventScroll:true }); if (e.detail) $('bShape').blur(); } };
-$('bRange').onclick = () => { if (phase === 'aim') range(!rf); };
-for (const [id, k] of [['aL', 'ArrowLeft'], ['aR', 'ArrowRight']]) { $(id).addEventListener('pointerdown', () => keys[k] = 1); for (const n of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(n, () => keys[k] = 0); $(id).addEventListener('click', e => { if (!e.detail && phase === 'aim' && !P.cpu && !rf) { dir += (k === 'ArrowLeft' ? -1 : 1) * (club.putter ? .004 : .01); aimHud(); } }); }
+for (const [id, k] of [['aL', 'ArrowLeft'], ['aR', 'ArrowRight']]) { $(id).addEventListener('pointerdown', () => keys[k] = 1); for (const n of ['pointerup', 'pointerleave', 'pointercancel']) $(id).addEventListener(n, () => keys[k] = 0); $(id).addEventListener('click', e => { if (!e.detail && phase === 'aim' && !P.cpu) { dir += (k === 'ArrowLeft' ? -1 : 1) * (club.putter ? .004 : .01); aimHud(); } }); }
 $('cPrev').onclick = () => clubStep(-1); $('cNext').onclick = () => clubStep(1);
-const big = v => { if (!hole || !base) return; const on = $('map').classList.toggle('big', v); if (!on && !rf) spot = null; drawMap(); };
-$('map').addEventListener('click', e => { const c = $('map'); if (!c.classList.contains('big')) return big(true); if (phase !== 'aim' || P.cpu) return big(false); const r = c.getBoundingClientRect(), k = MX.W / r.width, x = hole.x0 + ((e.clientX - r.left) * k - MX.ox) / MX.s, z = hole.z0 + ((e.clientY - r.top) * k - MX.oz) / MX.s; mark3(x, z, dist({ x, z }, hole.pin) < 4 / MX.s ? 'Pin' : ''); });
+const big = v => { if (!hole || !base) return; const on = $('map').classList.toggle('big', v); if (!on) spot = null; drawMap(); };
+$('map').addEventListener('click', e => { const c = $('map'); if (!c.classList.contains('big')) return big(true); if (phase !== 'aim' || P.cpu) return big(false); const r = c.getBoundingClientRect(), k = MX.W / r.width, x = hole.x0 + ((e.clientX - r.left) * k - MX.ox) / MX.s, z = hole.z0 + ((e.clientY - r.top) * k - MX.oz) / MX.s; read(x, z); });
 $('map').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); big(); } });
 $('bGrid').onclick = () => { S.showGrid = !S.showGrid; $('bGrid').setAttribute('aria-pressed', S.showGrid); };
 $('bCard').onclick = () => { if (R && !$('card').open) card('look'); };
 $('bMenu').onclick = () => menu();
-$('bMap').onclick = () => { more(false); range(false); big(); };
+$('bMap').onclick = () => { more(false); shapes(false); big(); };
 $('bMore').onclick = () => more($('bMore').getAttribute('aria-expanded') !== 'true'); $('tools').addEventListener('click', () => more(false));
 for (const b of document.querySelectorAll('#hud button')) b.addEventListener('click', e => { if (e.detail) b.blur(); });
 
@@ -514,7 +493,7 @@ $('bookB').onclick = e => { const b = e.target.closest('button'), id = b?.closes
   else if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Really delete'; b.onblur = () => { b.classList.remove('sure'); b.textContent = 'Delete'; }; } else { B.remove(id); book(); entry(); $('bookGo').focus(); } };
 const entry = () => { const r = B.open().find(playable); $('resume').hidden = !r; $('resumeN').textContent = r ? `${G.COURSES[r.open.course || 0].name}, ${state(r)}` : ''; };
 B.changed = () => { if (phase === 'menu') entry(); if ($('book').open && !document.querySelector('.sure')) book(); };
-const menu = () => { range(false); carry = null; $('carry').hidden = true; if ($('card').open) { cardMode = null; $('card').close(); } R = null; shot = reel = null; G.field.clear(); due = []; news(''); leaders(); { const n = G.COURSES[set.course].menu; if (lastHole !== n + 100 * set.course) loadHole(n); } wind = { x:2.5, z:1 }; scape(); P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; entry(); segs(); };
+const menu = () => { fresh(); carry = null; $('carry').hidden = true; if ($('card').open) { cardMode = null; $('card').close(); } R = null; shot = reel = null; G.field.clear(); due = []; news(''); leaders(); { const n = G.COURSES[set.course].menu; if (lastHole !== n + 100 * set.course) loadHole(n); } wind = { x:2.5, z:1 }; scape(); P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; entry(); segs(); };
 
 // ---- Start ----
 let last = 0; const pace = { sum:0, n:0, was:null, off:false };

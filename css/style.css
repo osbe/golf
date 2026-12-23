@@ -30,12 +30,7 @@ body.menu #hud,body.intro #deck,body.intro #meter,body.intro #tools,body.intro #
 #wind,#pinBox{right:14px;padding:6px 14px 6px 8px}
 #wind{top:14px;display:flex;align-items:center;gap:8px;min-width:112px}
 #wind svg{width:42px}#wind circle{fill:var(--deep)}#wind path{fill:var(--yellow)}
-#pinBox{top:76px;min-width:112px;padding-left:6px;display:flex;align-items:center;gap:10px}
-#bRange{width:44px;padding:0;background:#155640;display:grid;place-items:center}#bRange:hover{background:#1d6d52}#bRange svg{width:28px;fill:none;stroke:#fff;stroke-width:1.8}
-#bRange[aria-pressed=true]{background:var(--yellow)}#bRange[aria-pressed=true] svg{stroke:var(--ink)}
-body.range #view{cursor:crosshair}
-#spot{position:absolute;width:0;height:0;z-index:4}#spot i{position:absolute;width:26px;height:26px;margin:-13px;border:2px solid var(--yellow);border-radius:50%;box-shadow:0 0 4px #000a,inset 0 0 4px #000a}#spot i:after{content:'';position:absolute;inset:9px;border-radius:50%;background:var(--yellow)}
-#spot div{position:absolute;bottom:22px;left:0;transform:translateX(-50%);background:var(--board);color:#fff;border-radius:4px;padding:4px 12px;white-space:nowrap;text-align:center;box-shadow:0 2px 10px #0006}#spot strong{display:block;font-size:26px;line-height:1.1}#spot span{font-size:14px;line-height:1.2;color:var(--soft);display:block}
+#pinBox{top:76px;min-width:112px;padding-left:14px}
 #map{position:absolute;left:14px;bottom:14px;height:min(34vh,250px);width:auto;border-radius:4px;box-shadow:0 2px 10px #0005;background:#1d5a72;cursor:zoom-in}
 #map.big{height:min(82vh,calc((100vw - 28px)*2));left:50%;top:9vh;bottom:auto;transform:translateX(-50%);z-index:5;cursor:crosshair}
 #tools{position:absolute;right:14px;top:138px;display:grid;gap:6px;justify-items:end}
@@ -129,7 +124,7 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
   #board{display:none}[data-tour] #who:has(#pPos:not([hidden])){display:flex}#pPos{font-size:18px;order:-1;flex:none}#news{left:10px;top:90px;transform:none;max-width:calc(100vw - 80px);text-align:left;font-size:15px}[data-tour] :is(#who,#plaque){width:208px}
   [data-solo] #pName{display:none!important}body:not([data-solo]) :is(#who,#plaque){width:208px}
   /* top right: distance, then wind if there is any */
-  #pinBox{top:10px;right:10px;padding:3px 10px 3px 3px;gap:8px;min-width:0}#bRange{width:44px}#hud #pinBox strong{font-size:20px}
+  #pinBox{top:10px;right:10px;padding:3px 10px;min-width:0}#hud #pinBox strong{font-size:20px}
   #wind{top:66px;right:10px;min-width:0;padding:3px 10px 3px 4px;gap:6px}#wind svg{width:30px}#wind span{display:none!important}#hud #wind strong{font-size:16px}[data-calm] #wind{display:none}
   .ph{display:grid;place-items:center;position:absolute;right:10px;width:44px;height:44px;padding:0;background:var(--board);color:#fff;box-shadow:0 1px 6px #0004}.ph:hover{background:#155640}.ph svg{width:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
   #bMap{top:110px}#bMore{top:160px}[data-calm] #bMap{top:66px}[data-calm] #bMore{top:116px}.ph[aria-expanded=true]{background:var(--yellow);color:var(--ink)}
@@ -147,11 +142,11 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
   #toast{width:max-content}
   #hint{left:14px;right:44px;width:auto;bottom:150px;transform:none;font-size:15px;line-height:1.35}#deck:has(#aimBox.open)~#hint{bottom:206px}
   /* swinging, watching, waiting: clear the view */
-  body:is([data-phase=ready],[data-phase=back],[data-phase=down]) :is(#clubBox,#bShape,#aimBox,.ph,#tools,#wind,#plaque,#who,#bRange){display:none!important}
+  body:is([data-phase=ready],[data-phase=back],[data-phase=down]) :is(#clubBox,#bShape,#aimBox,.ph,#tools,#wind,#plaque,#who){display:none!important}
   body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #hud #deck{background:none;box-shadow:none}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #swing{min-height:84px}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #pinBox{padding-left:10px}
-  body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) :is(#deck,#meter,.ph,#tools,#bRange,#wind){display:none!important}body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) #pinBox{padding-left:10px}
+  body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) :is(#deck,#meter,.ph,#tools,#wind){display:none!important}body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) #pinBox{padding-left:10px}
   #hud #bTv{bottom:24px}
-  body.wait :is(#deck,#meter){display:none!important}body.range :is(#deck,#meter,.ph,#tools){display:none!important}body.range #hint{bottom:24px!important;right:14px;text-align:center}
+  body.wait :is(#deck,#meter){display:none!important}
   body.intro :is(.ph,#pinBox,#wind){display:none!important}body.intro #hint{bottom:24px;right:14px;text-align:center}
   /* clubhouse: the start button is always in reach */
   .go{position:sticky;bottom:-12px;background:var(--board);padding:8px 0;margin:6px 0 0;z-index:1}.more{margin-top:0}body.menu #menu{padding:12px;align-items:end;justify-items:center}#sky button{padding:4px 2px}h1{font-size:36px}#course{margin:10px 0}#opts{margin-top:10px}

@@ -31,7 +31,7 @@ How far you swing sets the tempo. A short backswing comes down slowly, so the sn
 
 **Shape the shot** with the Shape button, or A and D for a draw (bends left) or a fade (bends right), and W and S for a higher or lower ball. A bent shot starts beside your line and comes back to it, so aim where you want it to land: a driver swings about 8 metres wide on the way. Low shots fly under branches and wind and roll more, high shots stop faster. All of them have a smaller snap area. Every shot starts out straight, and chips, splashes and putts can't be shaped.
 
-**The rangefinder** is the button next to the pin distance. It lifts and zooms the view. Click any spot, the flag or a tree to read its distance from your ball and how far up or down it is. Drag to look around. Tapping the enlarged map measures too.
+**Distances.** Enlarge the map and tap any spot on it to see how far it is from your ball.
 
 The pins move every round, anywhere a real greenkeeper would cut them: at least four paces from the edge of the green, five from sand, and on fairly level ground.
 
@@ -50,7 +50,6 @@ You can also tap three times instead of holding: start, power, snap.
 | A, D | Draw, fade |
 | W, S | Higher, lower |
 | G | Show the slope of the green |
-| R | Rangefinder |
 | V | Enlarge the map |
 | C | Scorecard |
 | M | Sound |
@@ -142,10 +141,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=37`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=38`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=37/?v=38/' index.html
+sed -i 's/?v=38/?v=39/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.

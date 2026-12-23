@@ -335,13 +335,13 @@ function placeTrees(h) {
 const eye = V(), fwd = V();
 function cullTrees() {
   const c = S.cam, W = S.wood, k0 = W.key; eye.copy(c.position); c.getWorldDirection(fwd);
-  if (k0 && k0.f === c.fov + c.zoom * 100 + c.aspect * 1000 && (k0.x - eye.x) ** 2 + (k0.y - eye.y) ** 2 + (k0.z - eye.z) ** 2 < 16 && k0.d.dot(fwd) > .9976) return;   // 4 m or 4 degrees
-  W.key = { x:eye.x, y:eye.y, z:eye.z, d:fwd.clone(), f:c.fov + c.zoom * 100 + c.aspect * 1000 };
-  const tv = Math.tan(c.fov * Math.PI / 360) / c.zoom, l = Math.hypot(fwd.x, fwd.z), low = l - Math.abs(fwd.y) * tv, wide = low > .25 ? Math.tan(Math.min(1.5, Math.atan(tv * c.aspect / low) + .1)) : 1e9, X = fwd.x / (l || 1), Z = fwd.z / (l || 1);
+  if (k0 && k0.f === c.fov + c.aspect * 1000 && (k0.x - eye.x) ** 2 + (k0.y - eye.y) ** 2 + (k0.z - eye.z) ** 2 < 16 && k0.d.dot(fwd) > .9976) return;   // 4 m or 4 degrees
+  W.key = { x:eye.x, y:eye.y, z:eye.z, d:fwd.clone(), f:c.fov + c.aspect * 1000 };
+  const tv = Math.tan(c.fov * Math.PI / 360), l = Math.hypot(fwd.x, fwd.z), low = l - Math.abs(fwd.y) * tv, wide = low > .25 ? Math.tan(Math.min(1.5, Math.atan(tv * c.aspect / low) + .1)) : 1e9, X = fwd.x / (l || 1), Z = fwd.z / (l || 1);
   const near = 80, mid = 190, n = [0, 0, 0, 0, 0, 0, 0, 0];
   W.all.forEach((t, k) => {
     const dx = t.x - eye.x, dz = t.z - eye.z, f = dx * X + dz * Z, s = Math.abs(dx * Z - dz * X), r = t.r + 8; if (wide < 1e8 && (f < -r || s - r > Math.max(f, 0) * wide)) return;
-    const d = Math.hypot(dx, dz) * c.zoom ** -1; let i = d < near ? (t.pine ? 2 : 0) + k % 2 : d < mid ? 4 + +t.pine : 6 + +t.pine; if (n[i] >= S.treeSets[i].max) i = 6 + +t.pine; if (n[i] >= S.treeSets[i].max) return;
+    const d = Math.hypot(dx, dz); let i = d < near ? (t.pine ? 2 : 0) + k % 2 : d < mid ? 4 + +t.pine : 6 + +t.pine; if (n[i] >= S.treeSets[i].max) i = 6 + +t.pine; if (n[i] >= S.treeSets[i].max) return;
     const o = S.treeSets[i], a = o.a.instanceMatrix.array, b = o.b.instanceMatrix.array, e = o.a.instanceColor.array, j = n[i]++; for (let u = 0; u < 16; u++) a[j * 16 + u] = b[j * 16 + u] = W.m[k * 16 + u]; for (let u = 0; u < 3; u++) e[j * 3 + u] = W.c[k * 3 + u];
   });
   S.treeSets.forEach((o, i) => { o.a.count = o.b.count = n[i]; o.a.visible = o.b.visible = n[i] > 0; upload(o.a.instanceMatrix, n[i]); upload(o.b.instanceMatrix, n[i]); upload(o.a.instanceColor, n[i]); });
