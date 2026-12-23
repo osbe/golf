@@ -492,7 +492,7 @@ const book = () => {
   const rounds = B.done(), open = B.open(), names = []; for (const r of rounds) for (const p of r.players) if (!p.cpu && !names.some(n => same(n, p.name))) names.push(p.name);
   if (!names.some(n => same(n, pickB.who))) pickB.who = names.find(n => same(n, set.names[0])) || names[0] || '';
   const opts = (id, list, cur) => { $(id).innerHTML = list.map(([v, n]) => `<option value="${esc(v)}">${esc(n)}</option>`).join(''); $(id).value = cur; };
-  opts('bWho', names.map(n => [n, n]), names.find(n => same(n, pickB.who)) || ''); opts('bCourse', [['', 'Both courses'], ...G.COURSES.map((c, i) => [i, c.name])], pickB.course); opts('bLevel', [['', 'All levels'], ...LEVELS.map((l, i) => [i, l[0]])], pickB.level);
+  opts('bWho', names.map(n => [n, n]), names.find(n => same(n, pickB.who)) || ''); opts('bCourse', [['', 'All courses'], ...G.COURSES.map((c, i) => [i, c.name])], pickB.course); opts('bLevel', [['', 'All levels'], ...LEVELS.map((l, i) => [i, l[0]])], pickB.level);
   $('bPick').hidden = !rounds.length;
   const fits = rounds.filter(r => (pickB.course === '' || (r.course || 0) === +pickB.course) && (pickB.level === '' || r.level === +pickB.level)), tours = fits.filter(r => r.mode === 3).map(r => B.board(r, parOf).find(e => e.p && same(e.name, pickB.who))).filter(Boolean), rows = fits.flatMap(B.rounds).flatMap(r => r.players.filter(p => !p.cpu && same(p.name, pickB.who)).map(p => ({ r, p }))), t = B.tally(rows, parOf);
   const pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '–', one = v => (Math.abs(v) < .05 ? 'E' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1));

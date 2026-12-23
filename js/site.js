@@ -1,13 +1,13 @@
-// Holes cut from one real, surveyed site (see nicklastorp.js) instead of drawn as islands.
+// Holes cut from one real, surveyed site (see nicklastorp.js and trummenas.js) instead of drawn as islands.
 // Each hole turns the site so that play starts up the screen: x right, -z ahead of the tee.
 {
 const { clamp, lerp, smooth, noise } = G, i16 = s => new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
 G.TEES = [['white', 'White', '#f4f4ee'], ['yellow', 'Yellow', '#f0c419'], ['blue', 'Blue', '#2b62c9'], ['red', 'Red', '#d3122e'], ['orange', 'Orange', '#ee7a1b']];
-let ground, trees;
-const open = () => { if (ground) return; ground = i16(G.NICK.ground.dm); const t = new Uint16Array(i16(G.NICK.trees).buffer); trees = []; for (let i = 0; i < t.length; i += 3) trees.push([t[i] / 10 - 800, t[i + 1] / 10 - 700, t[i + 2] / 100]); };
+// Unpacked the first time a course is played: ground heights in cm, trees as x, y, height.
+const open = D => { if (D.trees_) return; D.dm = i16(D.ground.dm); const t = new Uint16Array(i16(D.trees).buffer), [a, b] = D.from || [-800, -700]; D.trees_ = []; for (let i = 0; i < t.length; i += 3) D.trees_.push([t[i] / 10 + a, t[i + 1] / 10 + b, t[i + 2] / 100]); };
 const bs = t => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
-const elev = (x, y) => {            // smooth surface through the elevation grid
-  const g = G.NICK.ground, u = clamp((x - g.x) / g.step, 0, g.nx - 1.001), v = clamp((g.y - y) / g.step, 0, g.ny - 1.001), i = u | 0, j = v | 0, a = bs(u - i), b = bs(v - j); let s = 0;
+const elev = (D, x, y) => {            // smooth surface through the elevation grid
+  const g = D.ground, ground = D.dm, u = clamp((x - g.x) / g.step, 0, g.nx - 1.001), v = clamp((g.y - y) / g.step, 0, g.ny - 1.001), i = u | 0, j = v | 0, a = bs(u - i), b = bs(v - j); let s = 0;
   for (let q = 0; q < 4; q++) for (let p = 0; p < 4; p++) s += a[p] * b[q] * ground[clamp(j + q - 1, 0, g.ny - 1) * g.nx + clamp(i + p - 1, 0, g.nx - 1)];
   return s / 100;
 };
@@ -28,12 +28,12 @@ G.SURF.woods = { label:'Woods', e:.20, grab:.50, mu:.18, roll:3.8, drag:1.3, pow
 
 G.SiteHole = class extends G.Hole {
   init(n, opt = {}) {
-    open(); const D = G.NICK, h = D.holes[n], key = G.TEES[opt.tee ?? 1][0], tee = h.tees[key]; this.site = true; this.n = n; this.par = h.par; this.name = 'Nicklastorp'; this.index = h.idx; this.spec = { trees:0 }; this.off = n * 5 + 3; this.teeCol = G.TEES[opt.tee ?? 1][2];
+    const D = this.D = opt.site; open(D); const h = D.holes[n], key = G.TEES[opt.tee ?? 1][0], tee = h.tees[key]; this.site = true; this.n = n; this.par = h.par; this.name = opt.name; this.index = h.idx; this.spec = { trees:0 }; this.off = n * 5 + 3; this.teeCol = G.TEES[opt.tee ?? 1][2];
     const pair = f => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i], f[i + 1]]); return o; }, mid = pair(D.green[h.green]).reduce((a, p, _, l) => [a[0] + p[0] / l.length, a[1] + p[1] / l.length], [0, 0]);
     const far = p => Math.hypot(p[0] - mid[0], p[1] - mid[1]), via = h.via.filter(p => far(p) < far(tee) - 40), a = via[0] || mid, turn = this.north = Math.atan2(a[0] - tee[0], a[1] - tee[1]), c = Math.cos(turn), s = Math.sin(turn);
     const loc = this.loc = (x, y) => [(x - tee[0]) * c - (y - tee[1]) * s, -((x - tee[0]) * s + (y - tee[1]) * c)]; this.world = (x, z) => [tee[0] + x * c - z * s, tee[1] - x * s - z * c];
     const to = f => box(pair(f).map(p => loc(...p)));
-    this.base = elev(tee[0], tee[1]); this.way = [[0, 0], ...via.map(p => loc(...p)), loc(...mid)]; this.length = tee[2];
+    this.base = elev(D, tee[0], tee[1]); this.sea = D.sea ? -this.base : null; this.way = [[0, 0], ...via.map(p => loc(...p)), loc(...mid)]; this.length = tee[2];
     const B = box(this.way), M = 85; this.cell = 1.25; this.x0 = B.x0 - M; this.z0 = B.z0 - 80; this.nx = Math.ceil((B.x1 - B.x0 + 2 * M) / this.cell) + 1; this.nz = Math.ceil((B.z1 - B.z0 + 130) / this.cell) + 1; this.w = (this.nx - 1) * this.cell; this.d = (this.nz - 1) * this.cell;
     const R = { x0:this.x0 - 15, x1:this.x0 + this.w + 15, z0:this.z0 - 15, z1:this.z0 + this.d + 15 }, here = b => b.x1 > R.x0 && b.x0 < R.x1 && b.z1 > R.z0 && b.z0 < R.z1, all = k => D[k].map(to).filter(here);
     this.main = to(D.green[h.green]); this.greens = all('green'); this.fair = all('fairway'); this.tees = all('tee'); this.bunkers = all('bunker'); this.ponds = all('pond'); this.ditch = all('ditch'); this.rocks = all('rock'); this.paths = all('path'); for (const p of this.paths) p.w = 1.1;
@@ -44,7 +44,7 @@ G.SiteHole = class extends G.Hole {
     this.teeH = this.land0(0, 0) + .3;
     // Trees: those in the drawn area can be hit; the rest are scenery.
     this.trees = []; this.far = []; this.cells = new Map(); this.seen = new Map(); this.wet = new Map();
-    trees.forEach(([X, Y, H], i) => {
+    D.trees_.forEach(([X, Y, H], i) => {
       const [x, z] = loc(X, Y), dx = Math.max(R.x0 + 15 - x, x - R.x1 + 15, 0), dz = Math.max(R.z0 + 15 - z, z - R.z1 + 15, 0), out = Math.hypot(dx, dz); if (out > 240) return;
       if (Math.hypot(x, z) < 7 || (z > 0 && z < 11 && Math.abs(x) < 4.5) || (z < 0 && z > -70 && segD(x, z, ...this.way[0], ...this.way[1]) < 4.5)) return;
       const pine = noise(X * .021 + 7, Y * .021) + ((i * 7919) % 100) / 160 > .62, t = { x, z, h:H, pine, r:pine ? H * .19 : Math.min(H * .29, 5), w:pine ? .82 : Math.min(.74, 13 / H), turn:i * 2.4 % 6.28, tint:(i * 37 % 100) / 100 };
@@ -55,9 +55,9 @@ G.SiteHole = class extends G.Hole {
   }
   plant() { for (const t of this.trees) t.y = this.hAt(t.x, t.z) - .15; for (const t of this.far) t.y = this.land0(t.x, t.z) - .4; }
   treesAt(x, z) { return this.cells.get(Math.floor(x / 10) * 4096 + Math.floor(z / 10)) || []; }
-  land0(x, z) { return elev(...this.world(x, z)) - this.base; }
+  land0(x, z) { return elev(this.D, ...this.world(x, z)) - this.base; }
   line() { const w = this.way.slice(0, -1); return [...w, this.pin ? [this.pin.x, this.pin.z] : this.way.at(-1)]; }
-  cuts() { const D = G.NICK, mid = f => { let x = 0, y = 0; for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; } return [x * 2 / f.length, y * 2 / f.length]; };
+  cuts() { const D = this.D, mid = f => { let x = 0, y = 0; for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; } return [x * 2 / f.length, y * 2 / f.length]; };
     return D.holes.map((h, i) => i === this.n ? this.way : [h.tees.yellow, ...h.via, mid(D.green[h.green])].map(p => this.loc(p[0], p[1]))); }
   landD() { return -99; }
   fwD(x, z) { return nearest(this.fair, x, z, 18); }
@@ -103,6 +103,6 @@ G.SiteHole = class extends G.Hole {
 };
 G.COURSES = [
   { name:'Eighteen Islands', holes:G.HOLES, menu:6, make:(n, s) => new G.Hole(n, s) },
-  { name:'Nicklastorp', real:true, holes:G.NICK.holes, menu:3, make:(n, s, tee) => new G.SiteHole(n, s, { tee }) },
+  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5]].map(([name, site, menu]) => ({ name, real:true, holes:site.holes, menu, make:(n, s, tee) => new G.SiteHole(n, s, { tee, site, name }) })),
 ];
 }

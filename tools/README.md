@@ -1,4 +1,24 @@
-# Rebuild the Nicklastorp data
+# Rebuild the course data
+
+## Trummenäs, and any new course
+
+`course.py` builds a course from a folder with two files: `config.py` (where it is, the scorecard, and points read by eye from the course guide) and `contours.csv` (points on the height contours). Run it in an empty work folder, with `tools` being the path to this folder.
+
+```bash
+pip install numpy scipy pillow rasterio shapely requests pyarrow
+```
+
+```bash
+python tools/course.py trummenas fetch
+```
+
+```bash
+python tools/course.py trummenas build
+```
+
+`contours.csv` was read once off Lantmäteriet's public map. The guide's pictures are not included.
+
+## Nicklastorp
 
 These scripts download the open data and write `js/nicklastorp.js`. Run them in an empty work folder, with `tools` being the path to this folder.
 
