@@ -8,8 +8,9 @@ G.CLUBS = [
   ['Driver', 72, 11.5, 2600, 1.05], ['3 wood', 67, 11, 3500, 1.0], ['5 wood', 64, 11.8, 4100, .98], ['3 iron', 60.5, 11.8, 4500, .95],
   ['4 iron', 58.5, 12.6, 4850, .94], ['5 iron', 56.3, 13.6, 5350, .92], ['6 iron', 54, 15, 6000, .91], ['7 iron', 51.3, 17, 6800, .9],
   ['8 iron', 48.6, 19, 7600, .88], ['9 iron', 45.8, 21.5, 8300, .87], ['Pitching wedge', 42.6, 25, 8900, .86],
-  ['Sand wedge', 37, 31, 9400, .85], ['Lob wedge', 32, 37, 9500, .84],
+  ['Gap wedge', 39.8, 28, 9150, .855], ['Sand wedge', 37, 31, 9400, .85], ['Lob wedge', 32, 37, 9500, .84],
 ].map(([name, v, a, spin, len], i) => ({ name, v, a:a * Math.PI / 180, spin:spin * rpm, len, i, wood:i < 3, wedge:i > 9 }));
+const LAST = G.CLUBS.length - 1;     // the lob wedge, the shortest full swing
 // Chips: a low shot with a short, slow swing. It lands early and rolls the rest, so range is the whole way on a flat green.
 [['Chip, short', 11], ['Chip', 23], ['Chip, long', 42]].forEach(([name, range]) => G.CLUBS.push({ name, range, chip:true, v:26, a:25 * Math.PI / 180, spin:3400 * rpm, len:.82, i:G.CLUBS.length }));
 // Splashes: from sand near the green. A big, slow swing goes in behind the ball and throws it out high and soft on the sand. Range is the whole way.
@@ -178,7 +179,7 @@ G.dist = dist;
 G.heading = (a, b) => Math.atan2(b.x - a.x, -(b.z - a.z));
 G.pickClub = (d, surf) => {
   if (surf === 'green') return G.CLUBS.find(c => c.putter && c.range >= d * 1.25) || G.CLUBS.at(-1);
-  for (let i = 12; i > 0; i--) { const c = G.CLUBS[i]; if (c.carry * G.liePower(c, surf) >= d * .985 && !(c.wood && surf === 'bunker')) return c; }
+  for (let i = LAST; i > 0; i--) { const c = G.CLUBS[i]; if (c.carry * G.liePower(c, surf) >= d * .985 && !(c.wood && surf === 'bunker')) return c; }
   return G.CLUBS[surf === 'tee' ? 0 : surf === 'fairway' || surf === 'semi' ? 1 : surf === 'bunker' ? 10 : 6];
 };
 // The power that leaves a straight chip nearest the target, slope and long grass included, and how far off it ends.
@@ -238,7 +239,7 @@ G.ponder = function* (hole, ball, wind, rnd, skill, me = G.RIVALS[0]) {  // a co
     const club = sug.club, a0 = G.heading(ball, hole.pin), p0 = (D + .35) / club.range;
     for (const k of [1, .85, 1.15, .7, 1.3, 1.5]) for (let i = -9; i <= 9; i++) yield attempt(club, a0 + i * Math.min(.03, .05 / Math.max(D, .5) + .012), Math.min(1, p0 * k));
   } else for (const di of [0, -1, 1]) {
-    if (sug.club.touch && di > 0) continue; const c = sug.club.touch ? di ? G.CLUBS[12] : sug.club : G.CLUBS[G.clamp(sug.club.i + di, 0, 12)]; if (c.wood && surf === 'bunker') continue;
+    if (sug.club.touch && di > 0) continue; const c = sug.club.touch ? di ? G.CLUBS[LAST] : sug.club : G.CLUBS[G.clamp(sug.club.i + di, 0, LAST)]; if (c.wood && surf === 'bunker') continue;
     const need = dist(ball, sug.to) / (c.carry * (c.touch ? 1 : carry) * G.liePower(c, surf));
     for (const a of [-.07, -.035, 0, .035, .07]) for (const k of c.touch ? [1.3, 1.15, 1, .87, .75] : [1, .93, .86, .78]) yield attempt(c, sug.dir + a, G.clamp(need * k, .04, 1));
   }
