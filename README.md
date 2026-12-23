@@ -42,7 +42,7 @@ On par 4s and 5s, the carry of your tee shot shows for a moment where the ball l
 
 You can also tap three times instead of holding: start, power, snap.
 
-**On a phone** the view stays clear: the map and the rest (slope, card, menu) sit behind two buttons at the top right, the aim arrows come out when you drag to aim, and the panels step aside while you swing and while the ball is in the air. Hold a finger on the picture to speed up the flight.
+**On a phone** the view stays clear: the map and the rest (slope, card, menu) sit behind two buttons at the top right, the aim arrows come out when you drag to aim, the full meter shows for half a second before the club moves, and the panels step aside while you swing and while the ball is in the air. Hold a finger on the picture to speed up the flight.
 
 | Key | Action |
 | --- | --- |

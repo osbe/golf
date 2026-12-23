@@ -227,11 +227,12 @@ const meterSet = v => { $('mSet').hidden = v == null; if (v != null) $('mSet').s
 const press = () => { if (rf) return range(false);
   G.audio.start();
   if (phase === 'intro') { if (t > .25) turn(); return; }
-  if (phase === 'aim' && !P.cpu) { phase = 'back'; t = 0; held = true; $('hint').textContent = ''; big(false); shapes(false); more(false); nudge(false); return; }
+  if (phase === 'aim' && !P.cpu) { phase = phone.matches ? 'ready' : 'back'; t = 0; held = true; $('hint').textContent = ''; big(false); shapes(false); more(false); nudge(false); return; }
   if (phase === 'back' && !P.cpu && !held && t > .12) return strike0();
   if (phase === 'down' && !P.cpu && sw.err == null && !club.putter && sw.tap !== false) { sw.err = snapErr(); if (t >= sw.dur) hit(); }
   if (phase === 'rest' && t > .4) next();
 };
+const READY = .5;
 const release = () => { if (phase === 'back' && held && !P.cpu) { if (t > .16) strike0(); else held = false; } held = false; };
 const powerAt = q => { const k = q / (club.putter || club.touch ? 1.5 : 1.25); return k < 1 ? k ** 1.35 : k; };
 const strike0 = () => { const p = clamp(powerAt(t), .01, 1.1); sw = { power:p, ...tempo(p), err:P.cpu ? P.plan.err : club.putter || R.level === 0 ? 0 : null }; if (R.level === 0 && !P.cpu) sw.tap = false; meterSet(p); phase = 'down'; t = 0; };
@@ -268,6 +269,8 @@ const update = dt => {
     if (k && rf) rf.yaw += k * dt * .5; else if (k && !P.cpu) { aimV = Math.min(1, aimV + dt * 1.3); dir += k * dt * (club.putter ? .02 + .22 * aimV : .03 + .45 * aimV); aimHud(); } else aimV = 0;
     if (mind && t > .4) { const t0 = performance.now(); let r; do r = mind.next(); while (!r.done && performance.now() - t0 < 4); if (r.done) { mind = null; club = r.value.club; useClub(club.i); P.plan = r.value; } }
     if (P.cpu && P.plan) { const d = P.plan.dir - dir; if (Math.abs(d) > .001) { dir += clamp(d, -dt * .3, dt * .3); aimHud(); } else if (t > 1.8) { phase = 'back'; t = 0; } }
+  } else if (phase === 'ready') {   // on a phone the meter has just grown to full size: a moment to read it before the club moves
+    Go.pose('idle', 0, 0, t); if (t >= READY) { phase = 'back'; t = 0; }
   } else if (phase === 'back') {
     const p = powerAt(t), full = 1.1; mark(Math.min(p, full)); grow = t <= dt * 1.5 ? 0 : grow + ((p > 1.08 ? 0 : (p - powerAt(Math.max(0, t - .01))) / .01) - grow) * Math.min(1, dt * 14); Go.move('back', { t, u:Math.min(p, 1.08), v:grow });
     if (P.cpu ? p >= P.plan.power : p >= full) { if (P.cpu) t = 0, strikeCPU(); else strike0(); held = false; }

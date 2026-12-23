@@ -131,12 +131,12 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
   #shapes{right:0;left:auto;grid-template-columns:auto repeat(3,54px)}#deck:has(#shapes:not([hidden])) #aimBox{display:none!important}
   /* the meter stays slim and quiet until the swing starts */
   #meter{right:14px;bottom:148px;width:14px;height:min(26vh,200px);opacity:.75;border-width:2px}#deck:has(#shapes:not([hidden]))~#meter,#deck:has(#shapes:not([hidden]))~#hint{visibility:hidden}#meter span{display:none}#mMark{left:-4px!important;right:-4px!important}
-  body:is([data-phase=back],[data-phase=down]) #meter{width:32px;right:70px;height:min(40vh,320px);opacity:1;border-width:3px}body:is([data-phase=back],[data-phase=down]) #meter span{display:block}
+  body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #meter{width:32px;right:70px;height:min(40vh,320px);opacity:1;border-width:3px}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #meter span{display:block}
   #toast{width:max-content}
   #hint{left:14px;right:44px;width:auto;bottom:150px;transform:none;font-size:15px;line-height:1.35}#deck:has(#aimBox.open)~#hint{bottom:206px}
   /* swinging, watching, waiting: clear the view */
-  body:is([data-phase=back],[data-phase=down]) :is(#clubBox,#bShape,#aimBox,.ph,#tools,#wind,#plaque,#who,#bRange){display:none!important}
-  body:is([data-phase=back],[data-phase=down]) #hud #deck{background:none;box-shadow:none}body:is([data-phase=back],[data-phase=down]) #swing{min-height:84px}body:is([data-phase=back],[data-phase=down]) #pinBox{padding-left:10px}
+  body:is([data-phase=ready],[data-phase=back],[data-phase=down]) :is(#clubBox,#bShape,#aimBox,.ph,#tools,#wind,#plaque,#who,#bRange){display:none!important}
+  body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #hud #deck{background:none;box-shadow:none}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #swing{min-height:84px}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #pinBox{padding-left:10px}
   body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) :is(#deck,#meter,.ph,#tools,#bRange,#wind){display:none!important}body:is([data-phase=flight],[data-phase=rest],[data-phase=go]) #pinBox{padding-left:10px}
   body.wait :is(#deck,#meter){display:none!important}body.range :is(#deck,#meter,.ph,#tools){display:none!important}body.range #hint{bottom:24px!important;right:14px;text-align:center}
   body.intro :is(.ph,#pinBox,#wind){display:none!important}body.intro #hint{bottom:24px;right:14px;text-align:center}
@@ -145,7 +145,7 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
 }
 @media(max-height:560px) and (min-width:600px){
   #hud #deck{left:auto;right:64px;transform:none;grid-template-columns:200px 84px 130px;width:auto}#swing{grid-column:auto}[data-small] #clubBox{grid-column:1/3}
-  body:is([data-phase=back],[data-phase=down]) #hud #deck{grid-template-columns:200px}body:is([data-phase=back],[data-phase=down]) #meter{right:334px;height:66vh}
+  body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #hud #deck{grid-template-columns:200px}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #meter{right:334px;height:66vh}
   #meter{bottom:14px;height:44vh}#hint{bottom:14px;right:auto;width:34vw}#deck:has(#aimBox.open)~#hint{bottom:14px}#map.big{height:92vh;top:4vh}
 }
 @media(max-width:480px){
