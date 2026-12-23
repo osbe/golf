@@ -25,10 +25,10 @@ const person = fine => {
 // aAt: place and size. aLie: how the ground slopes there, how eager the person is (0..1), and habits (hat, folded arms, shorts as 1, 2, 4)
 const GIVE = `
   attribute vec4 aAt,aLie; uniform vec4 uLane; uniform float uGive;
-  vec3 stand(){                      // people leave a lane open round the ball and along the shot, and room for the camera
-    vec2 p=aAt.xz, d=p-uLane.xy; float along=dot(d,uLane.zw), side=dot(d,vec2(-uLane.w,uLane.z)), w=uGive*(3.2+.07*max(along,0.))*smoothstep(-13.,-8.,along)*smoothstep(60.,44.,along), s=side<0.?-1.:1.;
+  vec3 stand(){                      // people leave a lane open round the ball and along the shot, wider behind it, where the camera swings as the player aims
+    vec2 p=aAt.xz, d=p-uLane.xy; float along=dot(d,uLane.zw), side=dot(d,vec2(-uLane.w,uLane.z)), w=uGive*(3.2+.07*max(along,0.)+.5*max(-along,0.))*smoothstep(-13.,-8.,along)*smoothstep(60.,44.,along), s=side<0.?-1.:1.;
     if(abs(side)<w*2.) p+=vec2(-uLane.w,uLane.z)*s*(w+abs(side)*.5-abs(side));
-    vec2 c=p-cameraPosition.xz; float l=length(c); if(l<5.) p+=c/max(l,.01)*(2.5-l*.5);
+    vec2 c=p-cameraPosition.xz; float l=length(c); if(l<2.4&&cameraPosition.y<aAt.y+3.) p+=c/max(l,.01)*(1.2-l*.5);   // nobody stands inside the camera
     vec2 o=p-aAt.xz; return vec3(p.x,aAt.y+dot(o,aLie.xy),p.y); }`;
 const POSE = `
   attribute vec2 aPart; attribute vec3 aShirt,aLegs,aSkin,aHair; uniform float uTime; uniform vec3 uSee,uAct; uniform vec4 uHear; varying vec3 vCol;
@@ -109,15 +109,12 @@ C.fill = (h, size) => {              // size: how big a crowd, 0 to 1
 
 // ---- What they do ----
 const act = { clap:0, cheer:0, oh:0 }, goal = { clap:0, cheer:0, oh:0 }, fru = new T.Frustum(), m4 = new T.Matrix4(); let first = true;
+C.u = () => [...U.uLane.value.toArray().map(v => +v.toFixed(3)), U.uGive.value];   // for tests
 C.near = (x, z, d = 70) => { let n = 0; for (const p of spots) if (Math.hypot(p[0] - x, p[1] - z) < d) n++; return n; };
 C.react = (kind, v, x, z) => {       // 'clap', 'cheer' or 'oh' from those who can see it. Returns how loud it is, 0 to 1
   if (!C.on) return 0; const n = C.near(x, z); if (!n) return 0; U.uHear.value.set(x, z, 110, 1); act.clap = act.cheer = act.oh = 0; goal.clap = kind === 'oh' ? 0 : v; goal.cheer = kind === 'cheer' ? v : 0; goal.oh = kind === 'oh' ? v : 0;
   const loud = Math.min(1, .25 + n / 110) * v; G.audio.play(kind === 'clap' ? 'claps' : kind, loud); return loud; };
-const lane = { x:0, z:0, dir:0 };
-C.lane = (p, dt) => {                // p: { x, z, dir } of the ball to be played, or null while it is in the air
-  if (!C.on) return; const g = U.uGive, far = p && Math.hypot(p.x - lane.x, p.z - lane.z) > 4 || p && Math.cos(p.dir - lane.dir) < .8, want = p && !(far && g.value > .02) ? 1 : 0;
-  if (p && g.value <= .02) Object.assign(lane, p); else if (want) { const k = Math.min(1, dt * 4); lane.x += (p.x - lane.x) * k; lane.z += (p.z - lane.z) * k; lane.dir += Math.atan2(Math.sin(p.dir - lane.dir), Math.cos(p.dir - lane.dir)) * k; }
-  g.value = G.clamp(g.value + (want ? dt : -dt) * 1.6); U.uLane.value.set(lane.x, lane.z, Math.sin(lane.dir), -Math.cos(lane.dir)); };
+C.lane = (x, z, dir) => { U.uLane.value.set(x, z, Math.sin(dir), -Math.cos(dir)); U.uGive.value = 1; };   // set once, as the view cuts to the next shot. After that nobody moves, whatever the player aims at
 C.frame = (dt, cam, ball) => {
   if (!C.on) return; const see = U.uSee.value; if (first || see.distanceTo(ball) > 400) see.copy(ball); first = false; see.lerp(ball, Math.min(1, dt * 5));
   for (const k in act) { if (goal[k] > act[k]) act[k] = Math.min(goal[k], act[k] + dt * 2.6); else { goal[k] = 0; act[k] = Math.max(0, act[k] - dt * (k === 'clap' ? .24 : k === 'cheer' ? .36 : .5)); } } U.uAct.value.set(act.clap, act.cheer, act.oh);

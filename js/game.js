@@ -156,7 +156,7 @@ const begin = resume => {
   setTimeout(() => {
     shot = reel = null; $('bAgain').hidden = $('bTv').hidden = true; loadHole(R.holes[R.i]); wind = windFor(hole.n); scape();
     if (!resume || R.fresh) for (const p of R.players) Object.assign(p, { ball:{ x:0, z:0 }, strokes:0, holed:!!p.out });
-    P = R.players.find(p => !p.out); club = clubs[0]; if (R.mode === 3) fieldOut(); dir = G.suggest(hole, { x:0, z:0 }).dir; surf = 'tee'; Go.dress(P.kit); Go.fresh(P.kit); Go.setClub(club); Go.place(0, 0, dir, hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); R.fresh = false; save();
+    P = R.players.find(p => !p.out); club = clubs[0]; if (R.mode === 3) fieldOut(); dir = G.suggest(hole, { x:0, z:0 }).dir; G.crowd.lane(0, 0, dir); surf = 'tee'; Go.dress(P.kit); Go.fresh(P.kit); Go.setClub(club); Go.place(0, 0, dir, hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); R.fresh = false; save();
     t = 0; phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${hole.n + 1}, ${hole.name}` + (R.mode === 1 && R.i ? `. ${lead(R)}` : R.mode === 2 && B.skins(R).pot > 1 ? `. For ${skins(B.skins(R).pot)}` : R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) turn();
   }, 60);
 };
@@ -170,7 +170,7 @@ const turn = () => {
   P = nextUp(left);
   surf = hole.surf(P.ball.x, P.ball.z); const s = G.suggest(hole, P.ball); dir = dir0 = s.dir; club = s.club; bend = high = 0; more(false); nudge(false); phase = 'aim'; t = 0; fresh(); sw = null; acc = 0; held = false;
   body.className = P.cpu ? 'wait' : ''; Go.dress(P.kit); Go.fresh(P.kit); S.path = []; S.focus = null; S.ball.visible = true; useClub(club.i); S.growTufts(P.ball.x, P.ball.z, dir);
-  S.showGrid = !P.cpu && (surf === 'green' || club.touch); $('bGrid').setAttribute('aria-pressed', S.showGrid); mark(0); meterSet(null); behind(); snap(); save();
+  S.showGrid = !P.cpu && (surf === 'green' || club.touch); $('bGrid').setAttribute('aria-pressed', S.showGrid); mark(0); meterSet(null); behind(); snap(); G.crowd.lane(P.ball.x, P.ball.z, dir); save();
   $('bAgain').hidden = !shot || P.cpu; $('bTv').hidden = true;
   $('hint').textContent = P.cpu ? '' : done(P) || P.strokes > 1 ? '' : club.putter ? '' : (phone.matches ? 'Hold Swing' : 'Hold Swing or Space') + ', let go for power' + (R.level ? ', tap at the yellow line' : '') + (phone.matches ? '. Drag to aim' : '');
   if (club.chip && !P.cpu) $('hint').textContent = 'Chip: it lands early and rolls the rest';
@@ -179,8 +179,7 @@ const turn = () => {
   P.plan = null; mind = P.cpu ? G.ponder(hole, P.ball, wind, Math.random, SKILL[R.level], G.RIVALS[P.rival || 0]) : null;
 };
 const fans = (kind, v, else_) => { if (!G.crowd.on) { if (else_) G.audio.play('clap', else_); return; } shot.fans = [kind, v, st.x, st.z]; G.crowd.react(kind, v, st.x, st.z); };   // the gallery at a tournament, or a few hands clapping
-const openLane = dt => { if (!P || !G.crowd.on) return; if (phase === 'flight' && st.off && st.t > .6) { G.crowd.react('clap', st.off, P.ball.x, P.ball.z); st.off = 0; }
-  const fly = phase === 'flight' && st.mode === 'air' && !st.putt, on = phase === 'flight' || phase === 'rest', b = on ? st : P.ball; G.crowd.lane(fly ? null : { x:b.x, z:b.z, dir:on ? G.heading(b, hole.pin) : dir }, dt); };
+const teeClap = () => { if (phase === 'flight' && st.off && st.t > .6) { G.crowd.react('clap', st.off, P.ball.x, P.ball.z); st.off = 0; } };
 const result = () => {
   wrapShot();
   const b = { x:st.x, z:st.z }, was = P.ball, L = (P.log ||= [])[R.i] ||= { p:0, g:0, x:0 }, drive = !P.strokes && hole.par > 3; P.strokes++; if (surf === 'green') L.p++; if (drive) L.f = 0;
@@ -383,7 +382,7 @@ const noise = e => { const a = G.audio, s = hole.surf(e.x, e.z);
 const keys = {}; let aimV = 0;
 let clock = 0;
 const update = dt => {
-  t += dt; clock = performance.now(); openLane(dt); if (R?.mode === 3 && due.length) fieldTick(dt);
+  t += dt; clock = performance.now(); teeClap(); if (R?.mode === 3 && due.length) fieldTick(dt);
   if (phase === 'aim') {
     Go.pose('idle', 0, 0, t);
     const k = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
