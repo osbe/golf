@@ -62,6 +62,8 @@ You can also tap three times instead of holding: start, power, snap.
 
 Any player can be a person or one of the computer's six players. Play 18 holes, either nine, or a single hole.
 
+**Start menu.** The tiles show what is chosen for the round. Tap one to change it. Controls and settings, such as yards or metres and sound, have their own page.
+
 **Games.** Strokes counts every shot. In **match play**, for two, each hole is won, lost or halved, and the match ends when the lead is larger than the holes left, for example 3 & 2. In **skins**, for two to four, you take a hole's skin by winning it outright, and a tied hole carries its skin over to the next. In both, a player who can no longer win or halve a hole picks up. Unfinished holes don't count in the statistics, but your matches and skins do.
 
 **Computer players.** They choose their own shots, make their own mistakes, and are about equally good over a round. The level you pick decides how steady they all are.

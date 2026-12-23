@@ -9,6 +9,38 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="menu">
+<!-- Shown while the game loads: the ball flies as far as the loading has come. -->
+<div id="splash" role="progressbar" aria-label="Loading the game">
+  <svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs><linearGradient id="sA" x2="0" y2="1"><stop stop-color="#1f6ea6"/><stop offset=".62" stop-color="#3f8fc4"/><stop offset="1" stop-color="#cfe9ee"/></linearGradient><linearGradient id="sB" x2="0" y2="1"><stop stop-color="#5fb4c4"/><stop offset="1" stop-color="#12587c"/></linearGradient></defs>
+    <path fill="url(#sA)" d="M0-900H1200V480H0z"/><circle cx="930" cy="330" r="46" fill="#fff6d8"/>
+    <path fill="#fff" opacity=".75" d="M640 330q16-26 50-20 22-28 56-8 36-6 42 28zM1000 210q20-34 62-26 26-36 70-10 44-10 52 36z"/>
+    <path fill="#8fb9c9" d="M0 480V452q90-46 190-30 70-44 170-8 80-6 130 36 90 6 120 30zM820 480q70-60 170-44 60-34 210 4v40z"/>
+    <path fill="url(#sB)" d="M0 480H1200V800H0z"/>
+    <path stroke="#e4f5f3" stroke-width="3" stroke-linecap="round" opacity=".55" d="M60 520h90M300 506h60M905 515h120M1060 560h80M170 590h130M420 640h70M880 660h150M620 690h90"/>
+    <path fill="#0d4563" opacity=".5" d="M505 600q180 44 395 0-60 46-200 46t-195-46z"/>
+    <path fill="#f0dfb0" d="M500 596q30-30 90-36h240q60 10 76 38-90 30-206 30T500 596z"/><path fill="#d3b983" d="M500 596q100 20 200 20t206-18q-90 30-206 30T500 596z"/>
+    <path fill="#3f8a3d" d="M524 586q26-52 104-62 90-24 176 10 60 14 76 50-90 22-180 22T524 586z"/><path fill="#2f6f35" d="M524 586q90 8 176 8t180-10q-90 22-180 22T524 586z"/>
+    <ellipse cx="700" cy="553" rx="92" ry="17" fill="#8fd05a"/><path fill="#a9e070" d="M612 550q40-14 90-14t88 14q-90 6-178 0z"/><path fill="#f0dfb0" d="M568 572q22-12 46 0-20 12-46 0z"/>
+    <path fill="#5b3d25" d="M834 500h9v52h-9zM868 520h7v44h-7z"/><path fill="#246038" d="M800 512q-8-34 22-40 14-30 40-8 30 6 20 40-40 18-82 8zM850 528q0-24 22-26 26 4 24 28-24 10-46-2z"/><path fill="#3a8a48" d="M808 496q2-20 24-20 14-18 30-6-34 6-54 26z"/>
+    <path stroke="#fff" stroke-width="4" d="M728 552V446"/><path fill="#c4122f" d="M728 446l44 15-44 17z"/><ellipse cx="728" cy="553" rx="6" ry="2.4" fill="#14381c"/>
+    <path fill="#2c6b35" d="M0 800V742q190-70 390-50 170 14 260 108z"/><path fill="#55a548" d="M0 800V764q190-62 380-44 150 14 226 80z"/><path fill="#7cc75a" d="M330 748q70-20 150-2 50 14 72 34-120 10-196-6-40-10-26-26z"/>
+    <path id="sPath" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85" d="M452 748C500 330 640 250 716 551"/><circle id="sBall" cx="452" cy="748" r="8" fill="#fff"/>
+  </svg>
+  <div><strong>Eighteen Islands</strong><span id="sText">Loading the course</span></div>
+</div>
+<script>{                          // how far the loading has come, 0 to 1. The game itself takes the last steps.
+  const $ = id => document.getElementById(id), line = $('sPath'), all = line.getTotalLength(), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let want = 0, at = 0, n = 0, ready = false, held = 0, was = 0;
+  const draw = () => { const p = line.getPointAtLength(all * at); $('sBall').setAttribute('cx', p.x); $('sBall').setAttribute('cy', p.y); $('sBall').setAttribute('r', 8 - 4 * at); line.style.strokeDasharray = all * at + ' ' + all * 2; $('splash')?.setAttribute('aria-valuenow', Math.round(at * 100)); };
+  const step = now => {
+    if (!$('splash')) return; const dt = Math.min(.25, (now - was) / 1000 || 0); was = now;
+    if (at < want) { at = calm ? want : Math.min(want, at + dt * .8); draw(); } else if (ready && (held += dt) > .35) return window.splash.end();
+    requestAnimationFrame(step);
+  };
+  window.splash = { to:v => want = Math.max(want, v), done:() => { ready = true; want = 1; $('sText').textContent = 'Ready'; }, end:() => { const s = $('splash'); if (!s || s.classList.contains('gone')) return; s.classList.add('gone'); setTimeout(() => s.remove(), calm ? 0 : 450); } };
+  document.addEventListener('error', e => { if (e.target.tagName !== 'SCRIPT') return; window.splash.end(); $('fail').hidden = false; $('fail').textContent = 'Part of the game could not be loaded. Check the connection and reload.'; }, true);
+  $('splash').onclick = () => ready && window.splash.end(); document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') window.splash.to(.6 * ++n / document.scripts.length); }, true); draw(); requestAnimationFrame(step);
+}</script>
 <canvas id="view" aria-label="The course"></canvas>
 
 <div id="hud">
@@ -36,29 +68,20 @@
 </div>
 
 <main id="menu">
-  <form id="setup">
+  <form id="setup"><div>
     <h1 id="courseName">Eighteen Islands</h1>
     <div class="seg" id="course" role="group" aria-label="Course"></div>
-    <fieldset id="tees" hidden><legend>Tees</legend><div class="seg" id="tee"></div></fieldset>
     <div id="rows"></div>
-    <fieldset><legend>Game</legend><div class="seg" id="mode"></div><p id="modeNote"></p></fieldset>
-    <fieldset><legend>Level</legend><div class="seg" id="level"></div><p id="levelNote"></p></fieldset>
-    <fieldset><legend>Round</legend><div class="seg" id="round"></div></fieldset>
-    <fieldset><legend>Light</legend><div class="seg" id="sky"></div><p id="skyNote"></p></fieldset>
-    <label id="pick" hidden>Hole <select id="oneHole"></select></label>
+    </div><div>
+    <div id="opts" role="group" aria-label="The round"></div>
+    <fieldset id="p-mode" hidden aria-label="Game"><div class="seg" id="mode"></div><p id="modeNote"></p></fieldset>
+    <fieldset id="p-level" hidden aria-label="Level"><div class="seg" id="level"></div><p id="levelNote"></p></fieldset>
+    <fieldset id="p-round" hidden aria-label="Round"><div class="seg" id="round"></div><label id="pick" hidden>Hole <select id="oneHole"></select></label></fieldset>
+    <fieldset id="p-tee" hidden aria-label="Tees"><div class="seg" id="tee"></div></fieldset>
+    <fieldset id="p-sky" hidden aria-label="Light"><div class="seg" id="sky"></div><p id="skyNote"></p></fieldset>
     <div class="go"><button type="submit" id="start" disabled>Loading the course…</button><button type="button" id="resume" hidden>Resume round<small id="resumeN"></small></button></div>
-    <button type="button" id="bBook">Rounds and statistics</button>
-    <details><summary>Controls and settings</summary>
-      <dl><dt>Swing</dt><dd>Hold Space or the Swing button. Let go at the power you want. Tap again as the marker crosses the snap line: early hooks, late slices. A short backswing comes down slowly and is easy to time. Swinging past full, into the red, adds up to 10% but comes down fast, and a bad snap costs more. A quick tap also works in place of holding: tap to start, tap for power, tap for snap. Putts have no snap.</dd>
-      <dt>Aim</dt><dd>Left and right arrows, or drag the view. The crosshair on the grass shows the line, not where the ball lands.</dd>
-      <dt>Rangefinder</dt><dd>The button by the pin distance, or R. Click a spot, the flag or a tree to see how far it is. Drag to look around. You can also tap the enlarged map.</dd>
-      <dt>Club</dt><dd>Up and down arrows. Distances shown are carry from your lie. Near the green, a chip lands early and rolls to the pin, and its distance counts the roll. In a greenside bunker you get a splash: a big swing for a short, high shot. Snap too early and it is heavy and falls short, too late and it is thin and flies long.</dd>
-      <dt>Shape</dt><dd>The Shape button, or A and D to bend the ball left (draw) or right (fade), W and S to hit it higher or lower. A bent shot starts beside your line and comes back to it, so aim where you want it to land. Shaped shots have a smaller snap area.</dd>
-      <dt>Games</dt><dd>In match play and skins a player who can no longer win or halve a hole picks up, and gets no score for it.</dd>
-      <dt>Keys</dt><dd>G slope, R rangefinder, V map, C card, M sound</dd></dl>
-      <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="qual"></div>
-      <p id="credits">Nicklastorp is modelled on the real course of Nicklastorp Golfklubb in Karlskrona, not made by or with the club. Map shapes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Ground heights from contours © Lantmäteriet (CC BY 4.0), and Copernicus DEM GLO-30 (© DLR and Airbus, provided by the EU and ESA) and Mapzen Terrain Tiles. Trees from the Meta and WRI canopy height map (CC BY 4.0).</p>
-    </details>
+    <div class="more"><button type="button" id="bBook">Rounds and statistics</button><button type="button" id="bHelp">Controls and settings</button></div>
+    </div>
   </form>
 </main>
 
@@ -66,6 +89,17 @@
 <dialog id="book" aria-labelledby="bookT"><h2 id="bookT" tabindex="-1" autofocus>Rounds and statistics</h2><div id="bookB">
   <div id="bPick"><label>Player<select id="bWho"></select></label><label>Course<select id="bCourse"></select></label><label>Level<select id="bLevel"></select></label></div>
   <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div><button id="bookGo">Back to the clubhouse</button></dialog>
+<dialog id="help" aria-labelledby="helpT"><h2 id="helpT" tabindex="-1" autofocus>Controls and settings</h2>
+  <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="qual"></div>
+  <dl><dt>Swing</dt><dd>Hold Space or the Swing button. Let go at the power you want. Tap again as the marker crosses the snap line: early hooks, late slices. A short backswing comes down slowly and is easy to time. Swinging past full, into the red, adds up to 10% but comes down fast, and a bad snap costs more. A quick tap also works in place of holding: tap to start, tap for power, tap for snap. Putts have no snap.</dd>
+      <dt>Aim</dt><dd>Left and right arrows, or drag the view. The crosshair on the grass shows the line, not where the ball lands.</dd>
+      <dt>Rangefinder</dt><dd>The button by the pin distance, or R. Click a spot, the flag or a tree to see how far it is. Drag to look around. You can also tap the enlarged map.</dd>
+      <dt>Club</dt><dd>Up and down arrows. Distances shown are carry from your lie. Near the green, a chip lands early and rolls to the pin, and its distance counts the roll. In a greenside bunker you get a splash: a big swing for a short, high shot. Snap too early and it is heavy and falls short, too late and it is thin and flies long.</dd>
+      <dt>Shape</dt><dd>The Shape button, or A and D to bend the ball left (draw) or right (fade), W and S to hit it higher or lower. A bent shot starts beside your line and comes back to it, so aim where you want it to land. Shaped shots have a smaller snap area.</dd>
+      <dt>Games</dt><dd>In match play and skins a player who can no longer win or halve a hole picks up, and gets no score for it.</dd>
+      <dt>Keys</dt><dd>G slope, R rangefinder, V map, C card, M sound</dd></dl>
+  <p id="credits">Nicklastorp is modelled on the real course of Nicklastorp Golfklubb in Karlskrona, not made by or with the club. Map shapes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Ground heights from contours © Lantmäteriet (CC BY 4.0), and Copernicus DEM GLO-30 (© DLR and Airbus, provided by the EU and ESA) and Mapzen Terrain Tiles. Trees from the Meta and WRI canopy height map (CC BY 4.0).</p>
+<button id="helpGo">Back to the clubhouse</button></dialog>
 <p id="fail" hidden></p>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>

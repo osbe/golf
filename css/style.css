@@ -66,23 +66,24 @@ body.wait .step,body.wait #swing,body.wait #bShape{opacity:.45}body.wait .step b
 
 #menu{position:fixed;inset:0;overflow:auto;display:none;padding:max(16px,4vh) max(16px,5vw)}
 body.menu #menu{display:grid;align-items:center;justify-items:start}
-#setup{background:var(--board);color:#fff;width:min(460px,100%);padding:26px 28px;border-radius:6px;box-shadow:0 10px 50px #0006}
+#setup{background:var(--board);color:#fff;width:min(460px,100%);padding:22px 24px;border-radius:6px;box-shadow:0 10px 50px #0006}
 h1{margin:0;font-size:clamp(40px,7vw,52px);line-height:1;font-weight:700}
-#course{margin:14px 0}#tees{margin:0 0 14px}#tee button{padding:4px 2px}#credits{font-size:13px;color:var(--soft)}#credits a{color:#fff}
+#course{margin:14px 0}#tee button{padding:4px 2px}#credits{font-size:13px;color:var(--soft)}#credits a{color:#fff}
 .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:6px}
 .row input,.row select,#pick select{height:44px;border:0;border-radius:3px;padding:0 12px;background:var(--tile);color:var(--ink);font:600 20px 'Barlow Condensed',sans-serif;width:100%}
 .row p{grid-column:1/-1;margin:-4px 0 2px;font-size:15px;line-height:1.3;color:var(--soft)}.row.cpu input{display:none}.row.cpu select{grid-column:1/-1}
 .row.off input{background:#2b5a48;color:var(--soft)}
-fieldset{border:0;padding:0;margin:14px 0 0}legend{padding:0;margin-bottom:4px;font-size:18px}
+#opts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:14px}#opts button{grid-column:span 3;text-align:left;background:#155640;color:#fff;padding:6px 12px;min-height:56px;line-height:1.15}#opts[data-n="5"] button:nth-child(-n+3){grid-column:span 2}#opts button:hover{background:#1d6d52}
+#opts span{display:block;font:500 14px/1.2 Barlow,sans-serif;color:var(--soft)}#opts strong{font-size:20px;white-space:nowrap}#opts [aria-expanded=true]{background:var(--deep);box-shadow:inset 0 0 0 2px var(--soft)}
+fieldset{border:0;padding:8px;margin:4px 0 0;background:var(--deep);border-radius:3px}fieldset{scroll-margin:12px 0 90px}fieldset .seg{margin:0}fieldset p{padding:6px 4px 0}
 .seg{display:flex;gap:4px;margin-bottom:6px}
 .seg button{flex:1;background:#155640;color:#fff;padding:4px 6px}.seg button:hover{background:#1d6d52}
 .seg [aria-pressed=true],.seg [aria-pressed=true]:hover{background:var(--tile);color:var(--ink)}
 #levelNote,#modeNote,#skyNote{margin:0;font-size:15px;color:var(--soft)}
 #pick{display:grid;gap:4px;margin-top:8px}
-.go{display:flex;gap:8px;margin-top:20px}.go button{flex:1;font-size:22px;min-height:52px}
+.go{display:flex;gap:8px;margin-top:8px;padding:8px 0;position:sticky;bottom:min(-16px,-4vh);background:var(--board);z-index:1}.go button{flex:1;font-size:22px;min-height:52px}
 #start{background:var(--red);color:#fff}#start:hover{background:#d8193a}
-#start small,#resume small{display:block;font:500 14px/1.2 Barlow,sans-serif}#bBook{width:100%;margin-top:8px;background:#155640;color:#fff}#bBook:hover{background:#1d6d52}
-details{margin-top:14px}summary{cursor:pointer;min-height:32px}
+#start small,#resume small{display:block;font:500 14px/1.2 Barlow,sans-serif}.more{display:flex;gap:4px;margin-top:8px}.more button{flex:1;padding:4px;background:none;color:var(--soft);font-size:17px;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}.more button:hover{color:#fff}
 dl{margin:6px 0 12px;font-size:15px}dt{font-weight:600}dd{margin:0 0 6px;color:var(--soft)}
 
 dialog{border:0;border-radius:6px;background:var(--board);color:#fff;padding:20px;width:min(760px,calc(100vw - 24px));max-height:92vh;overflow:auto;box-shadow:0 10px 60px #0009}
@@ -100,8 +101,10 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
 .kinds{table-layout:fixed}.kinds th,.kinds th:first-child,.kinds td:first-child{text-align:center;white-space:normal;line-height:1.1;min-width:0}
 #book ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}#book li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;background:#155640;border-radius:3px;padding:6px 6px 6px 12px}#book li.sheet{display:block;background:none;padding:4px 0}
 #book li strong{display:block;font-size:20px;line-height:1.15}#book li span{font-size:14px;color:var(--soft)}#book li button{background:var(--board);color:#fff}#book li button:hover{background:#1d6d52}#book li [data-do=go]{background:var(--tile);color:var(--ink)}#book li .sure{background:var(--red)}
-#bookGo{margin-top:14px}#bookT{outline:0}#resume{padding:4px 6px}#cardGo,#bookGo{width:100%;background:var(--red);color:#fff;font-size:22px}
-#fail{position:fixed;inset:auto 16px 16px;background:var(--tile);padding:16px;border-radius:4px;margin:0}
+#bookGo{margin-top:14px}#bookT{outline:0}#resume{padding:4px 6px}#helpT{outline:0}#cardGo,#bookGo,#helpGo{width:100%;background:var(--red);color:#fff;font-size:22px}
+#splash{position:fixed;inset:0;z-index:9;background:#1f6ea6;transition:opacity .4s}#splash.gone{opacity:0;pointer-events:none}#splash svg{position:absolute;inset:0;width:100%;height:100%}
+#splash div{position:absolute;left:max(20px,5vw);top:max(20px,9vh);color:#fff}#splash strong{display:block;font-size:clamp(54px,9vw,104px);font-weight:700;line-height:.9;max-width:5em}#splash span{display:block;margin-top:12px;font-size:18px;font-weight:500}
+#fail{position:fixed;z-index:10;inset:auto 16px 16px;background:var(--tile);padding:16px;border-radius:4px;margin:0}
 
 .ph{display:none}
 @media(min-width:821px) and (max-width:1020px) and (min-height:561px){
@@ -142,9 +145,10 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
   body.wait :is(#deck,#meter){display:none!important}body.range :is(#deck,#meter,.ph,#tools){display:none!important}body.range #hint{bottom:24px!important;right:14px;text-align:center}
   body.intro :is(.ph,#pinBox,#wind){display:none!important}body.intro #hint{bottom:24px;right:14px;text-align:center}
   /* clubhouse: the start button is always in reach */
-  .go{position:sticky;bottom:-12px;background:var(--board);padding:10px 0 14px;margin:12px 0 0;z-index:1}body.menu #menu{padding:12px}#round button,#sky button{padding:4px 2px}
+  .go{position:sticky;bottom:-12px;background:var(--board);padding:8px 0;margin:6px 0 0;z-index:1}.more{margin-top:0}body.menu #menu{padding:12px;align-items:end;justify-items:center}#sky button{padding:4px 2px}h1{font-size:36px}#course{margin:10px 0}#opts{margin-top:10px}
 }
 @media(max-height:560px) and (min-width:600px){
+  body.menu #menu{align-items:center}#setup{width:min(800px,100%);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:16px 18px}#setup #opts{margin-top:0}#splash strong{font-size:48px}
   #hud #deck{left:auto;right:64px;transform:none;grid-template-columns:200px 84px 130px;width:auto}#swing{grid-column:auto}[data-small] #clubBox{grid-column:1/3}
   body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #hud #deck{grid-template-columns:200px}body:is([data-phase=ready],[data-phase=back],[data-phase=down]) #meter{right:334px;height:66vh}
   #meter{bottom:14px;height:44vh}#hint{bottom:14px;right:auto;width:34vw}#deck:has(#aimBox.open)~#hint{bottom:14px}#map.big{height:92vh;top:4vh}
@@ -152,7 +156,7 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
 @media(max-width:480px){
   #toast{font-size:23px;top:22%}
   dialog{padding:16px 12px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}#bPick select{font-size:16px;padding:0 4px}#book li strong{font-size:18px}#book li button{padding:4px 10px}
-  #setup{padding:20px 18px}.seg button{font-size:16px}
+  #setup{padding:16px 14px 8px}.seg button{font-size:16px}
   table{border-spacing:2px}th,td{font-size:16px;min-width:19px;padding:0 1px}th{font-size:14px}th:first-child,td:first-child{min-width:48px;max-width:62px;padding-left:3px;white-space:normal;line-height:1.05;overflow-wrap:anywhere}
 }
-@media(prefers-reduced-motion:reduce){#hud,#toast{transition:none}}
+@media(prefers-reduced-motion:reduce){#hud,#toast,#splash{transition:none}}
