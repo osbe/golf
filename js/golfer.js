@@ -193,7 +193,7 @@ Go.setClub = c => {
   const lie = Math.atan2(reach, hy); for (const h of Go.heads) h.rotation.z = lie;
 };
 // place the group: x,z of the ball, height function, heading
-Go.place = (x, z, dir, hole) => { Go.g.position.set(x, hole.hAt(x, z), z); Go.g.rotation.y = -dir; const f = (lx, lz) => hole.hAt(x + lx * Math.cos(dir) - lz * Math.sin(dir), z + lx * Math.sin(dir) + lz * Math.cos(dir)) - Go.g.position.y; Go.fy = [-1, 1].map(k => G.clamp(f(FEET - Go.d, Go.at.fwd + k * Go.at.wide), -.36, .36)); };
+Go.place = (x, z, dir, hole) => { Go.g.position.set(x, hole.hAt(x, z), z); Go.g.rotation.y = -dir; const f = (lx, lz) => hole.hAt(x + lx * Math.cos(dir) - lz * Math.sin(dir), z + lx * Math.sin(dir) + lz * Math.cos(dir)) - Go.g.position.y; Go.fy = [-1, 1].map(k => G.clamp(f(FEET - Go.d, Go.at.fwd + k * Go.at.wide), -.36, .36)); Go.soles ||= [0, 1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.5, .27).rotateX(-Math.PI / 2), G.scene.blob.material.clone()); m.material.opacity = .5; Go.g.add(m); return m; }); Go.soles.forEach((m, i) => m.position.set(FEET - Go.d + .05, Go.fy[i] + .012, Go.at.fwd + (i ? 1 : -1) * Go.at.wide)); };   // soft shade where the shoes meet the grass
 
 // ---- The swing ----
 // A smooth curve through keys that never overshoots them.

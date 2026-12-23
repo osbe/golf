@@ -49,7 +49,7 @@ function noiseTexture(n = 256) {    // four seamless noises in one texture
     let lo = 1e9, hi = -1e9; for (const v of f) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     for (let k = 0; k < f.length; k++) d[k * 4 + ch] = 255 * (f[k] - lo) / (hi - lo);
   }
-  const t = new T.DataTexture(d, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  const t = new T.DataTexture(d, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; /* 16 costs a third more per frame and looks the same */ t.needsUpdate = true;
   return t;
 }
 const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return c; };
@@ -63,7 +63,7 @@ S.init = el => {
   U.uNoise.value = noiseTexture();
   S.sun = new T.DirectionalLight(0xffffff, 3); S.sun.castShadow = true; S.sun.shadow.mapSize.set(1024, 1024); S.sun.shadow.bias = -.0006; S.sun.shadow.normalBias = .02;
   Object.assign(S.sun.shadow.camera, { left:-5, right:5, top:5, bottom:-5, near:1, far:60 });
-  S.hemi = new T.HemisphereLight(0xffffff, 0xffffff, 1); sc.add(S.sun, S.sun.target, S.hemi);
+  S.probe = new T.LightProbe(); sc.add(S.sun, S.sun.target, S.probe);
 
   S.sky = new T.Mesh(new T.SphereGeometry(6000, 32, 16), new T.ShaderMaterial({ side:T.BackSide, depthWrite:false, uniforms:U,
     vertexShader:'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -175,6 +175,19 @@ const STRIPE = 5.5, stretch = l => { const q = l.map(p => [p[0], p[1]]), out = (
 const cutD = (cuts, x, z) => { let d = 1e9; for (const l of cuts) for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], dx = l[i][0] - ax, dz = l[i][1] - az, t = G.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)); d = Math.min(d, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2); } return Math.sqrt(d); };
 // The light of the hole. sky: 0 follows the round from morning to evening, 1 mist, 2 clear, 3 evening, 4 grey.
 S.SKIES = [['Auto', 'Follows the round: mist on the 1st, evening sun on the 18th.'], ['Mist', 'Early morning, with mist in the low ground.'], ['Clear', 'Midday sun and a few clouds.'], ['Evening', 'Low golden sun and long shadows.'], ['Grey', 'Overcast, with soft light.']];
+// Light from the sky itself, for everything the sun does not reach: blue from above, pale from the horizon, brighter round the sun, and green back up from the grass.
+// It is what a photographed sky (HDRI) would give, but worked out from the sky that is drawn, so it follows the hour and the weather.
+const DIRS = Array.from({ length:240 }, (_, i) => { const y = 1 - (i + .5) / 120, r = Math.sqrt(1 - y * y), a = i * 2.39996; return V(Math.cos(a) * r, y, Math.sin(a) * r); });
+const skyLight = (mix, el, dull, mist) => {
+  const zen = U.uZen.value, hor = U.uHor.value, sun = U.uSunC.value, sh = S.probe.sh.coefficients, basis = new Array(9).fill(0), c = new T.Color(), white = mix('#eef3fa', '#f6e6da', '#e4e8ec', '#ecebe6'), cloud = .16 + .3 * U.uCover.value + .3 * dull;
+  const lit = L('#5d7436').multiply(c.copy(sun).multiplyScalar(.75 * Math.sin(el) * (1 - .8 * dull)).add(hor)), top = new T.Color(); let sum = 0;
+  for (const k of sh) k.set(0, 0, 0);
+  for (const d of DIRS) {
+    if (d.y > 0) { c.copy(hor).lerp(zen, 1 - (1 - d.y) ** (2.6 + 5 * U.uWarm.value)).lerp(white, cloud); const s = Math.max(0, d.dot(U.uSun.value)); c.r += sun.r * .5 * s ** 6 * (1 - dull); c.g += sun.g * .5 * s ** 6 * (1 - dull); c.b += sun.b * .5 * s ** 6 * (1 - dull); top.r += c.r * d.y; top.g += c.g * d.y; top.b += c.b * d.y; } else c.copy(lit);
+    T.SphericalHarmonics3.getBasisAt(d, basis); for (let k = 0; k < 9; k++) { sh[k].x += c.r * basis[k]; sh[k].y += c.g * basis[k]; sh[k].z += c.b * basis[k]; }
+  }
+  const want = .8 + .55 * dull + .2 * mist + .2 * G.smooth(.5, .2, el), have = (top.r * .21 + top.g * .72 + top.b * .07) / 60; S.probe.intensity = 1; for (const k of sh) k.multiplyScalar(4 * Math.PI / DIRS.length * want / have);
+};
 const light = (h, t, sky, seed) => {
   const r = G.rng(seed * 31 + 5)(); let el, mist = 0, dull = 0, cover = .2 + r * .5, warm;
   if (sky) t = [0, .02, .42, 1, .5][sky];
@@ -185,13 +198,14 @@ const light = (h, t, sky, seed) => {
   S.mood = { t, mist, dull, cover, warm, sky }; U.uMist.value = mist; U.uDull.value = dull; U.uCover.value = cover; U.uWarm.value = t > .5 ? warm : 0;
   U.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   U.uSunC.value.copy(mix('#fff3dd', '#ffb56a', '#dfe3e6', '#ffe0b0')); U.uZen.value.copy(mix('#2a6cbd', '#3f74c0', '#8b98a4', '#6f9fd0')); U.uHor.value.copy(mix('#a6cdea', '#f6cfa2', '#b9c2c8', '#e9e4d8'));
-  S.sun.color.copy(U.uSunC.value); S.sun.intensity = 2.5 * (1 + 1.1 * G.smooth(.5, .2, el)) * (1 - .82 * dull) * (1 - .25 * mist);   // a low sun still lights the grass S.hemi.color.copy(mix('#a9c9ee', '#b9c3e6', '#cfd6dc', '#dadcdc')); S.hemi.groundColor.copy(L('#5e6b3c')); S.hemi.intensity = 1.05 + .85 * dull + .3 * mist + .3 * G.smooth(.5, .2, el);
+  S.sun.color.copy(U.uSunC.value); S.sun.intensity = 2.5 * (1 + 1.1 * G.smooth(.5, .2, el)) * (1 - .82 * dull) * (1 - .25 * mist);   // a low sun still lights the grass
+  skyLight(mix, el, dull, mist);
   S.sc.fog.color.copy(U.uHor.value); S.sc.fog.density = .00085 + .0005 * dull + .0004 * mist;
   // mist fills the low ground: its floor is the lowest tenth of the land, or the sea
   const lo = Float32Array.from(h.H).sort()[h.H.length * .1 | 0], u = U.uSun.value, c = U.uSunC.value; AIR.set([mist, lo, 7, u.x, u.y, u.z, c.r, c.g, c.b, 1 - dull]);
 };
 S.load = (hole, t, sky = 0, seed = 3) => {             // build the drawn land for one hole; t 0..1 is the time of day
-  const sc = S.sc, h = hole; S.hole = h; S.plant = null;
+  const sc = S.sc, h = hole; S.hole = h; S.plant = null; for (const o of S.scars) sc.remove(o); S.scars = [];
   light(h, t, sky, seed);
   if (S.land) { sc.remove(S.land); S.land.geometry.dispose(); S.landU.uMask.value.dispose(); S.landU.uDepth.value.dispose(); S.landU.uMow.value.dispose(); }
   const n = h.H.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = new Uint32Array((h.nx - 1) * (h.nz - 1) * 6); let o = 0;
@@ -218,6 +232,7 @@ S.load = (hole, t, sky = 0, seed = 3) => {             // build the drawn land f
       const x = (t.x + Math.cos(a) * q - su.x * k - h.x0) * s2, z = (t.z + Math.sin(a) * q - su.z * k - h.z0) * s2, r = (.5 + rr() * .7) * s2 * t.r * (busy ? .8 : .42);
       const gr = c.createRadialGradient(x, z, 0, x, z, r); gr.addColorStop(0, 'rgba(0,0,0,.42)'); gr.addColorStop(.6, 'rgba(0,0,0,.24)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x - r, z - r, r * 2, r * 2);
     }
+    for (const t of h.trees) if (t.play < 60) { const x = (t.x - h.x0) * s2, z = (t.z - h.z0) * s2, r = (.7 + t.r * .32) * s2, gr = c.createRadialGradient(x, z, 0, x, z, r); gr.addColorStop(0, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(x - r, z - r, r * 2, r * 2); }   // little sky reaches the foot of a tree
   }).getContext('2d').getImageData(0, 0, cw, ch).data;
   const dp = new Uint8Array(cw * ch * 4);
   for (let j = 0, k = 0; j < ch; j++) for (let i = 0; i < cw; i++, k += 4) { dp[k] = px[k]; const X = h.x0 + (i + .5) / s2, Z = h.z0 + (j + .5) / s2; dp[k + 1] = G.clamp((h.over(X, Z) + 4) / 8) * 255; dp[k + 2] = G.clamp((h.ditchD(X, Z) + 3) / 8) * 255; dp[k + 3] = G.clamp((h.pathD(X, Z) + 3) / 8) * 255; }
@@ -361,7 +376,25 @@ const tuft = far => {               // far: a few single triangles do the work o
 function makeTufts() {
   const mat = sway(new T.MeshLambertMaterial({ side:T.DoubleSide, vertexColors:true }), '.03*position.y*position.y'); S.tufts = new T.Group(); S.sc.add(S.tufts);
   S.tuftL = [0, 1].map(far => { const m = new T.InstancedMesh(tuft(far), mat, 15000); m.frustumCulled = false; m.receiveShadow = !far; m.setColorAt(0, new T.Color(1, 1, 1)); m.count = 0; S.tufts.add(m); return m; });
+  // Mown grass: small mats of single upright blades, which only lighten or darken the ground already painted behind them. That keeps its stripes, shade and colour, and costs next to nothing.
+  const pos = [], tones = [], r = G.rng(12);
+  for (let i = 0; i < 130; i++) { const tone = .72 + r() * .6, x = (r() - .5) * MAT * 1.15, z = (r() - .5) * MAT * 1.15, a = r() * 6.28, w = .0028 + r() * .0022, h = .55 + r() * .45, b = r() * 6.28, l = .012 * r(), c = Math.cos(a) * w, s = Math.sin(a) * w; pos.push(x - c, 0, z - s, x + c, 0, z + s, x + Math.cos(b) * l, h, z + Math.sin(b) * l); for (let k = 0; k < 3; k++) tones.push(tone); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('aTone', new T.Float32BufferAttribute(tones, 1));
+  const mat2 = new T.ShaderMaterial({ side:T.DoubleSide, forceSinglePass:true, transparent:true, depthWrite:false, blending:T.CustomBlending, blendSrc:T.DstColorFactor, blendDst:T.SrcColorFactor, uniforms:{ uTime:U.uTime, uWind:U.uWind },
+    vertexShader:`attribute float aTone; varying float vT; uniform float uTime; uniform vec2 uWind;
+      void main(){ vec4 p=modelMatrix*instanceMatrix*vec4(position,1.); p.xz+=uWind*(.6+sin(uTime*2.3+p.x*1.3+p.z*.9))*.004*position.y; vT=.5*pow(aTone*mix(.8,1.4,position.y),.4545); gl_Position=projectionMatrix*viewMatrix*p; }`,
+    fragmentShader:'varying float vT; void main(){ gl_FragColor=vec4(vec3(clamp(vT,.36,.65)),1.); }' }); S.carpet = new T.InstancedMesh(g, mat2, 3000); S.carpet.frustumCulled = false; S.carpet.renderOrder = -1; S.carpet.count = 0; S.tufts.add(S.carpet);
 }
+const MAT = .25, CUT = { fairway:.017, tee:.014, fringe:.013, green:.006 };
+const laySward = (x, z, dir) => {       // from the camera's feet to a little past the ball; the blades shorten with distance so no edge shows
+  const h = S.hole, o = S.carpet, R = [0, 8, 10.5][S.quality], r = G.rng(7), m = new T.Matrix4(), q = new T.Quaternion(), turn = new T.Quaternion(), up = V(0, 1, 0), nv = V(), at = V(), sc = V(), sn = Math.sin(dir), cs = Math.cos(dir), cx = x - sn * 4.5, cz = z + cs * 4.5; let n = 0;
+  for (let f = 1; f < R; f += MAT) for (let s = -f * .85 - .5; s < f * .85 + .5 && n < 3000; s += MAT) {
+    const a = f + (r() - .5) * .08, b = s + (r() - .5) * .08, px = cx + sn * a + cs * b, pz = cz - cs * a + sn * b, t = CUT[h.surf(px, pz)]; if (!t) continue;
+    const [gx, gz] = h.grad(px, pz); q.setFromUnitVectors(up, nv.set(-gx, 1, -gz).normalize()).multiply(turn.setFromAxisAngle(up, r() * 6.28));
+    m.compose(at.set(px, h.hAt(px, pz) - .001, pz), q, sc.set(1, t * G.smooth(R, R * .55, Math.hypot(a, b)), 1)).toArray(o.instanceMatrix.array, n++ * 16);
+  }
+  o.count = n; upload(o.instanceMatrix, n);
+};
 // ---- What a real site adds: ponds, the land beyond, houses, stakes and stones ----
 function dress(h) {
   for (const o of [...S.water.children, ...(S.extra ? S.extra.children : [])]) { o.geometry.dispose(); o.parent.remove(o); } if (!S.extra) S.sc.add(S.extra = new T.Group());
@@ -410,6 +443,7 @@ S.growTufts = (x, z, dir) => {
   if (S.hole.ponds.length) { const f = [x + Math.sin(dir) * 60, z - Math.cos(dir) * 60]; S.seaU.uPlane.value = S.hole.ponds.reduce((a, b) => { const d = ({ near, ...q }, p = near || q) => Math.hypot(Math.max(p.x0 - f[0], f[0] - p.x1, 0), Math.max(p.z0 - f[1], f[1] - p.z1, 0)); return d(b) < d(a) ? b : a; }).lv; }
   const p = S.plant && S.plant.key === plantKey(x, z, dir) ? S.plant : S.scout(x, z, dir); while (!p.step());
   S.tuftL.forEach((o, i) => { const n = o.count = p.N[i]; o.instanceMatrix.array.set(p.M[i].subarray(0, n * 16)); o.instanceColor.array.set(p.C[i].subarray(0, n * 3)); upload(o.instanceMatrix, n); upload(o.instanceColor, n); });
+  laySward(x, z, dir);
 };
 
 // ---- Flag, ball, markers, effects ----
@@ -422,7 +456,8 @@ function makeProps() {
   S.cup = new T.Group(); S.cup.add(cup, rim); S.pin.add(S.pole, S.flag, S.cup); sc.add(S.pin);
   const dim = new T.CanvasTexture(canvas(256, 128, c => { c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 128); for (let y = 0; y < 13; y++) for (let x = 0; x < 26; x++) { const X = x * 10 + (y % 2) * 5, Y = y * 10 + 4, g = c.createRadialGradient(X, Y, 0, X, Y, 4.4); g.addColorStop(0, '#a9adb3'); g.addColorStop(1, '#fff'); c.fillStyle = g; c.beginPath(); c.arc(X, Y, 4.4, 0, 7); c.fill(); } }));
   S.ball = new T.Mesh(new T.SphereGeometry(G.BALL_R, 24, 16), new T.MeshPhongMaterial({ map:dim, shininess:50, specular:0x333333, emissive:0x2a2a2a })); S.ball.castShadow = true; sc.add(S.ball);
-  S.blob = new T.Mesh(new T.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color:0, transparent:true, opacity:.4, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-3, polygonOffsetUnits:-6 })); sc.add(S.blob);
+  S.soft = new T.CanvasTexture(canvas(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, 1], [.35, .8], [.65, .3], [1, 0]].forEach(([a, o]) => g.addColorStop(a, `rgba(0,0,0,${o})`)); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }));
+  S.blob = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map:S.soft, color:0, transparent:true, opacity:.4, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-3, polygonOffsetUnits:-6 })); sc.add(S.blob);
   S.peg = new T.Mesh(new T.CylinderGeometry(.006, .003, .05, 8).translate(0, -.025, 0), std('#f1e2c0')); sc.add(S.peg);
   S.marks = [-2.4, 2.4].map(x => { const m = new T.Mesh(new T.SphereGeometry(.075, 16, 12), std('#d3122e')); m.userData.x = x; m.castShadow = true; sc.add(m); return m; });
   S.fx = new T.Group(); sc.add(S.fx);
@@ -437,7 +472,8 @@ function makeProps() {
   // slope beads
   S.beads = new T.InstancedMesh(new T.SphereGeometry(.028, 8, 6), new T.MeshBasicMaterial({ transparent:true, opacity:.9 }), 700); S.beads.setColorAt(0, new T.Color(1, 1, 1)); S.beads.count = 0; S.beads.frustumCulled = false; S.fx.add(S.beads); S.beadL = [];
   // spray
-  S.pn = 90; const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(new Float32Array(S.pn * 3).fill(-99), 3)); S.spray = new T.Points(pg, new T.PointsMaterial({ size:.06, transparent:true, opacity:.9 })); S.spray.frustumCulled = false; S.fx.add(S.spray); S.pv = new Float32Array(S.pn * 3);
+  S.scars = []; S.scarM = new T.MeshLambertMaterial({ transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-3, polygonOffsetUnits:-6, map:new T.CanvasTexture(canvas(96, 48, c => { const r = G.rng(3); for (let i = 0; i < 420; i++) { const a = r() * 6.28, q = Math.sqrt(r()), x = 48 + Math.cos(a) * q * 40, y = 24 + Math.sin(a) * q * 15 * (1 - .3 * (x - 48) / 40); c.fillStyle = `hsla(${28 + r() * 12} ${24 + r() * 12}% ${11 + r() * 13}% / .75)`; c.fillRect(x, y, 2 + r() * 5, 1 + r() * 2); } })) }); S.scarM.map.encoding = T.sRGBEncoding;
+  S.pn = 90; const pg = new T.BufferGeometry(); pg.setAttribute('position', new T.BufferAttribute(new Float32Array(S.pn * 3).fill(-99), 3)); pg.setAttribute('color', new T.BufferAttribute(new Float32Array(S.pn * 3).fill(1), 3)); S.spray = new T.Points(pg, new T.PointsMaterial({ size:.06, vertexColors:true, transparent:true, opacity:.9 })); S.spray.frustumCulled = false; S.fx.add(S.spray); S.pv = new Float32Array(S.pn * 3);
 }
 function placePin(h) {
   const p = h.pin; S.pin.position.set(p.x, p.y, p.z); const [a, b] = h.grad(p.x, p.z); S.cup.quaternion.setFromUnitVectors(V(0, 1, 0), V(-a, 1, -b).normalize()); S.cup.position.y = .004;
@@ -447,9 +483,16 @@ function placePin(h) {
   for (let x = -R; x < R; x++) for (let z = -R; z < R; z++) { const u = Math.round(g.x + x), v = Math.round(g.z + z); if (h.greenD(u, v) < -.3 && S.beadL.length < 700) S.beadL.push({ x:u, z:v, t:((u * 7 + v * 13) % 10 + 10) % 10 / 10 }); }
 }
 S.burst = (p, kind, v = 1) => {
-  const a = S.spray.geometry.attributes.position, m = S.spray.material; m.color.copy(L({ sand:'#ecd9ac', water:'#e8f4fa', turf:'#5d6b2e' }[kind])); m.size = kind === 'water' ? .13 : .05;
-  const n = kind === 'turf' ? 16 : S.pn; for (let i = 0; i < S.pn; i++) { a.setXYZ(i, p.x, i < n ? p.y + .02 : -99, p.z); const q = Math.random() * 6.28, r = Math.random() * v; S.pv.set([Math.cos(q) * r * .7 + (p.fx || 0), (1 + Math.random() * 2.2) * v, Math.sin(q) * r * .7 + (p.fz || 0)], i * 3); }
+  const a = S.spray.geometry.attributes.position, e = S.spray.geometry.attributes.color, m = S.spray.material, [one, two] = { sand:['#ecd9ac', '#c9b383'], water:['#e8f4fa', '#cfe3ee'], turf:['#64792f', '#4a3521'] }[kind].map(L); m.size = { water:.13, sand:.035, turf:.032 }[kind];
+  for (let i = 0; i < S.pn; i++) { const k = Math.random(); e.setXYZ(i, G.lerp(one.r, two.r, k), G.lerp(one.g, two.g, k), G.lerp(one.b, two.b, k)); } e.needsUpdate = true;
+  const n = kind === 'turf' ? 45 : S.pn; for (let i = 0; i < S.pn; i++) { a.setXYZ(i, p.x, i < n ? p.y + .02 : -99, p.z); const q = Math.random() * 6.28, r = Math.random() * v; S.pv.set([Math.cos(q) * r * .7 + (p.fx || 0), (1 + Math.random() * 2.2) * v, Math.sin(q) * r * .7 + (p.fz || 0)], i * 3); }
   a.needsUpdate = true; S.sprayOn = 2;
+};
+// an iron takes a strip of turf just past the ball, and the mark stays for the rest of the hole
+S.divot = (p, dir, v) => {
+  const h = S.hole, x = p.x + Math.sin(dir) * .1, z = p.z - Math.cos(dir) * .1; if (S.scars.some(o => Math.hypot(o.position.x - x, o.position.z - z) < .03)) return;
+  const [a, b] = h.grad(x, z), o = S.scars.length < 24 ? new T.Mesh(S.scarG ||= new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), S.scarM) : S.scars.shift();
+  o.position.set(x, h.hAt(x, z) + .006, z); o.scale.set(.1 + .14 * v, 1, .085); o.quaternion.setFromUnitVectors(V(0, 1, 0), V(-a, 1, -b).normalize()).multiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2 - dir)); o.receiveShadow = true; S.sc.add(o); S.scars.push(o);
 };
 S.setBall = (x, y, z) => { S.ball.position.set(x, y, z); };
 
@@ -463,7 +506,7 @@ S.render = (dt, wind) => {
   S.sky.position.copy(c.position); S.sky.position.y = 0;
   // ball, flag and pole keep a minimum size on screen so they can be followed
   const b = S.ball.position, d = c.position.distanceTo(b), px = 2 * Math.tan(c.fov * Math.PI / 360) / (S.r.domElement.clientHeight || 600), k = Math.max(1, d * px * 2.1 / G.BALL_R); S.ball.scale.setScalar(k);
-  const gy = Math.max(h.level(b.x, b.z), h.hAt(b.x, b.z)); S.blob.visible = S.ball.visible; S.blob.position.set(b.x, gy + .006, b.z); S.blob.scale.setScalar(G.BALL_R * k * (1 + (b.y - gy) * .1)); S.blob.material.opacity = .42 / (1 + (b.y - gy) * .12);
+  const gy = Math.max(h.level(b.x, b.z), h.hAt(b.x, b.z)); S.blob.visible = S.ball.visible; S.blob.position.set(b.x, gy + .006, b.z); S.blob.scale.setScalar(G.BALL_R * k * (1.9 + (b.y - gy) * .12)); S.blob.material.opacity = .75 / (1 + (b.y - gy) * .12);
   const pd = c.position.distanceTo(S.pin.position), pk = Math.max(1, pd * px * .8 / .011); S.pole.scale.set(pk, 1, pk); const fk = Math.max(1, pd * px * 13 / .55); S.flag.scale.setScalar(Math.min(fk, 4)); S.pole.scale.y = 1 + (Math.min(fk, 4) - 1) * .12; S.flag.position.y = 2.04 * S.pole.scale.y;
   const sp = Math.hypot(wind.x, wind.z), blow = G.clamp(sp / 6, .12, 1); S.flag.rotation.y = Math.atan2(-wind.z, wind.x || 1e-6); const fp = S.flag.geometry.attributes.position;
   for (let i = 0; i < fp.count; i++) { const u = (i % 11) / 10; fp.setZ(i, Math.sin(u * 7 - t * (4 + sp)) * .05 * u * (.5 + blow)); fp.setX(i, u * .55 * (.35 + .65 * blow)); fp.setY(i, (.5 - Math.floor(i / 11) / 4) * .36 - u * u * .3 * (1 - blow)); } fp.needsUpdate = true; S.flag.geometry.computeVertexNormals();
