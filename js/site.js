@@ -45,7 +45,7 @@ G.SiteHole = class extends G.Hole {
     for (const s of D.shore || []) { const f = s.map(f => pair(f).map(p => loc(...p))), near = clipTo(f[0], R, 40); if (near.length < 3) continue; const [o, ...isles] = f.map(p => clipTo(p, R, 400)); this.ponds.push({ ...box(o), near:box(near), isles:isles.filter(i => i.length > 2).map(box), sea:true, lv:this.sea }); }   // far out too, for the wildest slice
     for (const b of this.greens) { const e = 9, gx = (this.land0(b.x + e, b.z) - this.land0(b.x - e, b.z)) / 2 / e, gz = (this.land0(b.x, b.z + e) - this.land0(b.x, b.z - e)) / 2 / e, l = Math.hypot(gx, gz) || 1, k = clamp(l * .5, .011, .028) / l; b.tx = gx * k; b.tz = gz * k; b.h = this.land0(b.x, b.z) + .1; b.out = clamp(4 + l * 300, 9, 34); }   // on a hillside: eased out further
     const m = this.greens.reduce((a, b) => Math.hypot(b.x - this.main.x, b.z - this.main.z) < Math.hypot(a.x - this.main.x, a.z - this.main.z) ? b : a); this.g = { x:m.x, z:m.z, rx:(m.x1 - m.x0) / 2, rz:(m.z1 - m.z0) / 2, c:1, s:0, tx:m.tx, tz:m.tz };
-    this.teeH = this.land0(0, 0) + .3;
+    this.teeH = Math.max(this.land0(0, 0) + .3, this.sea == null ? -1e9 : this.sea + .7);   // a tee by the shore stands clear of the water
     // Trees: those in the drawn area can be hit; the rest are scenery.
     this.trees = []; this.far = []; this.cells = new Map(); this.seen = new Map(); this.wet = new Map();
     D.trees_.forEach(([X, Y, H], i) => {
@@ -82,7 +82,7 @@ G.SiteHole = class extends G.Hole {
     for (const q of this.greens) if (inside(q, x, z, q.out)) { const d = polyD(q, x, z); if (d < q.out) h = lerp(h, q.h + q.tx * (x - q.x) + q.tz * (z - q.z) + .1 * noise(x * .12 + this.off, z * .12), smooth(q.out, .8, d)); }
     if (b < 2.5) h += .16 * smooth(2.5, .6, b) - 1 * smooth(.4, -2.1, b);
     if (dd < 3) h -= .75 * smooth(2.9, .4, dd);
-    const p = this.pondAt(x, z, 10); if (p) { const [q, d] = p; h = d > 0 ? lerp(h, q.lv + .4 * smooth(0, 1.6, d), smooth(10, 1, d)) : q.lv - 1.9 * smooth(0, -5, d); }
+    const p = this.pondAt(x, z, 10); if (p) { const [q, d] = p; h = d > 0 ? lerp(h, q.lv + .4 * smooth(0, 1.6, d), smooth(10, 1, d)) : q.lv - 1.9 * smooth(0, -5, d); if (d > 0 && this.sea != null) h = Math.max(h, this.sea + .3 * smooth(0, 1.6, d)); }
     else if (this.sea != null) h = Math.max(h, this.sea + .3);
     return h;
   }
