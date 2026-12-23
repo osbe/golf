@@ -441,10 +441,9 @@ function makeProps() {
   S.peg = new T.Mesh(new T.CylinderGeometry(.006, .003, .05, 8).translate(0, -.025, 0), std('#f1e2c0')); sc.add(S.peg);
   S.marks = [-2.4, 2.4].map(x => { const m = new T.Mesh(new T.SphereGeometry(.075, 16, 12), std('#d3122e')); m.userData.x = x; m.castShadow = true; sc.add(m); return m; });
   S.fx = new T.Group(); sc.add(S.fx);
-  // aim: an arrow on the grass, a few metres long, that follows the ground
+  // aim: an arrowhead on the grass a few metres ahead, lying along the ground
   const am = (o, extra) => new T.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:o, depthWrite:false, side:T.DoubleSide, fog:false, ...extra });
-  S.aim = new T.Group(); for (let k = 0; k < 6; k++) {   // five dashes, growing clearer, and an arrow head
-    const g = k < 5 ? new T.PlaneGeometry(.07, .34).rotateX(-Math.PI / 2) : new T.ShapeGeometry(new T.Shape([[0, 1.15], [.24, -.2], [0, .06], [-.24, -.2]].map(q => new T.Vector2(...q)))).rotateX(-Math.PI / 2), m = new T.Mesh(g, am(k < 5 ? .55 + k * .1 : .95, { depthTest:false })); m.at = .9 + k * .5; S.aim.add(m); }
+  S.aim = new T.Mesh(new T.ShapeGeometry(new T.Shape([[0, 1.15], [.24, -.2], [0, .06], [-.24, -.2]].map(q => new T.Vector2(...q)))).rotateX(-Math.PI / 2), am(.95, { depthTest:false }));
   S.fx.add(S.aim);
   S.pline = new T.Mesh(new T.PlaneGeometry(.018, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), am(.6, { polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-8 })); S.fx.add(S.pline);
   // tracer ribbon

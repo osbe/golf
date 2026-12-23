@@ -129,10 +129,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=30`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=31`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=30/?v=31/' index.html
+sed -i 's/?v=31/?v=32/' index.html
 ```
 
 To change the islands, edit `G.HOLES` at the top of `js/course.js`. The comment there explains each field.

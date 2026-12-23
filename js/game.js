@@ -108,7 +108,7 @@ const aimHud = () => {
   const from = R.level ? dir0 : G.heading(P.ball, hole.pin), off = Math.atan2(Math.sin(dir - from), Math.cos(dir - from)), a = Math.abs(off * 57.3); $('aimD').textContent = a < .1 ? R.level ? 'Straight' : 'At pin' : a.toFixed(1) + '° ' + (off < 0 ? 'left' : 'right');
   $('arrow').setAttribute('transform', `rotate(${(Math.atan2(wind.x, -wind.z) - dir) * 57.296})`);
   const up = d => { const [x, z] = ahead(P.ball, d); return [x, Math.max(hole.level(x, z), hole.hAt(x, z)) + .03, z]; };
-  for (const m of S.aim.children) { const a = up(m.at - .15), b = up(m.at + .15); m.position.set(...up(m.at)); m.rotation.set(Math.atan2(b[1] - a[1], .3), -dir, 0, 'YXZ'); }
+  { const a = up(3.25), b = up(3.55); S.aim.position.set(...up(3.4)); S.aim.rotation.set(Math.atan2(b[1] - a[1], .3), -dir, 0, 'YXZ'); }
   const human = !P.cpu;
   S.aim.visible = human && !club.putter; S.pline.visible = human && !!club.putter;
   if (club.putter) { const L = Math.min(3, reach()), h0 = hole.hAt(P.ball.x, P.ball.z), h1 = hole.hAt(...ahead(P.ball, L)); S.pline.position.set(P.ball.x, h0 + .012, P.ball.z); S.pline.rotation.set(Math.atan2(h1 - h0, L), -dir, 0, 'YXZ'); S.pline.scale.set(1, 1, L); }
