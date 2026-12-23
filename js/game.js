@@ -29,6 +29,11 @@ const behind = () => {
   const b = P.ball, h = hole.hAt(b.x, b.z), tall = S.cam.aspect < 1, back = (club.putter ? 3.9 : 5.1) * (tall ? 1.18 : 1), [x, z] = ahead(b, -back, club.putter ? .1 : .15), [u, v] = ahead(b, 14);
   cam.tp.set(x, Math.max(h, hole.hAt(x, z)) + (club.putter ? 1.45 : 1.72), z); const g = club.putter ? hole.hAt(...ahead(b, 6)) : h; cam.tl.set(u, h + (tall ? -1.4 : -.35) - (cam.tp.y - h - (club.putter ? 1.45 : 1.72)) * 2.2 + clamp((g - h) * 1.5, -1, 1), v);
 };
+const stayOn = b => {                // turn only as much as it takes to keep the ball in the picture, so the player stays in it too
+  const p = cam.p, half = S.cam.fov * Math.PI / 360, ang = v => { const d = Math.hypot(v.x - p.x, v.z - p.z); return [Math.atan2(v.x - p.x, p.z - v.z), Math.atan2(v.y - p.y, d), d]; }, [y0, p0] = ang(cam.l0), [y1, p1, d] = ang(b);
+  const off = (Math.atan2(Math.sin(y1 - y0), Math.cos(y1 - y0))), my = Math.atan(Math.tan(half) * S.cam.aspect) * .6, mp = half * .6, y = y0 + off - clamp(off, -my, my), q = p0 + (p1 - p0) - clamp(p1 - p0, -mp, mp);
+  return V(p.x + Math.sin(y) * d, p.y + Math.tan(q) * d, p.z - Math.cos(y) * d);
+};
 const snap = () => { cam.p.copy(cam.tp); cam.l.copy(cam.tl); };
 let carry = null;                   // where a drive on a par 4 or 5 first came down: its distance stands there for a moment
 const film = dt => {
@@ -46,9 +51,11 @@ const film = dt => {
       const b = V(st.x, st.y, st.z), hv = Math.hypot(st.vx, st.vz), D0 = Math.hypot(st.x - st.x0, st.z - st.z0);
       if (st.putt || st.chip || st.plan < 22) { cam.tl.copy(b).lerp(V(hole.pin.x, hole.pin.y, hole.pin.z), .35); if (D0 > 3) { const k = clamp((D0 - 3) / D0) * .75; cam.tp.set(lerp(cam.b0.x, b.x, k), 0, lerp(cam.b0.z, b.z, k)); cam.tp.y = hole.hAt(cam.tp.x, cam.tp.z) + 1.4; } kp = 1.6; kl = 3; }
       else {
-        cam.tl.copy(b); kl = 9;
-        if (st.t > 1.1) { const dx = st.x - st.x0, dz = st.z - st.z0, l = Math.hypot(dx, dz) || 1, low = st.vy < 0 ? clamp(1 - (st.y - hole.hAt(st.x, st.z)) / 25) : 0, back = lerp(20, 8.5, low);
-          cam.tp.set(b.x - dx / l * back - dz / l * back * .28, 0, b.z - dz / l * back + dx / l * back * .28); cam.tp.y = Math.max(Math.max(hole.level(cam.tp.x, cam.tp.z), hole.hAt(cam.tp.x, cam.tp.z)) + lerp(5, 2.4, low), b.y + lerp(4.5, 1.8, low)); kp = lerp(.4, 3, smooth(1.1, 2.6, st.t)); }
+        // stay with the player until the ball starts to fall, then go after it
+        cam.tl.copy(b); kl = 9; if (cam.go || st.t > 1.6 && (st.vy < -2 || st.t > 3.4 || held || st.mode !== 'air')) cam.go += dt;
+        const w = 1 - smooth(0, .9, cam.go); if (w) cam.tl.lerp(stayOn(b), w);
+        if (cam.go) { const dx = st.x - st.x0, dz = st.z - st.z0, l = Math.hypot(dx, dz) || 1, low = st.vy < 0 ? clamp(1 - (st.y - hole.hAt(st.x, st.z)) / 25) : 0, back = lerp(20, 8.5, low);
+          cam.tp.set(b.x - dx / l * back - dz / l * back * .28, 0, b.z - dz / l * back + dx / l * back * .28); cam.tp.y = Math.max(Math.max(hole.level(cam.tp.x, cam.tp.z), hole.hAt(cam.tp.x, cam.tp.z)) + lerp(5, 2.4, low), b.y + lerp(4.5, 1.8, low)); kp = lerp(.4, 3, smooth(0, 1, cam.go)); }
         else cam.tp.copy(cam.p);
       }
       if (st.mode === 'water') cam.tp.copy(cam.p);
@@ -314,7 +321,7 @@ const strikeNoise = (power, err) => {
 const hit = () => {
   thru = Math.max(0, t - sw.dur);   // a late tap must not start the follow-through again
   const power = sw.power, err = sw.err ?? 1, rnd = R.level === 0 && !P.cpu ? () => .5 : Math.random;
-  startShot(); st = G.launch({ ...P.ball, dir, club, power, err, curve:bend, height:high, len:P.cpu ? G.RIVALS[P.rival || 0].len : 1, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.drive = surf === 'tee' && hole.par > 3; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
+  startShot(); st = G.launch({ ...P.ball, dir, club, power, err, curve:bend, height:high, len:P.cpu ? G.RIVALS[P.rival || 0].len : 1, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.drive = surf === 'tee' && hole.par > 3; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); cam.l0 = cam.l.clone(); cam.go = 0; S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
   if (!club.putter) feel('swing', err); S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
   if (R.level && !P.cpu && !club.putter) { const e = err, over = power > 1 && !club.touch; toast(club.splash ? e === 0 ? 'Clean splash' : (Math.abs(e) < .35 ? 'Slightly ' : '') + (e < 0 ? 'heavy' : 'thin') : (e === 0 ? over ? 'Crushed it!' : 'Pure' + (bend || high ? ' ' + shapeName(bend, high).toLowerCase() + (bend ? '' : ' shot') : '') : (over ? 'Overswung, ' : '') + (Math.abs(e) < .35 ? over ? 'slight ' : 'Slight ' : '') + (e < 0 ? 'hook' : 'slice')).replace(/^./, c => c.toUpperCase()), 0, 1300); }
   $('hint').textContent = '';
