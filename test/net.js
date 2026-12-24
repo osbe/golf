@@ -15,6 +15,9 @@ const line = async (code, token, origin = at) => { const w = new WebSocket(at.re
   const b = await post(`/${a.code.toLowerCase()}/join`, { name:'anna<b>' }), c = await post(`/${a.code}/join`, { name:'Cilla' }), wa = await line(a.code, a.token), wb = await line(a.code, b.token); let wc = await line(a.code, c.token);
   assert.deepEqual(wa.last('all').players.map(p => p.name), ['Anna<b>', 'anna<b> 2', 'Cilla']); assert(!JSON.stringify(wa.got).includes(b.token));
   assert((await line(a.code, a.token, 'https://evil.example')).bad); assert.equal((await line(a.code, 'x'.repeat(24))).code, 4004);
+  // messages made to break it
+  for (const code of [{ toString:null, valueOf:null }, null, 7, [[]]]) { assert.equal((await line(code, a.token)).code, 4004); } assert.equal((await line(a.code, { length:24 })).code, 4004); wb.say({ t:{ toString:null } }); wb.say({ t:'me', scores:{ length:1 } }); await sleep(30); assert.equal((await fetch(at + '/healthz')).status, 200);
+  { const z = await post('', { name:'Z', cfg }), wz = await line(z.code, z.token); wz.say({ t:'start' }); await sleep(40); assert.equal(wz.last('all').started, false); wz.say({ t:'leave' }); await sleep(40); assert(!s.games.has(z.code)); }
   // the one who leaves the waiting room makes room, and only the host starts
   wb.say({ t:'leave' }); await sleep(50); wc.say({ t:'start' }); await sleep(50); assert.equal(wa.last('all').started, false); wa.say({ t:'start' }); await sleep(50); assert.deepEqual(wc.last('all').players.map(p => p.id), [0, 1]); assert.equal(wc.last('all').started, true); assert.equal(wa.last('all').seed, wc.last('all').seed); assert.equal((await post(`/${a.code}/join`, { name:'D' })).status, 409);
   // scores, and what must not count
@@ -27,5 +30,7 @@ const line = async (code, token, origin = at) => { const w = new WebSocket(at.re
   // limits and HTTPS
   await s.stop(); await up({ limit:{ creates:2, misses:3 }, origin:'https://golf.example' }); const codes = []; for (let i = 0; i < 3; i++) codes.push((await post('', { name:'A', cfg })).status); assert.deepEqual(codes, [200, 200, 429]); for (let i = 0; i < 3; i++) await post('/NOTAGAME/join', {}); assert.equal((await post('/NOTAGAME/join', {})).status, 429);
   { const r = await fetch(at + '/golf/', { headers:{ 'x-forwarded-proto':'http' }, redirect:'manual' }); assert.equal(r.status, 308); assert.equal(r.headers.get('location'), 'https://golf.example/golf/'); }
+  await s.stop(); for (const f of fs.readdirSync(data)) fs.rmSync(path.join(data, f)); await up({ limit:{ own:2, each:2 } }); { const m = []; for (let i = 0; i < 3; i++) m.push(await post('', { name:'A', cfg })); assert.deepEqual(m.map(q => q.status), [200, 200, 429]); const w = []; for (let i = 0; i < 2; i++) w.push(await line(m[i].code, m[i].token)); assert((await line(m[0].code, m[0].token)).bad); w[0].close(); await sleep(60); assert(!(await line(m[0].code, m[0].token)).bad); }
+  await s.stop(); await up({ limit:{ games:2 } }); assert.equal((await post('', { name:'A', cfg })).status, 429); { const o = [...s.games.values()][0]; o.at -= 3600e3; assert.equal((await post('', { name:'A', cfg })).status, 200); assert(!s.games.has(o.code)); assert.equal(s.games.size, 2); }
   await s.stop(); fs.rmSync(data, { recursive:true }); console.log('multiplayer server ok');
 })().catch(e => { console.error(e); process.exit(1); });

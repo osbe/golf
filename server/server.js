@@ -6,12 +6,12 @@
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), { WebSocketServer } = require('ws');
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no I, O, 0 or 1. 32 letters, so a random byte picks one evenly
-const LIMIT = { players:7, games:300, creates:30, misses:60, sockets:300, body:2048, message:16384, rate:20 };   // creates an hour and wrong codes in ten minutes, from one address. rate: messages a second
+const LIMIT = { players:7, games:300, creates:30, own:20, misses:60, sockets:300, each:60, body:2048, message:16384, rate:20 };   // creates an hour and wrong codes in ten minutes, from one address. own and each: games alive and open sockets from one address. rate: messages a second
 const TYPES = { html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8' };
 
 const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, isNum = (v, m) => typeof v === 'number' && Math.abs(v) <= m;
 const cleanName = v => (typeof v === 'string' ? v : '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 14).trim() || 'Player';
-const cleanCode = v => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
+const cleanCode = v => (typeof v === 'string' ? v : '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const cleanConfig = c => {          // what the host chose, or null
   if (!c || !isInt(c.course, 0, 99) || !isInt(c.level, 0, 2) || !isInt(c.tee, 0, 9) || !Array.isArray(c.holes) || !isInt(c.holes.length, 1, 72) || !c.holes.every(h => isInt(h, 0, 17))) return null;
   return { course:c.course, level:c.level, tee:c.tee, holes:[...c.holes], fill:!!c.fill };
@@ -19,7 +19,7 @@ const cleanConfig = c => {          // what the host chose, or null
 const cleanLog = l => { if (!l || typeof l !== 'object') return null; const o = {}; for (const k of 'pfgxd') if (isNum(l[k], 1e4)) o[k] = l[k]; return o; };
 
 const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname, 'data'), base = '', origin = '', proxy = false, limit = {}, grace = 20000 } = {}) => {
-  const max = { ...LIMIT, ...limit }, games = new Map(), sockets = new Map();   // sockets: player -> the open connection
+  const max = { ...LIMIT, ...limit }, games = new Map(), sockets = new Map(), makers = new WeakMap();   // sockets: player -> the open connection. makers: game -> the address it came from, never saved
   fs.mkdirSync(data, { recursive:true });
 
   // ---- Saved games ---- one file each
@@ -29,6 +29,8 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
   const drop = g => { games.delete(g.code); dirty.delete(g); for (const p of g.players) sockets.get(p)?.close(4004, 'gone'); fs.rmSync(file(g), { force:true }); };
   const old = g => Date.now() - g.at > (g.started ? 14 * DAY : DAY);
   for (const f of fs.readdirSync(data)) if (/^[A-Z0-9]+\.json$/.test(f)) try { const g = JSON.parse(fs.readFileSync(path.join(data, f), 'utf8')); for (const p of g.players) p.on = false; games.set(g.code, g); } catch (e) { console.error('Skipped', f, e.message); }
+
+  const idle = () => { let o = null; for (const g of games.values()) if (!g.players.some(p => sockets.has(p) || p.scores.length || p.strokes) && Date.now() - g.at > HOUR / 6 && (!o || g.at < o.at)) o = g; return o; };   // the oldest game nobody has played or is in: the first to go when it gets full
 
   // ---- Limits ----
   const counts = new Map();
@@ -79,23 +81,26 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
       const q = join(g, b?.name); everyone(g); return reply(res, 200, { code:g.code, token:q.token });
     }
     const cfg = cleanConfig(b?.cfg); if (!cfg) return reply(res, 400, { error:'Bad request' });
-    if (games.size >= max.games || count('make', ip, HOUR) > max.creates) return reply(res, 429, { error:'Too many new games right now. Try again later.' });
+    if (count('make', ip, HOUR) > max.creates || [...games.values()].filter(g => makers.get(g) === ip).length >= max.own) return reply(res, 429, { error:'Too many new games right now. Try again later.' });
+    if (games.size >= max.games) { const o = idle(); if (o) drop(o); }
+    if (games.size >= max.games) return reply(res, 429, { error:'Too many new games right now. Try again later.' });
     let code; do code = [...crypto.randomBytes(8)].map(n => LETTERS[n & 31]).join(''); while (games.has(code));
-    const g = { code, at:0, cfg, seed:crypto.randomInt(1, 10000), started:false, players:[], cpu:{} }; games.set(code, g); const q = join(g, b.name); reply(res, 200, { code, token:q.token });
+    const g = { code, at:0, cfg, seed:crypto.randomInt(1, 10000), started:false, players:[], cpu:{} }; games.set(code, g); makers.set(g, ip); const q = join(g, b.name); reply(res, 200, { code, token:q.token });
   };
   const server = http.createServer((req, res) => handle(req, res).catch(e => { console.error(e); if (!res.headersSent) reply(res, 500, { error:'Something went wrong' }); }));
   server.headersTimeout = 10000; server.requestTimeout = 15000;
 
   // ---- WebSocket ----
   const wss = new WebSocketServer({ noServer:true, maxPayload:max.message });
+  const lines = new Map();            // address -> open sockets
   server.on('upgrade', (req, s, head) => {
     s.on('error', () => {}); let host = ''; try { host = new URL(req.headers.origin).host; } catch {}
-    if (req.url !== base + '/ws' || !host || host !== (origin ? new URL(origin).host : req.headers.host) || wss.clients.size >= max.sockets) return s.end('HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n');
+    if (req.url !== base + '/ws' || !host || host !== (origin ? new URL(origin).host : req.headers.host) || wss.clients.size >= max.sockets || (lines.get(from(req)) || 0) >= max.each) return s.end('HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n');
     wss.handleUpgrade(req, s, head, ws => wss.emit('connection', ws, req));
   });
   const heard = (g, p, m) => {
     const host = (g.players.find(q => q.on) || g.players[0]) === p;
-    if (m.t === 'start' && host && !g.started) { g.started = true; g.players.forEach((q, i) => q.id = i); touch(g); everyone(g); }
+    if (m.t === 'start' && host && !g.started && g.players.length > 1) { g.started = true; g.players.forEach((q, i) => q.id = i); touch(g); everyone(g); }
     else if (m.t === 'leave' && !g.started) { g.players.splice(g.players.indexOf(p), 1); sockets.get(p)?.close(1000); sockets.delete(p); if (g.players.length) { touch(g); everyone(g); } else drop(g); }
     else if (m.t === 'me' && g.started) {
       const n = g.cfg.holes.length; if (!Array.isArray(m.scores) || m.scores.length > n || !m.scores.every(s => isInt(s, 1, 30)) || !isInt(m.strokes, 0, 30)) return;
@@ -107,16 +112,17 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     }
   };
   wss.on('connection', (ws, req) => {
-    let g = null, p = null, n = 0, since = Date.now(); const ip = from(req), late = setTimeout(() => ws.close(4001, 'no hello'), 10000); ws.alive = true; ws.on('pong', () => ws.alive = true); ws.on('error', () => {});
-    ws.on('message', (d, binary) => {
+    let g = null, p = null, n = 0, since = Date.now(); const ip = from(req), late = setTimeout(() => { count('miss', ip, HOUR / 6); ws.terminate(); }, 5000); lines.set(ip, (lines.get(ip) || 0) + 1); ws.alive = true; ws.on('pong', () => ws.alive = true); ws.on('error', () => {});
+    const got = (d, binary) => {
       if (Date.now() - since > 1000) { n = 0; since = Date.now(); } if (binary || ++n > max.rate) return ws.close(4008, 'too much'); let m; try { m = JSON.parse(d); } catch { return ws.close(4001, 'bad message'); } if (!m || typeof m !== 'object') return ws.close(4001, 'bad message');
       if (p) { if (m.t === 'bye') { ws.bye = true; return ws.close(1000); } if (g.players.includes(p) && sockets.get(p) === ws) heard(g, p, m); return; }
       if (m.t !== 'hi' || count('miss', ip, HOUR / 6, 0) >= max.misses) return ws.close(4001, 'no hello');
       g = games.get(cleanCode(m.code)); p = typeof m.token === 'string' && g?.players.find(q => q.token.length === m.token.length && crypto.timingSafeEqual(Buffer.from(q.token), Buffer.from(m.token.replace(/[^\x20-\x7e]/g, '?')))) || null;
       if (!p) { count('miss', ip, HOUR / 6); return ws.close(4004, 'gone'); }
       clearTimeout(late); const was = sockets.get(p); sockets.set(p, ws); was?.close(4009, 'opened elsewhere'); p.on = true; everyone(g);
-    });
-    ws.on('close', () => { clearTimeout(late); if (!p || sockets.get(p) !== ws) return; sockets.delete(p); setTimeout(() => { if (!sockets.has(p) && p.on) { p.on = false; if (games.get(g.code) === g) everyone(g); } }, ws.bye ? 0 : grace).unref(); });   // a short break is not worth telling the others about
+    };
+    ws.on('message', (d, binary) => { try { got(d, binary); } catch (e) { console.error(e); ws.terminate(); } });   // one bad message must never take the server down
+    ws.on('close', () => { clearTimeout(late); const k = lines.get(ip) - 1; if (k) lines.set(ip, k); else lines.delete(ip); if (!p || sockets.get(p) !== ws) return; sockets.delete(p); setTimeout(() => { if (!sockets.has(p) && p.on) { p.on = false; if (games.get(g.code) === g) everyone(g); } }, ws.bye ? 0 : grace).unref(); });   // a short break is not worth telling the others about
   });
 
   const timers = [setInterval(write, 3000), setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000), setInterval(() => { for (const g of games.values()) if (old(g) && !g.players.some(p => sockets.has(p))) drop(g); for (const [k, c] of counts) if (c.end < Date.now()) counts.delete(k); }, 60000)];
