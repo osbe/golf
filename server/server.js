@@ -98,6 +98,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     if (req.url !== base + '/ws' || !host || host !== (origin ? new URL(origin).host : req.headers.host) || wss.clients.size >= max.sockets || (lines.get(from(req)) || 0) >= max.each) return s.end('HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n');
     wss.handleUpgrade(req, s, head, ws => wss.emit('connection', ws, req));
   });
+  const shots = new WeakMap();        // player -> when the last shot came
   const heard = (g, p, m) => {
     const host = (g.players.find(q => q.on) || g.players[0]) === p;
     if (m.t === 'start' && host && !g.started && g.players.length > 1) { g.started = true; g.players.forEach((q, i) => q.id = i); touch(g); everyone(g); }
@@ -107,6 +108,8 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
       if (m.scores.length < p.scores.length || m.scores.length === p.scores.length && m.strokes < p.strokes) return tell(p, { t:'old' });   // an older copy of the round: what is here counts
       p.scores = m.scores; p.strokes = m.strokes; p.ball = Array.isArray(m.ball) && m.ball.length === 2 && m.ball.every(v => isNum(v, 5000)) ? m.ball : null; p.log = Array.isArray(m.log) ? m.log.slice(0, n).map(cleanLog) : p.log;
       touch(g); others(g, p, { t:'p', p:seen(p) });
+    } else if (m.t === 'shot' && g.started && isInt(m.i, 0, g.cfg.holes.length - 1) && typeof m.d === 'string' && m.d && m.d.length <= 14000) {   // a finished shot, for friends who watch. Passed on, never saved
+      const now = Date.now(); if (now - (shots.get(p) || 0) < 500) return; shots.set(p, now); others(g, p, { t:'shot', id:p.id, i:m.i, d:m.d });
     } else if (m.t === 'cpu' && g.started && g.cfg.fill && isInt(m.i, 0, g.cfg.holes.length - 1) && isInt(m.rival, g.players.length - 1, 5) && isInt(m.score, 1, 30)) {   // whoever works it out first decides, so that everyone sees the same score
       const a = g.cpu[m.rival] ||= []; if (a[m.i] == null) { while (a.length < m.i) a.push(null); a[m.i] = m.score; touch(g); } for (const q of g.players) tell(q, { t:'cpu', i:m.i, rival:m.rival, score:a[m.i] });
     }

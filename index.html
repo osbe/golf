@@ -6,7 +6,7 @@
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on three 18-hole courses: detailed models of Nicklastorp, Trummenäs and Carlskrona in Karlskrona, Sweden. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=52">
+<link rel="stylesheet" href="css/style.css?v=53">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -68,7 +68,7 @@
   </section>
   <div id="meter" aria-hidden="true"><i id="mOver"></i><i id="mGap"></i><i id="mSnap"></i><i id="mFill"></i><i id="mPin"></i><i id="mSet"></i><i id="mMark"></i><span style="--p:1" id="t4"></span><span style="--p:.75" id="t3"></span><span style="--p:.5" id="t2"></span><span style="--p:.25" id="t1"></span><span style="--p:-.18" id="tS">Snap</span><span style="--p:-.08" id="tH" hidden>Heavy</span><span style="--p:-.28" id="tT" hidden>Thin</span></div>
   <button id="bTv" hidden>Replay</button>
-  <div id="tv" aria-live="polite"><strong>Replay</strong><span id="tvN"></span><small>Tap or press any key to skip</small></div>
+  <div id="tv" aria-live="polite"><strong id="tvT">Replay</strong><span id="tvN"></span><small id="tvS"></small><button id="tvBack" hidden>Back to the card</button></div>
   <p id="news" role="status"></p>
   <p id="toast" role="status"></p>
   <p id="hint"></p>
@@ -123,7 +123,7 @@
   </form>
 </main>
 
-<dialog id="card"><h2 id="cardT">Scorecard</h2><div id="cardB"></div><button id="cardGo" autofocus>Continue</button></dialog>
+<dialog id="card"><h2 id="cardT">Scorecard</h2><div id="cardB"></div><button id="cardTv" hidden></button><button id="cardGo" autofocus>Continue</button></dialog>
 <dialog id="book" aria-labelledby="bookT"><h2 id="bookT" tabindex="-1" autofocus>Rounds and statistics</h2><div id="bookB">
   <div id="bPick"><label>Player<select id="bWho"></select></label><label>Course<select id="bCourse"></select></label><label>Level<select id="bLevel"></select></label></div>
   <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div><button id="bookGo">Back to the clubhouse</button></dialog>
@@ -143,22 +143,22 @@
 <p id="fail" hidden></p>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="js/util.js?v=52"></script>
-<script src="js/course.js?v=52"></script>
-<script src="js/rivals.js?v=52"></script>
-<script src="js/physics.js?v=52"></script>
-<script src="js/nicklastorp.js?v=52"></script>
-<script src="js/trummenas.js?v=52"></script>
-<script src="js/carlskrona.js?v=52"></script>
-<script src="js/site.js?v=52"></script>
-<script src="js/replay.js?v=52"></script>
-<script src="js/scene.js?v=52"></script>
-<script src="js/crowd.js?v=52"></script>
-<script src="js/golfer.js?v=52"></script>
-<script src="js/audio.js?v=52"></script>
-<script src="js/field.js?v=52"></script>
-<script src="js/book.js?v=52"></script>
-<script src="js/net.js?v=52"></script>
-<script src="js/game.js?v=52"></script>
+<script src="js/util.js?v=53"></script>
+<script src="js/course.js?v=53"></script>
+<script src="js/rivals.js?v=53"></script>
+<script src="js/physics.js?v=53"></script>
+<script src="js/nicklastorp.js?v=53"></script>
+<script src="js/trummenas.js?v=53"></script>
+<script src="js/carlskrona.js?v=53"></script>
+<script src="js/site.js?v=53"></script>
+<script src="js/replay.js?v=53"></script>
+<script src="js/scene.js?v=53"></script>
+<script src="js/crowd.js?v=53"></script>
+<script src="js/golfer.js?v=53"></script>
+<script src="js/audio.js?v=53"></script>
+<script src="js/field.js?v=53"></script>
+<script src="js/book.js?v=53"></script>
+<script src="js/net.js?v=53"></script>
+<script src="js/game.js?v=53"></script>
 </body>
 </html>

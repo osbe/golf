@@ -44,7 +44,8 @@ const film = dt => {
       { const l = hole.line(), len = l.map((p, i) => i ? Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), all = len.reduce((x, y) => x + y); let s = clamp(1 - e) * (all - 22), i = 1; while (i < l.length - 1 && s > len[i]) s -= len[i++]; const f = s / len[i]; cam.p.set(lerp(l[i - 1][0], l[i][0], f), 0, lerp(l[i - 1][1], l[i][1], f)); }
       cam.p.y = Math.max(hole.level(cam.p.x, cam.p.z), hole.hAt(cam.p.x, cam.p.z)) + lerp(8, 1.8, smooth(.6, 1, e)) + Math.sin(e * Math.PI) * 22;
       cam.l.set(g.x, g.y, g.z).lerp(cam.tl, smooth(.5, 1, e)); cam.p.lerp(cam.tp, smooth(.8, 1, k)); if (k >= 1) turn(); }
-  } else if (phase === 'replay') { if (reel) filmReplay(dt); }
+  } else if (phase === 'watch') snap();
+  else if (phase === 'replay') { if (reel) filmReplay(dt); }
   else {
     let kp = 5, kl = 6;
     if (phase === 'flight' || phase === 'rest') {
@@ -157,7 +158,7 @@ const begin = resume => {
   setTimeout(() => {
     shot = reel = null; $('bAgain').hidden = $('bTv').hidden = true; loadHole(R.holes[R.i]); wind = windFor(hole.n); scape();
     if (!resume || R.fresh) for (const p of R.players) Object.assign(p, { ball:{ x:0, z:0 }, strokes:0, holed:!!p.out });
-    P = R.players.find(p => !p.out); club = clubs[0]; if (R.mode === 3) fieldOut(); dir = G.suggest(hole, { x:0, z:0 }).dir; G.crowd.lane(0, 0, dir); surf = 'tee'; Go.dress(P.kit); Go.fresh(P.kit); Go.setClub(club); Go.place(0, 0, dir, hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); R.fresh = false; save();
+    P = R.players.find(p => !p.out); club = clubs[0]; if (R.net) { R.net.at = R.i; R.net.reels = R.net.reels.filter(q => q.i >= R.i); } if (R.mode === 3) fieldOut(); dir = G.suggest(hole, { x:0, z:0 }).dir; G.crowd.lane(0, 0, dir); surf = 'tee'; Go.dress(P.kit); Go.fresh(P.kit); Go.setClub(club); Go.place(0, 0, dir, hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); R.fresh = false; save();
     t = 0; phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${hole.n + 1}, ${hole.name}` + (R.mode === 1 && R.i ? `. ${lead(R)}` : R.mode === 2 && B.skins(R).pot > 1 ? `. For ${skins(B.skins(R).pot)}` : R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) turn();
   }, 60);
 };
@@ -197,8 +198,8 @@ const result = () => {
   if (!P.holed && P.strokes >= hole.par + 7) { P.holed = true; P.scores[R.i] = P.last = P.strokes; toast(`Picked up at ${P.strokes}`, 1); }
   if (st.mode === 'cup') { if (!st.putt || shot.from > 2.5 || P.strokes < hole.par) feel('yes', 1); } else if (st.mode === 'water' || hole.oob(b.x, b.z)) feel('oh', 1); else if (st.putt && shot.from < 3) feel('oh', .8);
   if (duel()) catchUp();
-  if (R.net) tellMe();
   if (!P.holed && R.players.length === 1) save();
+  if (R.net) { N.send({ t:'shot', i:R.i, d:G.reel.pack(shot) || '' }); tellMe(); }   // the shot first, so that a friend who watches sees it before the score
   hudScore(); phase = 'rest'; t = 0; { const left = R.players.filter(p => !p.holed); if (left.length) { const b = nextUp(left).ball; S.scout(b.x, b.z, G.suggest(hole, b).dir); } }
 };
 const duel = () => R.mode === 1 || R.mode === 2;
@@ -271,24 +272,39 @@ const tourCard = mode => {
   const cut = a => a.slice(half, half + 9), day = half < 0 ? whole : { ...whole, holes:cut(whole.holes), players:whole.players.map(p => ({ ...p, scores:cut(p.scores), log:cut(p.log) })) };   // between holes the nine you are on is enough
   $('cardB').innerHTML = table(R, live) + `<h3>${(R.n > 18 ? 'Round ' + (Math.min(k, R.n / 18 - 1) + 1) : me.length > 1 ? 'Your cards' : 'Your card') + (half < 0 ? '' : half ? ', back nine' : ', front nine')}</h3>` + sheet(day, day.players) + (mode === 'next' ? '' : day.players.filter(p => p.log.length).map(p => `<p class="sums">${day.players.length > 1 ? esc(p.name) + ': ' : ''}${sums(p)}</p>`).join(''));
   $('cardT').textContent = R.net && mode !== 'look' ? netLine(over) : over ? champLine(R) : po ? 'Playoff on the 18th' : !R.i && !me.some(e => e.thru) ? 'Leaderboard' : me.length > 1 ? `${all[0].tie ? 'The lead is shared' : all[0].name + ' leads'} at ${rel(all[0].over)}` : `You are ${placed(me[0])}` + (me[0].over > all[0].over ? `, ${me[0].over - all[0].over} behind` : '');
-  $('cardGo').textContent = over ? 'Back to the clubhouse' : mode === 'look' ? 'Back to the game' : po ? 'Play the 18th again' : R.i % 18 ? `Play hole ${R.holes[R.i] + 1}` : `Start round ${R.i / 18 + 1}`; if (mode === 'next') netGo(); else $('cardGo').disabled = false; if (!$('card').open) $('card').showModal(); $('card').scrollTop = 0;
+  $('cardGo').textContent = over ? 'Back to the clubhouse' : mode === 'look' ? 'Back to the game' : po ? 'Play the 18th again' : R.i % 18 ? `Play hole ${R.holes[R.i] + 1}` : `Start round ${R.i / 18 + 1}`; if (mode === 'next') netGo(); else $('cardGo').disabled = false; tvGo(mode); if (!$('card').open) $('card').showModal(); $('card').scrollTop = 0;
 };
 
-// ---- Over the internet ---- R.net: { code, fill: computer players take the empty places, sums: what the field here has worked out, since: when the wait at the card began }
+// ---- Over the internet ---- R.net: { reels: friends' shots, at: the hole that is on the screen, code, fill: computer players take the empty places, sums: what the field here has worked out, since: when the wait at the card began }
 const FRIEND = 100, PATIENCE = 45e3;   // friends sit in R.field with rival 100 and up
 const tellMe = () => N.send({ t:'me', scores:R.players[0].scores, log:R.players[0].log || [], strokes:R.players[0].holed ? 0 : R.players[0].strokes, ball:R.players[0].holed ? null : [+R.players[0].ball.x.toFixed(2), +R.players[0].ball.z.toFixed(2)] });
 const friend = (f, p) => Object.assign(f, { name:p.name, on:p.on, scores:p.scores, strokes:p.strokes, ball:p.ball && { x:p.ball[0], z:p.ball[1] } });
 const awaited = () => R.field.filter(f => f.scores[R.i - 1] == null && (!f.net || f.on && (R.i >= R.n || f.scores.length === R.i - 1)));   // who we wait for at the card. Not for those who are away or more than a hole behind
 const listed = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a.at(-1) : a[0] || '', waitFor = () => { const w = awaited(), f = w.filter(q => q.net); return listed([...f.map(q => q.name), ...(w.length > f.length ? ['the computer players'] : [])]); };
-const endNet = () => { $('toast').className = ''; phase = 'card'; R.i++; live.clear(); due = []; news(''); R.fresh = true; R.net.since = performance.now(); hudScore(); if (R.i >= R.n) B.finish(R); const r = R; setTimeout(() => R === r && redraw(), PATIENCE + 100); setTimeout(() => R === r && phase === 'card' && awaited().some(f => !f.net) && G.field.alone(), 12000); card(R.i >= R.n ? 'over' : 'next'); };
+const endNet = () => { $('toast').className = ''; phase = 'card'; R.i++; live.clear(); due = []; news(''); R.fresh = true; R.net.since = performance.now(); hudScore(); if (R.i >= R.n) B.finish(R); const r = R; setTimeout(() => R === r && redraw(), PATIENCE + 100); setTimeout(() => R === r && awaited().some(f => !f.net) && G.field.alone(), 12000); card(R.i >= R.n ? 'over' : 'next'); };
 const netLine = over => { const w = waitFor(), all = B.board(R, parOf), me = all.find(e => e.p), top = all.filter(e => e.pos === 1 && !e.out); if (!over) return `You are ${placed(me)}` + (me.over > all[0].over ? `, ${me.over - all[0].over} behind` : ''); return w ? `You are ${placed(me)}. ${w} still playing` : top.length > 1 ? `${listed(top.map(e => e.name))} share the win` : `${top[0].name} wins` + (all[1] && !all[1].out ? ` by ${all[1].over - top[0].over}` : ''); };
 const netGo = () => { const w = R.net ? waitFor() : '', late = w && performance.now() - R.net.since > PATIENCE; $('cardGo').disabled = !!w && !late; if (w) $('cardGo').textContent = late ? `Play on without ${w}` : `Waiting for ${w}`; };
-const redraw = () => { if (!R?.net) return; leaders(); if (phase === 'aim' || phase === 'rest') drawMap(); if ($('card').open && cardMode) { const y = $('card').scrollTop; if (cardMode === 'over') B.finish(R); card(cardMode); $('card').scrollTop = y; } };
+const redraw = () => { if (!R?.net) return; leaders(); if (phase === 'watch') return nextGuest(); if (phase === 'aim' || phase === 'rest') drawMap(); if ($('card').open && cardMode) { const y = $('card').scrollTop; if (cardMode === 'over') B.finish(R); card(cardMode); $('card').scrollTop = y; } };
+// Watching friends while you wait at the card: first the shots they have hit on this hole, then the rest as they come.
+const unseen = () => R.net.at == null ? [] : R.net.reels.filter(q => q.i === R.net.at && !q.seen), playing = () => awaited().filter(f => f.net);
+const tvGo = mode => { const b = $('cardTv'), n = R.net && mode !== 'look' && R.net.at != null ? unseen().length : 0, w = R.net && mode !== 'look' && R.net.at != null ? playing() : []; b.hidden = !n && !w.length; b.textContent = n ? `Watch ${many(n, 'shot')} by ${listed([...new Set(unseen().map(q => R.field.find(f => f.rival === q.rival)?.name).filter(Boolean))])}` : `Watch ${listed(w.map(f => f.name))} play`; };
+let own = null, staged = '';        // own: your last shot, put aside while you watch
+const watch = () => { if (phase !== 'card' || !R?.net) return; own = { shot, mode:cardMode }; cardMode = null; $('card').close(); staged = ''; phase = 'watch'; t = 0; nextGuest(); };
+const leaveWatch = () => { if (!own) return; const { shot:s, mode } = own; own = null; reel = null; shot = s; S.path = []; S.focus = null; S.peg.visible = false; phase = 'card'; if (mode === 'over') B.finish(R); card(mode); };
+const nextGuest = () => {
+  const q = unseen()[0], f = q && R.field.find(e => e.rival === q.rival); $('tvBack').hidden = false;
+  if (q) { q.seen = true; const s = f && G.reel.unpack(q.d); if (!s) return nextGuest(); s.kit = f.kit; s.name = f.name; staged = ''; shot = s; $('tvT').textContent = f.name; $('tvS').textContent = 'Tap to skip'; runReel(null, true); $('tvN').textContent = `${G.CLUBS[s.club].name}, ${near(dist(s, hole.pin))} to the pin`; return; }
+  const w = playing(), g = w.find(e => staged.startsWith(e.rival + ':')) || w[0]; if (!g) return leaveWatch();   // everyone is in
+  const b = g.ball || { x:0, z:0 }, key = [g.rival + ':', g.strokes, b.x, b.z].join(); if (key === staged) return; staged = key; t = 0;
+  const me = P, h = G.suggest(hole, b); dir = h.dir; club = h.club; surf = hole.surf(b.x, b.z); P = { ...me, ball:b, kit:g.kit, strokes:g.strokes }; Go.dress(g.kit); Go.fresh(g.kit); Go.setClub(club); Go.place(b.x, b.z, dir, hole); setPeg(); S.growTufts(b.x, b.z, dir); behind(); snap(); P = me;
+  S.ball.visible = true; S.aim.visible = S.pline.visible = S.showGrid = false; S.path = []; $('tvT').textContent = g.name; $('tvN').textContent = `Shot ${g.strokes + 1}, ${near(dist(b, hole.pin))} to the pin`; $('tvS').textContent = 'You see the shot when it is done';
+};
+$('cardTv').onclick = watch; $('tvBack').onclick = leaveWatch;
 const netStart = m => {              // build the round from what the server knows, at the hole where this player is
   const me = m.players.find(p => p.id === m.you), c = m.cfg, name = p => p.name, i = me.scores.length, n = c.holes.length; if (!G.COURSES[c.course] || G.COURSES[c.course].gone || !G.TEES[c.tee]) return quitNet('This game needs a newer version. Reload the page.');
   const field = m.players.filter(p => p !== me).map(p => friend({ rival:FRIEND + p.id, kit:p.id, net:true }, p)); if (c.fill) for (const r of G.RIVALS.slice(field.length)) field.push({ rival:r.i, name:r.name, kit:4 + r.i, scores:m.cpu[r.i] || [] });
-  G.field.clear(); if ($('card').open) { cardMode = null; $('card').close(); }
-  R = { net:{ code:m.code, fill:c.fill, sums:[], since:0 }, id:'n' + m.code, mode:3, won:[], level:c.level, course:c.course, tee:c.tee, holes:c.holes, n, i, seed:m.seed, field, fresh:!me.strokes, players:[{ id:me.id, kit:me.id, name:name(me), cpu:false, scores:me.scores, log:m.log || [], strokes:me.strokes, holed:false, ball:me.ball ? { x:me.ball[0], z:me.ball[1] } : { x:0, z:0 } }] };
+  G.field.clear(); reel = own = null; if ($('card').open) { cardMode = null; $('card').close(); }
+  R = { net:{ code:m.code, fill:c.fill, sums:[], since:0, reels:[], at:null }, id:'n' + m.code, mode:3, won:[], level:c.level, course:c.course, tee:c.tee, holes:c.holes, n, i, seed:m.seed, field, fresh:!me.strokes, players:[{ id:me.id, kit:me.id, name:name(me), cpu:false, scores:me.scores, log:m.log || [], strokes:me.strokes, holed:false, ball:me.ball ? { x:me.ball[0], z:me.ball[1] } : { x:0, z:0 } }] };
   if (i >= n) { P = null; phase = 'menu'; live.clear(); B.finish(R); card('over'); } else begin(!!me.strokes);
 };
 const endHole = () => { if (R.mode === 3) return endTour(); phase = 'card'; if (R.mode) (R.won ||= [])[R.i] = B.winner(R, R.i); R.i++; const over = R.i >= R.holes.length || R.mode === 1 && B.match(R).over; hudScore(); if (over) { best = bestYet(); B.finish(R); } else { R.fresh = true; save(); } card(over ? 'over' : 'next'); };
@@ -366,14 +382,15 @@ let shot = null, reel = null, take = [], tick0 = 0;
 const swingTo = (ph, a) => { if (ph === 'back' && a.t <= tick0) take = []; tick0 = a.t; take.push({ ph, a }); Go.move(ph, a); };
 const startShot = () => { shot = { x:P.ball.x, z:P.ball.z, dir, club:club.i, surf, kit:P.kit, name:P.name, cpu:P.cpu, power:sw.power, err:sw.err ?? 1, from:dist(P.ball, hole.pin), strokes:P.strokes, peg:S.peg.visible ? S.peg.position.clone() : null, move:{ u:Math.min(1.08, sw.power), v:grow, dur:sw.dur, rate:sw.rate }, look:{ ...Go.look, re:[] }, take, ev:[], land:0, n:0 }; };
 const wrapShot = () => {             // the ball has stopped: is this one worth seeing again?
-  const s = shot; s.f.push(st.x, st.y, st.z); s.end = (s.f.length / 3 - 1) / G.reel.HZ; s.land ||= s.end; s.holed = st.mode === 'cup'; s.ts = 0; for (let i = 0, was = null; i < s.take.length; i++) { const e = s.take[i]; s.ts += was && was.ph === e.ph ? Math.max(0, e.a.t - was.a.t) : e.a.t; e.T = s.ts; was = e; }
+  const s = shot; s.f.push(st.x, st.y, st.z); s.holed = st.mode === 'cup'; G.reel.time(s);
   const near = dist(st, hole.pin), dry = st.mode !== 'water' && !hole.oob(st.x, st.z), n = P.strokes + 1 - hole.par;
   s.auto = !!set.again && (s.holed ? !st.putt || n <= -2 && s.from > 2 || !P.cpu && s.from > 7 : !P.cpu && dry && !st.putt && hole.surf(st.x, st.z) === 'green' && (s.from > 60 ? near < 1.6 : s.from > 25 && near < .6)); $('bTv').hidden = P.cpu && !s.holed;
 };
-const replay = () => {
-  if (!shot || !shot.end || reel || !(phase === 'rest' || phase === 'aim' && !P.cpu)) return; const s = shot, c = G.CLUBS[s.club]; s.auto = false; fresh(); big(false); shapes(false); more(false); carry = null; $('carry').hidden = true; $('toast').className = '';
-  reel = { cuts:G.reel.cuts(s, hole, S.cam.aspect < 1), k:0, q:0, ev:0, fresh:true, back:phase === 'aim' ? { dir, club:club.i, bend, high } : null }; reel.q = reel.cuts[0].a;
-  Go.dress(s.kit); Go.look = s.look; Go.off = null; Go.setClub(c); Go.place(s.x, s.z, s.dir, hole); if (reel.back) S.growTufts(s.x, s.z, s.dir); S.aim.visible = S.pline.visible = S.showGrid = false; S.ball.visible = true; S.path = [];
+const replay = () => { if (!shot || !shot.end || reel || !(phase === 'rest' || phase === 'aim' && !P.cpu)) return; shot.auto = false; $('tvT').textContent = 'Replay'; $('tvS').textContent = 'Tap or press any key to skip'; $('tvBack').hidden = true; runReel(phase === 'aim' ? { dir, club:club.i, bend, high } : null); };
+const runReel = (back, guest) => {
+  const s = shot, c = G.CLUBS[s.club]; fresh(); big(false); shapes(false); more(false); carry = null; $('carry').hidden = true; $('toast').className = '';
+  reel = { cuts:G.reel.cuts(s, hole, S.cam.aspect < 1), k:0, q:0, ev:0, fresh:true, back, guest }; reel.q = reel.cuts[0].a;
+  Go.dress(s.kit); Go.look = s.look; Go.off = null; Go.setClub(c); Go.place(s.x, s.z, s.dir, hole); if (back || guest) S.growTufts(s.x, s.z, s.dir); S.aim.visible = S.pline.visible = S.showGrid = false; S.ball.visible = true; S.path = [];
   S.peg.visible = !!s.peg; if (s.peg) S.peg.position.copy(s.peg); $('tvN').textContent = s.name; phase = 'replay'; t = 0; held = false; runReplay(0);
 };
 const runReplay = dt => {
@@ -391,7 +408,7 @@ const filmReplay = dt => {
   if (r.fresh) { cam.l.copy(cam.tl); r.fresh = false; } else cam.l.lerp(cam.tl, 1 - Math.exp(-dt * 9));
 };
 const cut = () => {                  // over, or skipped: back to where the game was
-  const r = reel; reel = null; S.path = []; S.focus = null; S.peg.visible = false; if (!r.back) { phase = 'rest'; t = 1; return next(); }
+  const r = reel; reel = null; S.path = []; S.focus = null; S.peg.visible = false; if (r.guest) { phase = 'watch'; return nextGuest(); } if (!r.back) { phase = 'rest'; t = 1; return next(); }
   turn(); if (P.cpu) return; dir = r.back.dir; bend = r.back.bend; high = r.back.high; useClub(r.back.club); behind(); snap();
 };
 $('bAgain').onclick = $('bTv').onclick = e => { e.currentTarget.blur(); replay(); };
@@ -424,7 +441,8 @@ const update = dt => {
     if (w < 1) swingTo('down', motion(t)); else { sw.done = true; Go.move('thru', motion(t - sw.dur)); }
     if (!sw.wh && q > .5 && !club.putter) { sw.wh = 1; G.audio.play('whoosh', club.chip ? .15 : clamp(sw.power + .2)); }
     if (w >= 1 && (sw.err != null || t > sw.dur + Math.min(sw.win, .4))) { if (sw.err == null) sw.err = Math.max(.35, snapErr()); hit(); }
-  } else if (phase === 'replay') { runReplay(dt); const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 2); }
+  } else if (phase === 'watch') Go.pose('idle', 0, 0, t);
+  else if (phase === 'replay') { runReplay(dt); const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 2); }
   else if (phase === 'flight' || phase === 'rest') {
     thru += dt; Go.move('thru', motion(thru)); body.classList.toggle('struck', phase === 'flight' && thru < 1.2 && !P.cpu && !!R.level && !club.putter);   // long enough to see where the snap was
     if (phase === 'flight') {
@@ -441,6 +459,7 @@ const strikeCPU = () => { sw = { power:P.plan.power, ...tempo(P.plan.power), err
 // ---- Input ----
 const typing = e => /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || phase === 'menu' || $('card').open;
 addEventListener('keydown', e => {
+  if (own && !typing(e)) { if (e.key === 'Escape') return leaveWatch(); if (e.target.id === 'tvBack' && ['Enter', ' '].includes(e.key)) return; }
   if (phase === 'replay' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && !['Shift', 'Tab'].includes(e.key)) { e.preventDefault(); if (!e.repeat) cut(); return; }
   if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
   if (k === ' ' || k === 'Enter') { if (k === 'Enter' && e.target.closest?.('button,canvas')) return; e.preventDefault(); if (!e.repeat) { if (phase === 'flight') held = true; press(); } return; }
@@ -603,7 +622,7 @@ $('bookB').onclick = e => { const b = e.target.closest('button'), id = b?.closes
   else if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Really delete'; b.onblur = () => { b.classList.remove('sure'); b.textContent = 'Delete'; }; } else { B.remove(id); book(); entry(); $('bookGo').focus(); } };
 const entry = () => { const r = B.open().find(playable); $('resume').hidden = !r; $('bLast').classList.toggle('main', !r); $('resumeN').textContent = r ? `${G.COURSES[r.open.course || 0].name}, ${state(r)}` : ''; };
 B.changed = () => { if (phase === 'menu' && page === 'home') draw(); if ($('book').open && !document.querySelector('.sure')) book(); };
-const menu = () => { if (N.code) N.close(); unwind(() => mark0('')); fresh(); carry = null; $('carry').hidden = true; if ($('card').open) { cardMode = null; $('card').close(); } R = null; shot = reel = null; G.field.clear(); due = []; news(''); leaders(); moveTo(); wind = { x:2.5, z:1 }; scape(); P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; show('home'); segs(); };
+const menu = () => { if (N.code) N.close(); unwind(() => mark0('')); fresh(); carry = null; $('carry').hidden = true; if ($('card').open) { cardMode = null; $('card').close(); } R = null; shot = reel = own = null; G.field.clear(); due = []; news(''); leaders(); moveTo(); wind = { x:2.5, z:1 }; scape(); P = null; phase = 'menu'; t = 0; body.className = 'menu'; big(false); S.showGrid = false; S.aim.visible = S.pline.visible = S.peg.visible = false; S.path = []; S.ball.visible = false; S.tufts.count = 0; S.setBall(0, -9, 0); Go.g.position.y = -99; show('home'); segs(); };
 
 // ---- Multiplayer: new game, join, and the waiting room ----
 const mark0 = code => history.replaceState(history.state, '', location.pathname + location.search + (code ? '#' + code : ''));   // the code in the address: a reload comes back to the game
@@ -626,7 +645,8 @@ N.heard = m => {
     if (mine.scores.length > me.scores.length || at > me.strokes) tellMe(); for (const q of R.net.sums) if (m.cpu[q.rival]?.[q.i] == null) N.send(q); redraw(); }
   if (!R?.net) return;
   if (m.t === 'p') { const f = R.field.find(q => q.rival === FRIEND + m.p.id); if (!f) return; const k = f.scores.length; if (m.p.scores.length > k) finished(f, m.p.scores.length - 1, () => friend(f, m.p)); else friend(f, m.p); redraw(); }
-  if (m.t === 'cpu') { const f = R.field.find(q => q.rival === m.rival); if (f) f.scores[m.i] = m.score; if (phase === 'card') redraw(); }
+  if (m.t === 'shot' && typeof m.d === 'string' && R.net.reels.length < 200) { R.net.reels.push({ rival:FRIEND + m.id, i:m.i, d:m.d }); redraw(); }
+  if (m.t === 'cpu') { const f = R.field.find(q => q.rival === m.rival); if (f) f.scores[m.i] = m.score; if (phase === 'card' || phase === 'watch') redraw(); }
 };
 N.lost = () => { if (off) return; off = true; if (R?.net) toast('Connection lost. You can keep playing', 1, 4000); else say('Connection lost. Trying again.'); };
 N.ended = why => { off = false; quitNet(why === 'gone' ? 'That game is no longer there.' : 'The game was opened in another window.'); };
