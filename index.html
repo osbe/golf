@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on eight 18-hole courses: detailed models of real courses in Blekinge, Sweden, from Sölvesborg to Karlskrona. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
-<link rel="stylesheet" href="css/fonts.css?v=61">
-<link rel="stylesheet" href="css/style.css?v=61">
+<link rel="stylesheet" href="css/fonts.css?v=62">
+<link rel="stylesheet" href="css/style.css?v=62">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -91,7 +91,7 @@
     <label id="me" hidden>Your name<input id="meN" maxlength="14" autocomplete="nickname"></label>
 
     <section data-page="home">
-      <div class="picks"><button type="button" id="resume" class="main" hidden><strong>Resume round</strong><span id="resumeN"></span></button><button type="button" id="bTour" hidden><strong>Blekinge Tour</strong><span id="tourN"></span></button><button type="button" id="bLast" hidden><strong>Play again</strong><span id="lastN"></span></button></div>
+      <div class="picks"><button type="button" id="resume" class="main" hidden><strong>Resume round</strong><span id="resumeN"></span></button><button type="button" id="bTour" hidden><strong>Blekinge Tour</strong><span id="tourN"></span></button><button type="button" id="bMonth" hidden><strong id="monthT0"></strong><span id="monthN"></span></button><button type="button" id="bLast" hidden><strong>Play again</strong><span id="lastN"></span></button></div>
       <div class="picks big"><button type="button" id="bSolo"><strong>Single player</strong><span>On your own or against the computer</span></button><button type="button" id="bMulti"><strong>Multiplayer</strong><span>With friends, here or online</span></button></div>
       <div class="more"><button type="button" id="bBook">Rounds and statistics</button><button type="button" id="bHelp">Controls and settings</button></div>
     </section>
@@ -107,9 +107,14 @@
     <section data-page="multi" hidden>
       <div class="picks"><button type="button" id="bHere"><strong>On this device</strong><span>Two to four players who take turns</span></button></div>
       <p id="netOff" class="note" hidden>There is no connection, so online games have to wait. They come back here by themselves.</p>
-      <div id="gNet" class="picks"><button type="button" id="bNet"><strong>New online game</strong><span>You get a code and a link for your friends</span></button><button type="button" id="bJoin"><strong>Join with a code</strong><span>A friend has started a game</span></button></div>
-      <div id="netMine"></div>
+      <div id="gNet" class="picks"><button type="button" id="bNet"><strong>New online game</strong><span>You get a code and a link for your friends</span></button><button type="button" id="bMnew"><strong>New monthly tour</strong><span>Every course, each at your own pace, and a shared leaderboard</span></button><button type="button" id="bJoin"><strong>Join with a code</strong><span>A friend has started a game or a tour</span></button></div>
+      <div id="monthMine"></div><div id="netMine"></div>
     </section>
+
+    <section data-page="mnew" hidden><p class="note">Every month you and your friends play all the courses with the same pins and wind, each when it suits you. Friends can join at any time, and a new tour starts by itself on the 1st. These choices hold for everyone, and every month.</p>
+      <h3>Level</h3><div class="seg" id="mLevel" role="group" aria-label="Level"></div><p class="note" id="mLevelN"></p><h3>On each course</h3><div class="seg" id="mRounds" role="group" aria-label="Rounds on each course"></div><h3>Tees</h3><div class="seg" id="mTee" role="group" aria-label="Tees"></div></section>
+
+    <section data-page="month" hidden><div id="monthB"></div><h3>Invite friends</h3><div id="monthTop"><strong id="monthCode"></strong><button type="button" id="monthCopy">Copy link</button></div><div id="monthOld"></div><button type="button" id="monthLeave">Leave this tour</button></section>
 
     <section data-page="net" hidden><h3>Players</h3><div class="seg" id="netFill" role="group" aria-label="Players"></div><p class="note">Up to seven play the same holes at the same time, and wait for each other after each hole. The fewest strokes win. Computer players take the empty places if you want.</p></section>
 
@@ -151,35 +156,36 @@
       <dt>Shape</dt><dd>The Shape button, or A and D to bend the ball left (draw) or right (fade), W and S to hit it higher or lower. A bent shot starts beside your line and comes back to it, so aim where you want it to land. Shaped shots are harder to time.</dd>
       <dt>Replay</dt><dd>The Replay button, or P, shows the last shot again. Great shots are replayed by themselves, which you can turn off above.</dd>
       <dt>Games</dt><dd>In match play and skins a player who can no longer win or halve a hole picks up, and gets no score for it. In a tournament the computer's players play the same holes while you do, and C shows the leaderboard. The Blekinge Tour is a tournament on every course, with points for each.</dd>
-      <dt>Multiplayer</dt><dd>Everyone plays the same holes at the same time, each at their own pace, and waits for the others at the card after each hole. The fewest strokes win. If you lose the connection, keep playing: your scores are sent when it is back.</dd>
+      <dt>Multiplayer</dt><dd>Everyone plays the same holes at the same time, each at their own pace, and waits for the others at the card after each hole. The fewest strokes win. In a monthly tour each plays alone, at any time, and only the results are shared. If you lose the connection, keep playing: your scores are sent when it is back.</dd>
       <dt>Keys</dt><dd>G slope, P replay, V map, C card, M sound</dd></dl>
   <p id="credits">The courses are modelled on the real ones of Nicklastorp Golfklubb, Trummenäs Golfklubb, Carlskrona Golfklubb, Sölvesborgs Golfklubb, Ronneby Golfklubb, Karlshamns Golfklubb and Boa Golfklubb in Olofström, not made by or with the clubs. Map shapes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Ground heights from contours © Lantmäteriet (CC BY 4.0), and Copernicus DEM GLO-30 (© DLR and Airbus, provided by the EU and ESA) and Mapzen Terrain Tiles. Trees from the Meta and WRI canopy height map (CC BY 4.0).</p>
 <button id="helpGo">Back to the clubhouse</button></dialog>
 <p id="fail" hidden></p>
 
 <script src="js/three.js?v=149"></script>
-<script src="js/util.js?v=61"></script>
-<script src="js/course.js?v=61"></script>
-<script src="js/rivals.js?v=61"></script>
-<script src="js/physics.js?v=61"></script>
-<script src="js/nicklastorp.js?v=61"></script>
-<script src="js/trummenas.js?v=61"></script>
-<script src="js/carlskrona.js?v=61"></script>
-<script src="js/solvesborg.js?v=61"></script>
-<script src="js/ronneby.js?v=61"></script>
-<script src="js/karlshamngamla.js?v=61"></script>
-<script src="js/karlshamnnya.js?v=61"></script>
-<script src="js/olofstrom.js?v=61"></script>
-<script src="js/site.js?v=61"></script>
-<script src="js/replay.js?v=61"></script>
-<script src="js/scene.js?v=61"></script>
-<script src="js/crowd.js?v=61"></script>
-<script src="js/golfer.js?v=61"></script>
-<script src="js/sound.js?v=61"></script>
-<script src="js/audio.js?v=61"></script>
-<script src="js/field.js?v=61"></script>
-<script src="js/book.js?v=61"></script>
-<script src="js/net.js?v=61"></script>
-<script src="js/game.js?v=61"></script>
+<script src="js/util.js?v=62"></script>
+<script src="js/course.js?v=62"></script>
+<script src="js/rivals.js?v=62"></script>
+<script src="js/physics.js?v=62"></script>
+<script src="js/nicklastorp.js?v=62"></script>
+<script src="js/trummenas.js?v=62"></script>
+<script src="js/carlskrona.js?v=62"></script>
+<script src="js/solvesborg.js?v=62"></script>
+<script src="js/ronneby.js?v=62"></script>
+<script src="js/karlshamngamla.js?v=62"></script>
+<script src="js/karlshamnnya.js?v=62"></script>
+<script src="js/olofstrom.js?v=62"></script>
+<script src="js/site.js?v=62"></script>
+<script src="js/replay.js?v=62"></script>
+<script src="js/scene.js?v=62"></script>
+<script src="js/crowd.js?v=62"></script>
+<script src="js/golfer.js?v=62"></script>
+<script src="js/sound.js?v=62"></script>
+<script src="js/audio.js?v=62"></script>
+<script src="js/field.js?v=62"></script>
+<script src="js/book.js?v=62"></script>
+<script src="js/net.js?v=62"></script>
+<script src="js/league.js?v=62"></script>
+<script src="js/game.js?v=62"></script>
 </body>
 </html>

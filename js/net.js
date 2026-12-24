@@ -4,9 +4,10 @@
 const KEY = 'golf-net', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
 const N = G.net = { on:false, off:false, v:0, code:'', up:false, heard() {}, lost() {}, ended() {} };   // on: there is a server. off: no answer, so there may be one. v: the version this page runs. up: the line is open. heard(message), lost(): the line broke and is being mended, ended(why): it is over
 let ws = null, wait = 0, tries = 0;
-const post = async (url, o) => { let r; try { r = await fetch(url, { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(o) }); } catch { throw new Error('No answer from the server. Check the connection.'); } const b = await r.json().catch(() => ({})); if (!r.ok) throw new Error(b.error || 'Something went wrong. Try again.'); return b; };
+const post = async (url, o) => { let r; try { r = await fetch(url, { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(o) }); } catch { throw new Error('No answer from the server. Check the connection.'); } const b = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(b.error || 'Something went wrong. Try again.'), { status:r.status }); return b; };
 const mine = +(/[?&]v=(\d+)/.exec(document.currentScript?.src || '')?.[1] || 0);; N.v = mine;
 const keep = b => { const all = read(); all[b.code] = { token:b.token, at:Date.now() }; write(all); return b.code; };
+N.post = post;
 N.clean = v => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
 N.nice = c => c.slice(0, 4) + '-' + c.slice(4);
 N.find = async () => { if (window.claude || !/^http/.test(location.protocol)) return false; try { const r = await fetch('api/hello', { cache:'no-store', signal:AbortSignal.timeout(8000) }); N.off = r.status >= 500; N.on = r.ok && (await r.json()).golf === 1; } catch { N.off = true; } return N.on; };   // a Claude artifact can't reach the server, and a plain web server has none
