@@ -1,4 +1,4 @@
-// Makes the sounds, as plain numbers, so that it also runs without a browser. js/audio.js plays them.
+// Makes the sounds of voices, ball and ground, as plain numbers, so that it also runs without a browser. js/audio.js plays them. Strokes and applause are recordings, in js/clips.js.
 // G.sound.make(name, rate) works in small steps and returns [left, right], or [middle] for sounds that come from one place.
 G.sound = {};
 {
@@ -17,20 +17,6 @@ const level = (o, peak = .9) => { let m = 1e-9; for (const b of o) for (let i = 
 
 // ---- People ----
 const put = (o, g, s, amp, pan) => { const l = amp * Math.cos((pan + 1) * .7854), r = amp * Math.sin((pan + 1) * .7854), [L, Q] = o, n = Math.min(g.length, L.length - s); for (let i = 0; i < n; i++) { L[s + i] += g[i] * l; Q[s + i] += g[i] * r; } };
-// One clap. hollow: 0 for flat fingers, 1 for cupped hands. The palms meet twice within a few thousandths of a second. Far away the high tones are gone.
-const clap = (hollow, far) => {
-  const b = new Float32Array(.07 * sr | 0), a = filter(1500 - 850 * hollow, 1.7 + hollow), c = filter(2900 - 1000 * hollow, 1.1), two = rnd(.0008, .0035), dull = Math.exp(-TAU * (9000 / far ** .7) / sr); let y = 0;
-  for (let i = 0; i < b.length; i++) { const t = i / sr, u = t - two, e = Math.exp(-t / .0016) * .7 + (u > 0 ? Math.exp(-u / .0034) + .14 * Math.exp(-u / .013) : 0), x = (Math.random() * 2 - 1) * e; y = (a.run(x).band * (.9 + hollow) + c.run(x).band * (1.1 - .6 * hollow)) * (1 - dull) + y * dull; b[i] = y; }
-  return b;
-};
-// People who clap, each with their own hands, pace and place. They start when they have understood, and tire one by one.
-const applause = function* (o, n, len, at = 0) {
-  for (let p = 0; p < n; p++) {
-    const far = p < 3 ? rnd(1.4, 2.4) : 2 + 6 * Math.sqrt(Math.random()), h = clamp(.45 + .5 * near(), 0, 1), own = Array.from({ length:3 }, () => clap(clamp(h + rnd(-.12, .12), 0, 1), far)), pan = rnd(-.85, .85), stop = len * (1 - .55 * Math.random() ** 1.6), amp = rnd(.7, 1.2) / far; let beat = 1 / rnd(3.1, 5.2), t = at + .04 + Math.abs(near()) * (n < 9 ? .55 : .4), first = 0;
-    while (t < at + stop && t < o[0].length / sr - .08) { const w = (t - at) / stop, k = Math.min(1, .55 + .2 * first++) * (1 - .65 * w ** 4) * rnd(.75, 1.15); put(o, own[Math.random() * 3 | 0], t * sr | 0, amp * k, pan); t += beat * (1 + .06 * near()) * (1 + .45 * w ** 5); }
-    if (p % 4 === 3) yield;
-  }
-};
 // A voice: puffs of air from the throat, shaped by a mouth that moves. pitch and mouth: [part of the way, value] and [part of the way, [four pitches where the mouth rings]]
 const along = (l, u) => { let i = 1; while (i < l.length - 1 && u > l[i][0]) i++; const [a, x] = l[i - 1], [b, y] = l[i], k = clamp((u - a) / (b - a), 0, 1), s = k * k * (3 - 2 * k); return Array.isArray(x) ? x.map((v, j) => v + (y[j] - v) * s) : x + (y - x) * s; };
 const voice = (len, pitch, mouth, { size = 1, breath = .1, rough = .012, far = 3 } = {}) => {
@@ -54,20 +40,14 @@ const shouts = function* (o, n, kinds, spread, at, amp, high) { for (let i = 0; 
 const whistle = (o, at, amp) => { const len = rnd(.45, .7), f = rnd(1900, 2400), b = new Float32Array(len * sr | 0), pitch = Math.random() < .5 ? [[0, f * .8], [.25, f * 1.35], [.55, f], [1, f * 1.45]] : [[0, f], [.35, f * 1.3], [1, f * .85]], F = filter(f, 9); let p = 0, q = f; for (let i = 0; i < b.length; i++) { const u = i / b.length; if (i % 32 === 0) { q = along(pitch, u); F.set(q); } p += TAU * q / sr; b[i] = (.35 * Math.sin(p) + .5 * F.run(Math.random() * 2 - 1).band) * Math.min(1, u * 14) * Math.min(1, (1 - u) * 6); } put(o, b, at * sr | 0, amp, rnd(-.7, .7)); };
 // The open air: a few faint echoes from trees and people, a little later and duller on the other side
 const outside = (o, wet) => { const d = [.019, .029, .043, .061, .083], src = o.map(b => b.slice()); for (let c = 0; c < 2; c++) { let y = 0; const x = src[1 - c], z = src[c], b = o[c], D = d.map((t, k) => Math.round((t + c * .0037 * (k + 1)) * sr)); for (let i = 0; i < b.length; i++) { let v = 0; for (let k = 0; k < 5; k++) { const j = i - D[k]; if (j >= 0) v += (k % 2 ? x[j] : z[j]) * (1 - k * .15); } y += (v - y) * .22; b[i] += y * wet; } } return o; };
-// Evens out a crowd, so that the nearest pair of hands does not decide how loud all the others are
+// Evens out a crowd, so that the nearest voice does not decide how loud all the others are
 const press = o => { let e = 0, n = 0; for (const b of o) for (let i = 0; i < b.length; i++) if (b[i] > .002 || b[i] < -.002) { e += b[i] * b[i]; n++; } const k = .3 / Math.sqrt(e / (n || 1)); for (const b of o) for (let i = 0; i < b.length; i++) b[i] = Math.tanh(b[i] * k); return o; };
-const people = function* (len, n, work) { const o = blank(len + .4, 2); if (n) yield* applause(o, n, len); if (work) yield* work(o); return press(outside(o, .3)); };
+const people = function* (len, work) { const o = blank(len + .4, 2); yield* work(o); return press(outside(o, .3)); };
 
 // ---- The sounds ----
 const LIST = {
-  few:() => people(2.4, 5), some:() => people(3.2, 28), many:() => people(4.2, 130),
-  cheer:() => people(4, 110, function* (o) { yield* shouts(o, 15, ['woo', 'yeah', 'ah', 'ah'], .4, .1, .42, 1.55); yield* shouts(o, 4, ['woo', 'yeah'], 1.3, .7, .3, 1.6); if (Math.random() < .7) whistle(o, rnd(.5, 1.3), .13); if (Math.random() < .4) whistle(o, rnd(1.2, 2.2), .09); }),
-  hurrah:() => people(2.8, 26, function* (o) { yield* shouts(o, 6, ['woo', 'yeah', 'ah'], .4, .1, .4, 1.5); }),
-  oh:() => people(1.9, 0, function* (o) { yield* shouts(o, 18, ['ohh', 'ohh', 'ohh', 'ah'], .22, .06, .5, 1.05); }),
-  *wood() { const [b] = blank(.55), k = rnd(.98, 1.02); air(b, 0, { f:3800, q:.6, len:.0022, amp:1.1 }); ring(b, 0, [[1240 * k, .012, .5], [2480 * k, .03, .42], [3370 * k, .05, .34], [4480 * k, .042, .22], [5900 * k, .026, .13], [7600 * k, .016, .08]]); thump(b, 0, 260, 120, .016, .75); air(b, .012, { f:1400, to:500, q:.5, up:.01, len:.035, amp:.1 }); return [b]; },
-  *iron() { const [b] = blank(.45), k = rnd(.97, 1.03); air(b, 0, { f:3000, q:.7, len:.0018, amp:1.1 }); ring(b, 0, [[980 * k, .007, .5], [2150 * k, .011, .5], [3650 * k, .014, .3], [5200 * k, .01, .15]]); thump(b, .002, 190, 75, .022, .8); air(b, .005, { f:900, to:350, q:.5, up:.004, len:.022, amp:.5, low:1 }); air(b, .02, { f:3200, to:1800, q:.5, up:.015, len:.045, amp:.16, grain:.35 }); return [b]; },
-  *chip() { const [b] = blank(.3), k = rnd(.97, 1.03); air(b, 0, { f:2600, q:.8, len:.0014, amp:.8 }); ring(b, 0, [[1150 * k, .007, .5], [2500 * k, .009, .35], [4100 * k, .008, .15]]); thump(b, .001, 170, 90, .012, .35); air(b, .004, { f:3000, to:1700, q:.5, up:.01, len:.035, amp:.16, grain:.35 }); return [b]; },
-  *putt() { const [b] = blank(.16), k = rnd(.98, 1.02); air(b, 0, { f:2300, q:.9, len:.0009, amp:.5 }); ring(b, 0, [[620 * k, .008, .45], [1480 * k, .0095, .6], [2900 * k, .006, .22]], 1, .0007); thump(b, 0, 210, 150, .009, .3); return [b]; },
+  cheer:() => people(3.2, function* (o) { yield* shouts(o, 15, ['woo', 'yeah', 'ah', 'ah'], .4, .1, .42, 1.55); yield* shouts(o, 4, ['woo', 'yeah'], 1.3, .7, .3, 1.6); if (Math.random() < .7) whistle(o, rnd(.5, 1.3), .13); if (Math.random() < .4) whistle(o, rnd(1.2, 2.2), .09); }),
+  oh:() => people(1.9, function* (o) { yield* shouts(o, 18, ['ohh', 'ohh', 'ohh', 'ah'], .22, .06, .5, 1.05); }),
   *sand() { const [b] = blank(.8); thump(b, 0, 130, 55, .035, .6); air(b, 0, { f:900, to:380, q:.5, up:.006, len:.05, amp:.9, low:1 }); air(b, .01, { f:4200, to:2300, q:.5, up:.03, len:.11, amp:.55, grain:.5 }); for (let i = 0; i < 40; i++) air(b, .09 + Math.random() ** 1.5 * .45, { f:rnd(2500, 6500), q:2, len:.002, amp:rnd(.03, .14) }); return [b]; },
   *bounce() { const [b] = blank(.25), k = rnd(.92, 1.08); thump(b, 0, 165 * k, 62 * k, .024, 1); air(b, 0, { f:700, to:260, q:.5, up:.0015, len:.012, amp:.7, low:1 }); air(b, .003, { f:2600, q:.5, up:.004, len:.018, amp:.12, grain:.5 }); return [b]; },
   *thud() { const [b] = blank(.4); thump(b, 0, 120, 48, .022, .7); air(b, 0, { f:500, to:220, q:.5, up:.002, len:.018, amp:.6, low:1 }); air(b, .002, { f:3400, to:1900, q:.5, up:.012, len:.05, amp:.5, grain:.35 }); return [b]; },
