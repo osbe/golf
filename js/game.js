@@ -21,7 +21,7 @@ const farOf = (r, n) => G.COURSES[r.course || 0].holes[n].tees?.[G.TEES[r.tee ??
 const toPar = (p, r = R) => p.scores.reduce((a, s, i) => s == null ? a : a + s - parOf(r, i), 0);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), B = G.book;
 let toastT; const toast = (m, red, ms = 2300) => { const e = $('toast'); e.textContent = m; e.className = 'on' + (red ? ' red' : ''); clearTimeout(toastT); toastT = setTimeout(() => e.className = '', ms); };
-const save = () => B.save(R), N = G.net;
+const save = hit => B.save(R, hit), N = G.net;
 
 // ---- Camera ----
 const cam = { p:V(0, 2, 6), l:V(0, 1, -10), tp:V(0, 2, 6), tl:V(0, 1, -10) };
@@ -161,7 +161,7 @@ const begin = resume => {
     moving = null; wind = windFor(hole.n); scape();
     if (!resume || R.fresh) for (const p of R.players) Object.assign(p, { ball:{ x:0, z:0 }, strokes:0, holed:!!p.out });
     P = R.players.find(p => !p.out); club = clubs[0]; if (R.net) { R.net.at = R.i; R.net.reels = R.net.reels.filter(q => q.i >= R.i); } if (R.mode === 3) fieldOut(); dir = G.suggest(hole, { x:0, z:0 }).dir; G.crowd.lane(0, 0, dir); surf = 'tee'; Go.dress(P.kit); Go.fresh(P.kit); Go.setClub(club); Go.place(0, 0, dir, hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); R.fresh = false; save();
-    t = 0; phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${hole.n + 1}, ${hole.name}` + (R.mode === 1 && R.i ? `. ${lead(R)}` : R.mode === 2 && B.skins(R).pot > 1 ? `. For ${skins(B.skins(R).pot)}` : R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) turn(); film(0); S.render(0, wind); uncover();
+    t = 0; phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${hole.n + 1}, ${hole.name}` + (R.mode === 1 && R.i ? `. ${lead(R)}` : R.mode === 2 && B.skins(R).pot > 1 ? `. For ${skins(B.skins(R).pot)}` : R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) { turn(); goOn(); } film(0); S.render(0, wind); uncover();
   }, 60);
 };
 // What you see while a hole loads: which one it is, and a ball on its way to the flag.
@@ -206,7 +206,7 @@ const result = () => {
   if (!P.holed && P.strokes >= hole.par + 7) { P.holed = true; P.scores[R.i] = P.last = P.strokes; toast(`Picked up at ${P.strokes}`, 1); }
   if (st.mode === 'cup') { if (!st.putt || shot.from > 2.5 || P.strokes < hole.par) feel('yes', 1); } else if (st.mode === 'water' || hole.oob(b.x, b.z)) feel('oh', 1); else if (st.putt && shot.from < 3) feel('oh', .8);
   if (duel()) catchUp();
-  if (!P.holed && R.players.length === 1) save();
+  if (!P.holed && R.players.length === 1) { save(); if (R.league) G.league.note(R, { i:R.i, n:P.strokes, ball:[P.ball.x, P.ball.z], air:null }); }
   if (R.net) { N.send({ t:'shot', i:R.i, d:G.reel.pack(shot) || '' }); tellMe(); }   // the shot first, so that a friend who watches sees it before the score
   hudScore(); phase = 'rest'; t = 0; { const left = R.players.filter(p => !p.holed); if (left.length) { const b = nextUp(left).ball; S.scout(b.x, b.z, G.suggest(hole, b).dir); } }
 };
@@ -267,7 +267,7 @@ const endTour = tries => { if (R.net) return endNet();            // everyone ha
   const key = p => p.extra ? 'f' + p.rival : 'p' + p.id;
   if (left?.length === 1) R.champ = key(left[0]); else if (left && left.every(p => p.cpu)) { R.champ = key(left[Math.random() * left.length | 0]); }   // only computer players left: they settle it among themselves
   else if (left) R.holes.push(17);
-  hudScore(); if (R.champ) { best = ''; B.finish(R); if (R.champ[0] === 'p') { if (G.crowd.on) G.crowd.react('cheer', 1, hole.pin.x, hole.pin.z); else G.audio.play('clap', 1.6); } } else { R.fresh = true; save(); } if (R.league) G.league.sync(); card(R.champ ? 'over' : 'next');
+  hudScore(); if (R.champ) { best = ''; B.finish(R); if (R.champ[0] === 'p') { if (G.crowd.on) G.crowd.react('cheer', 1, hole.pin.x, hole.pin.z); else G.audio.play('clap', 1.6); } } else { R.fresh = true; save(); } if (R.league) L.note(R, null); card(R.champ ? 'over' : 'next');
 };
 const table = (r, now) => {          // the leaderboard as a table
   const all = B.board(r, parOf, now), at = Math.min(r.i, r.n), days = Math.floor(at / 18), mid = r.net || at % 18 || all.some(e => e.thru > at), sum = (e, k) => e.scores.slice(k * 18, k * 18 + 18).reduce((a, b) => a + b, 0), many = r.n > 18;
@@ -391,7 +391,8 @@ const strikeNoise = (power, err) => {
 };
 const hit = () => {
   thru = Math.max(0, t - sw.dur);   // a late tap must not start the follow-through again
-  const power = sw.power, err = sw.err ?? 1, rnd = R.level === 0 && !P.cpu ? () => .5 : Math.random;
+  const power = sw.power, err = sw.err ?? 1, sd = sw.seed ?? Math.random() * 2 ** 32 >>> 0; die = G.rng(sd); const rnd = R.level === 0 && !P.cpu ? () => .5 : die;
+  if (counts()) { const a = { d:dir, c:club.i, p:power, e:err, b:bend, h:high, s:sd, x:P.ball.x, z:P.ball.z }; store.set(AIR, { id:R.id, i:R.i, n:P.strokes, ...a }); if (!P.strokes && !P.scores.length) save(true); if (R.league) L.note(R, { i:R.i, n:P.strokes, ball:[P.ball.x, P.ball.z], air:a }); }
   startShot(); st = G.launch({ ...P.ball, dir, club, power, err, curve:bend, height:high, len:P.cpu ? G.RIVALS[P.rival || 0].len : 1, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.drive = surf === 'tee' && hole.par > 3; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); cam.l0 = cam.l.clone(); cam.go = 0; S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
   if (!club.putter) feel('swing', Math.abs(err) < .07 ? 0 : err); st.off = surf === 'tee' && (Math.abs(err) < .1 ? .75 : .35); S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
   if (R.level && !P.cpu && !club.putter) {   // only good strokes get a badge. The meter shows the others: how far off the line, and which way
@@ -400,6 +401,12 @@ const hit = () => {
     g.bottom = pct(Math.min(at, SN)); g.height = Math.abs(at - SN) / TALL * 100 + '%'; m.style.setProperty('--miss', `hsl(${lerp(48, 4, clamp(Math.abs(err) / .4))} 95% 58%)`); if (err && !club.splash) $('tS').textContent = err < 0 ? 'Early' : 'Late';
   }
   $('hint').textContent = '';
+};
+// A shot counts from the moment the ball is hit. What decides it is saved then, chance (die) and all, so if the page goes away the same shot goes on.
+const AIR = 'golf-air', counts = () => !R.net && !P.cpu && R.players.length === 1; let die = Math.random, given = null;   // given: a shot the server knew about
+const goOn = () => {
+  const a = given || store.get(AIR); given = null; if (!P || phase !== 'aim' || !counts() || !a || a.id !== R.id || a.i !== R.i || a.n !== P.strokes || !G.CLUBS[a.c]) return;
+  P.ball = { x:a.x, z:a.z }; dir = a.d; bend = a.b; high = a.h; useClub(a.c); Go.place(a.x, a.z, dir, hole); setPeg(); S.aim.visible = S.pline.visible = S.showGrid = false; sw = { power:a.p, ...tempo(a.p), err:a.e, seed:a.s }; grow = 0; meterSet(a.p); phase = 'down'; t = 0; toast('Your last shot goes on', 0, 2000);
 };
 let thru = 0;
 const feel = (kind, amt) => { Go.react(kind, thru, amt); shot.look.re.push({ kind, at:st.t, amt }); };   // the golfer shows what they think of it, and again in the replay
@@ -474,7 +481,7 @@ const update = dt => {
     thru += dt; Go.move('thru', motion(thru)); body.classList.toggle('struck', phase === 'flight' && thru < 1.2 && !P.cpu && !!R.level && !club.putter);   // long enough to see where the snap was
     if (phase === 'flight') {
       acc += dt * (held && t > .8 ? 4 : 1); const h = 1 / 240;
-      while (acc > h && (st.mode === 'air' || st.mode === 'roll')) { G.step(st, h, hole, wind, Math.random, R.level === 0); acc -= h; if (++shot.n % 4 === 0) shot.f.push(st.x, st.y, st.z); if (st.t * 240 % (st.putt ? 12 : 4) < 1 && S.path.length < 690) S.path.push({ x:st.x, y:st.y, z:st.z }); }
+      while (acc > h && (st.mode === 'air' || st.mode === 'roll')) { G.step(st, h, hole, wind, die, R.level === 0); acc -= h; if (++shot.n % 4 === 0) shot.f.push(st.x, st.y, st.z); if (st.t * 240 % (st.putt ? 12 : 4) < 1 && S.path.length < 690) S.path.push({ x:st.x, y:st.y, z:st.z }); }
       S.setBall(st.x, st.y, st.z); $('pinD').textContent = near(Math.hypot(st.x - hole.pin.x, st.z - hole.pin.z)); events(); if ((mapN = (mapN + 1) % 6) === 0) drawMap();
       if (st.mode !== 'air' && st.mode !== 'roll') result();
     } else { const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 3); if (shot?.auto && t > 1.7) replay(); else if (t > 2.4) next(); }
@@ -583,9 +590,9 @@ let monthOn = '';                   // the code of the monthly tour on the scree
 const monthLook = s => { if (s.month !== L.now()) return `${L.title(L.now())}: not begun`; const m = s.months[s.month], e = L.standings(s, s.month).find(q => q.p); return `${e?.played || 0} of ${m.list.length} played` + (e?.played ? `. You are ${placed(e)} with ${points(e.points)}` : ''); };
 const monthPage = () => {
   const s = L.find(monthOn); if (!s) return; const m = s.months[s.month], now = s.month === L.now(), n = m.rounds * 18, known = m.list.every(c => G.COURSES[c] && !G.COURSES[c].gone), end = new Date(+s.month.slice(0, 4), +s.month.slice(5), 0).getDate();
-  $('monthB').innerHTML = `<p class="note">${LEVELS[m.level][0]}, ${G.TEES[m.tee][1].toLowerCase()} tees, ${many(m.rounds, 'round')} on each course, in any order. Ends on ${end} ${L.month(s.month)}. Your first try counts, so a round can't be played again.</p>` + (!known ? '<p class="note">This tour needs a newer version of the game. Reload the page.</p>' : monthTable(s, s.month) + '<h3>Courses</h3>' + (!now ? '<p class="note">A new month has begun. Connect to get its tour.</p>' : '<div id="monthL" class="picks">' + m.list.map((c, k) => {
-    const { done, going } = L.course(s, s.month, k), me = done.find(e => e.p), at = s.mine[k]?.length || 0, top = done[0], g = going.find(e => e.p), best = top && !top.p ? `${esc(top.name)} leads at ${rel(top.over)}` : '', tag = at >= n ? 'div' : 'button type="button"';
-    return `<${tag} data-k="${k}"><strong>${G.COURSES[c].name}</strong><span>${[me ? `You are ${placed(me)} of ${done.length} at ${rel(me.over)}` : g ? `Go on from hole ${at % 18 + 1}${m.rounds > 1 ? ` in round ${Math.floor(at / 18) + 1}` : ''}, ${rel(g.over)}` : 'Not played yet', best].filter(Boolean).join('. ')}</span></${tag.split(' ')[0]}>`; }).join('') + '</div>'));
+  $('monthB').innerHTML = `<p class="note">${LEVELS[m.level][0]}, ${G.TEES[m.tee][1].toLowerCase()} tees, ${many(m.rounds, 'round')} on each course, in any order. Ends on ${end} ${L.month(s.month)}. Your first try counts, from the moment the ball is hit, so a round can't be played again.</p>` + (!known ? '<p class="note">This tour needs a newer version of the game. Reload the page.</p>' : monthTable(s, s.month) + '<h3>Courses</h3>' + (!now ? '<p class="note">A new month has begun. Connect to get its tour.</p>' : '<div id="monthL" class="picks">' + m.list.map((c, k) => {
+    const { done, going } = L.course(s, s.month, k), me = done.find(e => e.p), at = s.mine[k]?.length || 0, on = at || s.now?.[k], top = done[0], g = going.find(e => e.p), best = top && !top.p ? `${esc(top.name)} leads at ${rel(top.over)}` : '', tag = at >= n ? 'div' : 'button type="button"';
+    return `<${tag} data-k="${k}"><strong>${G.COURSES[c].name}</strong><span>${[me ? `You are ${placed(me)} of ${done.length} at ${rel(me.over)}` : on ? `Go on from hole ${at % 18 + 1}${m.rounds > 1 ? ` in round ${Math.floor(at / 18) + 1}` : ''}${g ? ', ' + rel(g.over) : ''}` : 'Not played yet', best].filter(Boolean).join('. ')}</span></${tag.split(' ')[0]}>`; }).join('') + '</div>'));
   $('monthCode').textContent = L.nice(s.code); $('monthLeave').onblur(); const old = Object.keys(s.months).filter(k => k < s.month && L.standings(s, k)[0]?.played).sort().reverse();
   $('monthOld').innerHTML = old.length ? '<h3>Earlier months</h3><ul>' + old.map(k => { const t = L.standings(s, k), top = t.filter(e => e.pos === 1), e = t.find(q => q.p); return `<li><strong>${L.month(k)} ${k.slice(0, 4)}</strong>: ${esc(listed(top.map(q => q.name)))} won with ${points(top[0].points)}${e?.played && !top.includes(e) ? `, you were ${placed(e)}` : ''}</li>`; }).join('') + '</ul>' : '';
 };
@@ -593,8 +600,9 @@ const openMonth = (code, go = turnTo) => { monthOn = code; go('month'); if (N.on
 const playMonth = async k => {       // on with the round if it has begun, here or on the server, or else a new one
   const code = monthOn; G.audio.start(); if (N.on) await Promise.race([L.get(code).catch(() => {}), new Promise(f => setTimeout(f, 3000))]); if (page !== 'month' || R || monthOn !== code) return;   // the others may have played it since
   const s = L.find(code); if (!s) return swap('multi'); if (s.month !== L.now()) return draw(); const m = s.months[s.month], holes = days(m.rounds), id = L.id(code, s.month, k), done = s.mine[k] || [], there = B.open().find(r => r.id === id); if (done.length >= holes.length) return draw();
-  if (there && there.open.i >= done.length) return resume(there);
-  R = { mode:3, won:[], level:m.level, course:m.list[k], tee:m.tee, holes, i:done.length, seed:1 + (s.seed * 31 + k * 1013) % 9999, id, n:holes.length, field:rivals().map(f => ({ ...f, scores:[...(s.cpu[k]?.[f.rival] || [])] })), league:{ code, month:s.month, k }, players:[{ id:0, kit:0, name:s.members.find(p => p.id === s.you)?.name || nameOf(set, 0), cpu:false, scores:[...done], log:done.map(() => null) }] }; begin();
+  const now = s.now?.[k]?.i === done.length ? s.now[k] : null, air = now?.air && { id, i:now.i, n:now.n, ...now.air }, local = there?.open;
+  if (local && (local.i > done.length || local.i === done.length && (!now || !local.fresh && local.players[0].strokes >= now.n))) return resume(there, air);
+  R = { mode:3, won:[], level:m.level, course:m.list[k], tee:m.tee, holes, i:done.length, seed:1 + (s.seed * 31 + k * 1013) % 9999, id, n:holes.length, field:rivals().map(f => ({ ...f, scores:[...(s.cpu[k]?.[f.rival] || [])] })), league:{ code, month:s.month, k }, players:[{ id:0, kit:0, name:s.members.find(p => p.id === s.you)?.name || nameOf(set, 0), cpu:false, scores:[...done], log:done.map(() => null), strokes:now?.n || 0, holed:false, ball:now ? { x:now.ball[0], z:now.ball[1] } : { x:0, z:0 } }] }; given = air || null; begin(!!now);
 };
 const twice = (id, name, f) => { const b = $(id); b.onblur = () => { b.classList.remove('sure'); b.textContent = name; }; b.onclick = () => { if (b.classList.contains('sure')) return f(); b.classList.add('sure'); b.textContent = 'Really ' + name[0].toLowerCase() + name.slice(1); }; };
 twice('monthLeave', 'Leave this tour', async () => { try { await L.leave(monthOn); swap('multi'); } catch (e) { say(e.message); } });
@@ -655,7 +663,7 @@ $('setup').onsubmit = e => {        // the red button, or Enter in a field
   if (page === 'tour') { const t = B.tour(); return !t ? turnTo('round') : t.open ? resume(t.open) : teeOffTour(t); }
   if (page === 'net' && !named()) return; if (page === path || page === 'foes') turnTo(modeOf(set, path) === 4 ? 'tour' : 'course');
 };
-const playable = r => !G.COURSES[r.open.course || 0].gone, resume = r => { if (!r || !playable(r)) return; G.audio.start(); R = JSON.parse(JSON.stringify(r.open)); $('book').close(); begin(true); };
+const playable = r => !G.COURSES[r.open.course || 0].gone, resume = (r, a) => { if (!r || !playable(r)) return; given = a || null; G.audio.start(); R = JSON.parse(JSON.stringify(r.open)); $('book').close(); begin(true); };
 $('resume').onclick = () => resume(B.open().find(playable));
 const state = r => { const o = r.open, h = o.players.filter(p => !p.cpu), p = h[0] || o.players[0]; if (o.mode === 3) { const e = B.board(o, parOf).find(q => q.p === p); return (o.league ? L.title(o.league.month) + ', ' : o.tour ? TOUR + ', ' : '') + (o.n > 18 ? `round ${Math.min(o.n / 18, Math.floor(o.i / 18) + 1)}, ` : '') + (o.i >= o.n ? 'playoff' : `hole ${o.holes[o.i] + 1}`) + (o.i ? `, ${placed(e)}, ${e.over ? rel(e.over) : 'level par'}` : ''); } return `hole ${o.holes[Math.min(o.i, o.holes.length - 1)] + 1}${o.mode ? ', ' + standing(o, p)[0].replace('A/S', 'all square').replace('dn', 'down') : done(p) ? ', ' + (toPar(p, o) ? rel(toPar(p, o)) : 'level par') : ''}`; };
 

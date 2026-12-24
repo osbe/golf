@@ -12,12 +12,17 @@ L.month = m => new Date(m + '-15').toLocaleDateString('en-GB', { month:'long' })
 L.id = (code, month, k) => `m${code}-${month}-${k}`;
 
 // ---- What this browser has played ----
-const mine = code => [...B.done(), ...B.open()].map(r => ({ r:r.open || r, n:r.open ? r.open.i : r.n })).filter(q => q.r.league?.code === code).map(({ r, n }) => ({ ...r.league, scores:r.players[0].scores.slice(0, n), cpu:Array.from({ length:G.RIVALS.length }, (_, i) => (r.field.find(f => f.rival === i)?.scores || []).slice(0, n)) }));
-const known = (s, q) => s.months[q.month]?.res[s.you]?.[q.k]?.n || 0;
+// Every stroke is noted here as well as in the round book, so that a round deleted there goes on where it was. now: the hole being played, as in server/tours.js
+const far = q => q.scores.length * 1000 + (q.now ? q.now.n * 2 + (q.now.air ? 1 : 0) : 0), short = s => s.map(v => Math.min(30, v));
+L.note = (r, now) => { const { code, month, k } = r.league; edit(code, q => { q.own ||= {}; for (const id in q.own) if (q.own[id].month < month && q.own[id].at < Date.now() - 6e8) delete q.own[id]; q.own[month + '/' + k] = { month, k, at:Date.now(), scores:r.players[0].scores.slice(0, r.i), cpu:cpus(r, r.i), now }; }); if (G.net.on) L.sync(); };
+const cpus = (r, n) => Array.from({ length:G.RIVALS.length }, (_, i) => (r.field.find(f => f.rival === i)?.scores || []).slice(0, n));
+const mine = code => { const by = {}; for (const m of [...Object.values(read()[code]?.own || {}).map(m => ({ ...m, code })), ...booked(code)]) { const id = m.month + '/' + m.k; if (!by[id] || far(m) > far(by[id])) by[id] = m; } return Object.values(by); };
+const booked = code => [...B.done(), ...B.open()].map(r => ({ r:r.open || r, n:r.open ? r.open.i : r.n })).filter(q => q.r.league?.code === code).map(({ r, n }) => ({ ...r.league, scores:r.players[0].scores.slice(0, n), cpu:cpus(r, n), now:n < r.n && !r.fresh && r.players[0].strokes ? { i:n, n:r.players[0].strokes, ball:[r.players[0].ball.x, r.players[0].ball.z], air:null } : null }));
+const known = (s, q) => { const n = s.months[q.month]?.res[s.you]?.[q.k]?.n || 0, now = q.month === s.month && s.now?.[q.k]; return far({ scores:{ length:n }, now:now && now.i === n ? now : null }); }, more = (s, q) => q.month === s.month ? far(q) > known(s, q) : q.scores.length * 1000 > known(s, q);
 L.has = code => !!read()[code];
 L.find = code => {                   // how the tour stands, with the holes that are not sent yet
   const q = read()[code]; if (!q?.state) return null; const s = q.state;
-  for (const m of mine(code)) { const mo = s.months[m.month]; if (!mo || m.scores.length <= known(s, m) || q.skip?.[m.month + m.k]) continue; (mo.res[s.you] ||= {})[m.k] = sum(m.scores); if (!mo.cpu[m.k]?.[0]?.n || mo.cpu[m.k][0].n < m.scores.length) mo.cpu[m.k] = m.cpu.map(sum); if (m.month === s.month) { s.mine[m.k] = m.scores; if ((s.cpu[m.k]?.[0]?.length || 0) < m.scores.length) s.cpu[m.k] = m.cpu; } }
+  for (const m of mine(code)) { const mo = s.months[m.month]; if (!mo || !more(s, m) || q.skip?.[m.month + m.k]) continue; if (m.month === s.month) (s.now ||= {})[m.k] = m.now; if (!m.scores.length || m.scores.length <= (mo.res[s.you]?.[m.k]?.n || 0)) continue; (mo.res[s.you] ||= {})[m.k] = sum(m.scores); if (!mo.cpu[m.k]?.[0]?.n || mo.cpu[m.k][0].n < m.scores.length) mo.cpu[m.k] = m.cpu.map(sum); if (m.month === s.month) { s.mine[m.k] = m.scores; if ((s.cpu[m.k]?.[0]?.length || 0) < m.scores.length) s.cpu[m.k] = m.cpu; } }
   return s;
 };
 L.all = () => Object.entries(read()).filter(([, q]) => q.state).sort((a, b) => b[1].at - a[1].at).map(([code]) => code);   // the last one opened first
@@ -30,10 +35,13 @@ L.join = async (code, name) => L.has(code) ? code : enter(await call(code, 'join
 L.forget = code => { const all = read(); delete all[code]; write(all); };
 L.leave = async code => { try { await call(code, 'leave', { token:token(code) }); } catch (e) { if (e.status !== 403 && e.status !== 404) throw e; } L.forget(code); };
 L.get = async code => { edit(code, q => q.at = Date.now()); await L.sync(); try { heard(code, await call(code, '', { token:token(code) })); } catch (e) { if (e.status === 403 || e.status === 404) L.forget(code); throw e; } };
-let busy = null; const waiting = () => Object.entries(read()).flatMap(([code, q]) => q.state ? mine(code).filter(m => m.scores.length > known(q.state, m) && !q.skip?.[m.month + m.k]) : []);
+let busy = null; const waiting = () => Object.entries(read()).flatMap(([code, q]) => q.state ? mine(code).filter(m => more(q.state, m) && !q.skip?.[m.month + m.k]) : []);
 L.waiting = () => waiting().length;
 L.sync = () => busy ||= (async () => {   // sends what the server has not heard. What it will not take is not sent again
-  let news = false; try { for (const m of waiting()) try { heard(m.code, await call(m.code, 'result', { token:token(m.code), month:m.month, k:m.k, scores:m.scores.map(s => Math.min(30, s)), cpu:m.cpu.map(a => a.map(s => Math.min(30, s))) })); news = true; } catch (e) { if (![400, 403, 404, 409, 410].includes(e.status)) break; edit(m.code, q => (q.skip ||= {})[m.month + m.k] = 1); news = true; } } finally { if (news) L.changed(); }
+  let news = false, sent = ''; try { for (let m; m = waiting()[0];) try {      // more strokes may come while one is sent
+    const id = [m.code, m.month, m.k, far(m)].join(); if (id === sent) break; sent = id; const s = read()[m.code].state, brief = m.scores.length === (s.months[m.month]?.res[s.you]?.[m.k]?.n || 0), a = await call(m.code, 'result', { token:token(m.code), month:m.month, k:m.k, scores:short(m.scores), cpu:m.cpu.map(short), now:m.now, brief });
+    if (a.brief) edit(m.code, q => { if (q.state.month !== a.month) return; (q.state.now ||= {})[a.k] = a.now; if (a.mine.length) q.state.mine[a.k] = a.mine; }); else { heard(m.code, a); news = true; }
+  } catch (e) { if (![400, 403, 404, 409, 410].includes(e.status)) break; edit(m.code, q => (q.skip ||= {})[m.month + m.k] = 1); news = true; } } finally { if (news) L.changed(); }
 })().finally(() => busy = null);
 
 // ---- Who leads ----
