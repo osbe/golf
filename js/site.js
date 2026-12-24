@@ -1,4 +1,4 @@
-// Holes cut from one real, surveyed site (see nicklastorp.js, trummenas.js and carlskrona.js).
+// Holes cut from one real, surveyed site (the course files, such as nicklastorp.js).
 // Each hole turns the site so that play starts up the screen: x right, -z ahead of the tee.
 {
 const { clamp, lerp, smooth, noise } = G, i16 = s => new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
@@ -43,7 +43,7 @@ G.SiteHole = class extends G.Hole {
     this.main = to(D.green[h.green]); this.greens = all('green'); this.fair = all('fairway'); this.tees = all('tee'); this.bunkers = all('bunker'); this.ponds = all('pond'); this.ditch = all('ditch'); this.rocks = all('rock'); this.paths = all('path'); for (const p of this.paths) p.w = 1.1;
     this.oobs = h.oob.map(l => l.map(p => loc(...p))); this.houses = D.house.map(q => { const [x, z] = loc(q[0], q[1]); return { x, z, a:q[2], b:q[3], t:q[4] + turn }; }).filter(q => Math.hypot(q.x - B.x, q.z - B.z) < 600);
     for (const p of this.ponds) p.lv = Math.min(...p.p.filter((_, i) => i % 3 === 0).map(q => this.land0(q[0], q[1]))) - .3;
-    for (const s of D.shore || []) { const f = s.map(f => pair(f).map(p => loc(...p))), near = clipTo(f[0], R, 40); if (near.length < 3) continue; const [o, ...isles] = f.map(p => clipTo(p, R, 400)); this.ponds.push({ ...box(o), near:box(near), isles:isles.filter(i => i.length > 2).map(box), sea:true, lv:this.sea }); }   // far out too, for the wildest slice
+    for (const s of D.shore || []) { const f = s.map(f => pair(f).map(p => loc(...p))), near = clipTo(f[0], R, 40); if (near.length < 3) continue; const [o, ...isles] = f.map(p => clipTo(p, R, 400)); this.ponds.push({ ...box(o), near:box(near), isles:isles.filter(i => i.length > 2).map(box), sea:true, lv:this.sea ?? D.river - this.base }); }   // far out too, for the wildest slice
     for (const b of this.greens) { const e = 9, gx = (this.land0(b.x + e, b.z) - this.land0(b.x - e, b.z)) / 2 / e, gz = (this.land0(b.x, b.z + e) - this.land0(b.x, b.z - e)) / 2 / e, l = Math.hypot(gx, gz) || 1, k = clamp(l * .5, .011, .028) / l; b.tx = gx * k; b.tz = gz * k; b.h = this.land0(b.x, b.z) + .1; b.out = clamp(4 + l * 300, 9, 34); }   // on a hillside: eased out further
     const m = this.greens.reduce((a, b) => Math.hypot(b.x - this.main.x, b.z - this.main.z) < Math.hypot(a.x - this.main.x, a.z - this.main.z) ? b : a); this.g = { x:m.x, z:m.z, rx:(m.x1 - m.x0) / 2, rz:(m.z1 - m.z0) / 2, c:1, s:0, tx:m.tx, tz:m.tz };
     this.teeH = Math.max(this.land0(0, 0) + .3, this.sea == null ? -1e9 : this.sea + .7);   // a tee by the shore stands clear of the water
@@ -87,7 +87,7 @@ G.SiteHole = class extends G.Hole {
     else if (this.sea != null) h = Math.max(h, this.sea + .3);
     return h;
   }
-  hAt(x, z) { return this.edge(x, z, 0) && this.atSea(x, z) ? this.sea - 1.9 : super.hAt(clamp(x, this.x0 + .1, this.x0 + this.w - 2), clamp(z, this.z0 + .1, this.z0 + this.d - 2)); }
+  hAt(x, z) { return this.edge(x, z, 0) && this.atSea(x, z) ? (this.sea ?? this.D.river - this.base) - 1.9 : super.hAt(clamp(x, this.x0 + .1, this.x0 + this.w - 2), clamp(z, this.z0 + .1, this.z0 + this.d - 2)); }
   edge(x, z, m) { return x < this.x0 + m || z < this.z0 + m || x > this.x0 + this.w - 1 - m || z > this.z0 + this.d - 1 - m; }
   atSea(x, z) { const p = this.ponds.length && this.pondAt(x, z, 0); return !!p && !!p[0].sea; }
   out(x, z) { return this.edge(x, z, 3) && !this.atSea(x, z); }   // a ball over the sea flies on until it lands
@@ -111,6 +111,6 @@ G.SiteHole = class extends G.Hole {
 G.COURSES = [
   // Saved rounds know their course by its place in this list, so a course that is taken out leaves its name and pars here.
   { name:'Eighteen Islands', gone:true, holes:[4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5].map(par => ({ par })) },
-  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5], ['Carlskrona', G.CARLSKRONA, 14]].map(([name, site, menu]) => ({ name, holes:site.holes, menu, make:(n, s, tee, wait) => new G.SiteHole(n, s, { tee, site, name, wait }) })),
+  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5], ['Carlskrona', G.CARLSKRONA, 14], ['Sölvesborg', G.SOLVESBORG, 17], ['Ronneby', G.RONNEBY, 17], ['Karlshamn, Gamla', G.KARLSHAMN_GAMLA, 15], ['Karlshamn, Nya', G.KARLSHAMN_NYA, 5], ['Olofström', G.OLOFSTROM, 15]].map(([name, site, menu]) => ({ name, holes:site.holes, menu, make:(n, s, tee, wait) => new G.SiteHole(n, s, { tee, site, name, wait }) })),
 ];
 }

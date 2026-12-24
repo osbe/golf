@@ -147,7 +147,7 @@ const fresh = () => { shapes(false); spot = null; S.aim.visible = phase === 'aim
 const read = (x, z) => { spot = { x, z, text:near(dist(P.ball, { x, z })) }; G.audio.play('tick'); drawMap(); };
 
 // ---- Turns ----
-const scape = () => G.audio.scene({ shore:hole.ponds.some(p => p.sea), wind:Math.hypot(wind.x, wind.z), mood:S.mood });
+const scape = () => G.audio.scene({ shore:hole.sea != null && hole.ponds.some(p => p.sea), wind:Math.hypot(wind.x, wind.z), mood:S.mood });
 const seed = () => R.seed + 977 * (R.mode === 3 ? Math.floor(R.i / 18) : 0);   // each round of a tournament has its own pins and wind
 const part = function* (work, a, b) { for (const v of work) yield v && a + (b - a) * v; };      // work reports how far it has come, 0 to 1
 const loading = function* (n) { const h = course().make(n, R ? seed() : 3, R ? R.tee : set.tee, true); h.crowd = R?.mode === 3 && (!R.net || R.net.fill) ? Math.min(1, .5 + .5 * R.i / Math.max(1, R.n - 1)) : 0; yield* part(h.work, 0, .1); h.course = course(); yield* part(S.loading(h, n / 17, set.sky, R ? seed() : 3), .1, .9); hole = h; scape(); yield* part(drawBase(), .9, 1); lastHole = R ? -1 : n + 100 * set.course; S.path = []; };
@@ -560,7 +560,7 @@ const stepsNow = () => [path, ...(path === 'solo' && set.solo === 1 && page !== 
   if (page === 'round') { $('whoN').textContent = whoOf(set, path); listHoles(); opts(); }
   $('goBox').hidden = !['foes', 'here', 'net', 'join', 'round'].includes(page); $('start').textContent = page === 'round' ? path === 'net' ? 'Create the game' : 'Tee off' : page === 'join' ? 'Join' : 'Next';
 };
-const PLACES = { Nicklastorp:'Deep woods, and a lake along the 4th', 'Trummenäs':'By the sea east of Karlskrona', Carlskrona:'On the island of Almö, with two holes along the sea' };
+const PLACES = { Nicklastorp:'Deep woods, and a lake along the 4th', 'Trummenäs':'By the sea east of Karlskrona', Carlskrona:'On the island of Almö, with two holes along the sea', 'Sölvesborg':'Flat, between pines and the sea', Ronneby:'Hills, woods and a pond along the 18th', 'Karlshamn, Gamla':'Old parkland among oaks and pines', 'Karlshamn, Nya':'Open fields, woods and many ponds', 'Olofström':'Open farmland, with a creek and ponds' };
 let openOpt = null;                 // the round's choices are tiles that show what is chosen. Tap one to change it below, one at a time
 const opts = () => {
   const tour = modeOf(set, path) === 3, k = roundOf(set, path), list = [['level', 'Level', LEVELS[set.level][0]], ['round', 'Length', tour ? many(EVENTS[set.days], 'round') : k === 3 ? 'Hole ' + (set.one + 1) : LENGTHS[k]], ['tee', 'Tees', G.TEES[set.tee][1]], ['sky', 'Light', S.SKIES[set.sky][0]]];

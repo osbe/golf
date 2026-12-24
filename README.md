@@ -1,10 +1,14 @@
 # Blekinge Golf
 
-A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, three real 18-hole courses, and a swing made of backswing, power and snap.
+A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, eight real 18-hole courses in Blekinge, and a swing made of backswing, power and snap.
 
 - **Nicklastorp**: a model of the real course of Nicklastorp Golfklubb in Karlskrona, Sweden. Par 71, with white, yellow, blue, red and orange tees.
 - **Trummenäs**: a model of the real course of Trummenäs Golfklubb by the sea east of Karlskrona. Par 72, with the same five tees.
 - **Carlskrona**: a model of the real course of Carlskrona Golfklubb on the island of Almö, west of Karlskrona. Par 70, with the same five tees. Holes 15 and 16 are played along the sea.
+- **Sölvesborg**: a model of the real course of Sölvesborgs Golfklubb, flat, between pines and the sea. Par 72.
+- **Ronneby**: a model of the real course of Ronneby Golfklubb, by the river. Par 70.
+- **Karlshamn, Gamla** and **Karlshamn, Nya**: models of the two real courses of Karlshamns Golfklubb. Both par 72.
+- **Olofström**: a model of the real course of Boa Golfklubb. Par 71.
 
 ![The tee of the 16th at Carlskrona, with the sea along the right side](docs/carlskrona-16.jpg)
 
@@ -113,7 +117,7 @@ Rounds are saved in your browser. When the game runs as a Claude artifact, they 
 
 ![Evening on the 8th at Trummenäs](docs/evening.jpg)
 
-## How real are Nicklastorp, Trummenäs and Carlskrona?
+## How real are the courses?
 
 These are unofficial models, not made by or with the clubs. The table is for Nicklastorp.
 
@@ -130,6 +134,12 @@ Estimated, because no open data exists: the exact slopes of the greens, bunker d
 Trummenäs uses the same sources, with these differences: about 9,000 trees, and out of bounds follows the club's boundary in OpenStreetMap. The scorecard was read from golfisverige.com and matches Caddee's. The stone walls, some ditches and the shorter out of bounds lines were read by eye from Caddee's hole drawings, so they are a few metres off. The ground also follows the shoreline and ten heights printed in those drawings, to within 0.7 m.
 
 Carlskrona also uses the same sources, with about 21,000 trees. It is the regular 18-hole course: in December 2026 Golf i Sverige listed a temporary 16-hole layout instead. The scorecard was read from Caddee, and so were the stone walls and most ditches, by eye. Where a tee is not on the map at the card's length, the game places it there on the line of play. No printed heights were found, so the ground follows only the 5 m contours and the shore, to about 0.3 m at the contours, and the slopes between them and on the greens are estimates. The shore was read from Lantmäteriet's map, and the sea is a water hazard.
+
+Sölvesborg, Ronneby, the two at Karlshamn and Olofström use the same sources again, with about 12,000, 30,000, 15,000, 15,000 and 5,000 trees. The lengths, pars and stroke indexes come from the clubs' scorecards and course guides, and the lines of play were matched to the guides. Where OpenStreetMap has nothing or is out of date, the shapes were traced by eye from Lantmäteriet's aerial photo, so they are a few metres off. For Olofström that is every green, fairway, bunker and pond. Tees that are not on the map are placed at the card's length on the line of play. As at Carlskrona, the slopes between the contours and on the greens are estimates. Also:
+
+- Ronneby's card has no lengths from the orange tees, so they are the same as the red.
+- Karlshamn, Nya has the hole order of 2026. The club changes it for 2027.
+- Out of bounds is the club's boundary, or the paved roads where the club's rules say so, on the holes where the guide shows it.
 
 To rebuild a course file from the sources, see [tools/README.md](tools/README.md).
 
@@ -156,6 +166,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
 - `js/trummenas.js`: the Trummenäs data, built the same way
 - `js/carlskrona.js`: the Carlskrona data, built the same way
+- `js/solvesborg.js`, `js/ronneby.js`, `js/karlshamngamla.js`, `js/karlshamnnya.js` and `js/olofstrom.js`: the data for the other courses, built the same way
 - `js/rivals.js`: the computer's six players and what they are good at
 - `js/physics.js`: clubs, ball flight, bounce, roll, and the computer player
 - `js/crowd.js`: the gallery at a tournament: where people stand, and what they do
@@ -174,10 +185,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=59`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=60`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=59/?v=60/' index.html
+sed -i 's/?v=60/?v=61/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -192,15 +203,7 @@ Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so a
 node test/sim.js 3 1
 ```
 
-```bash
-node test/sim.js 3 2
-```
-
-```bash
-node test/sim.js 3 3
-```
-
-This prints the club distances and plays every hole three times with the computer player, at Nicklastorp, Trummenäs and Carlskrona. "bad 0" on the last line means that every tee and bunker is where it should be.
+This prints the club distances and plays every hole three times with the computer player. The last number is the course, from 1 (Nicklastorp) to 8 (Olofström), in the order of the menu. "bad 0" on the last line means that every tee and bunker is where it should be.
 
 ```bash
 node test/sound.js

@@ -3,26 +3,30 @@
 import sys,os,math,json,io,base64,concurrent.futures as cf,numpy as np
 HERE=os.path.dirname(os.path.abspath(__file__));C=os.path.join(HERE,sys.argv[1]);exec(open(C+'/config.py').read())
 TOL=globals().get("TOL",14);kx=111320*math.cos(math.radians(LA));ky=111250;nc,nr=2*HX//5,2*HY//5
-def fetch():
+def fetch(only):
     import requests,rasterio
-    from rasterio.windows import from_bounds
+    from rasterio.windows import from_bounds,Window
     from rasterio.warp import transform_bounds,reproject,Resampling
     from rasterio.transform import from_origin
     from PIL import Image
-    def grab(url,name,res,rs):
+    def grab(urls,name,res,rs):          # an area on the edge between two map sheets needs both
         T=from_origin(LO-HX/kx,LA+HY/ky,res/kx,res/ky)
-        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_TIMEOUT='40'),rasterio.open('/vsicurl/'+url) as s:
-            w=from_bounds(*transform_bounds('EPSG:4326',s.crs,LO-(HX+20)/kx,LA-(HY+20)/ky,LO+(HX+20)/kx,LA+(HY+20)/ky),s.transform).round_offsets().round_lengths()
-            o=np.zeros((2*HY//res,2*HX//res),'f4');reproject(s.read(1,window=w).astype('f4'),o,src_transform=s.window_transform(w),src_crs=s.crs,dst_transform=T,dst_crs='EPSG:4326',resampling=rs);np.save(name,o);print(name,o.shape,o.min(),o.max())
+        a=np.zeros((2*HY//res,2*HX//res),'f4')
+        for url in urls:
+            with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_TIMEOUT='40'),rasterio.open('/vsicurl/'+url) as s:
+                w=from_bounds(*transform_bounds('EPSG:4326',s.crs,LO-(HX+100)/kx,LA-(HY+100)/ky,LO+(HX+100)/kx,LA+(HY+100)/ky),s.transform).round_offsets().round_lengths().intersection(Window(0,0,s.width,s.height))
+                o=np.full(a.shape,-1,'f4');reproject(s.read(1,window=w).astype('f4'),o,src_transform=s.window_transform(w),src_crs=s.crs,dst_transform=T,dst_crs='EPSG:4326',resampling=rs,dst_nodata=-1,init_dest_nodata=True);a=np.where(o>-1,np.maximum(o,a),a)
+        np.save(name,a);print(name,a.shape,a.min(),a.max(),len(urls),'sheets')
     def osm():
         r=requests.get('https://www.openstreetmap.org/api/0.6/map?bbox='+','.join(map(str,BBOX)));r.raise_for_status();open('osm.xml','wb').write(r.content);print('osm.xml',len(r.content))
-    def dem(): n=f'Copernicus_DSM_COG_10_N{int(LA):02}_00_E{int(LO):03}_00_DEM';grab(f'https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif','dem.npy',5,Resampling.cubic)
+    def dem(): n=f'Copernicus_DSM_COG_10_N{int(LA):02}_00_E{int(LO):03}_00_DEM';grab([f'https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif'],'dem.npy',5,Resampling.cubic)
     def chm():
-        z=9;x=int((LO+180)/360*2**z);y=int((1-math.asinh(math.tan(math.radians(LA)))/math.pi)/2*2**z);q=''.join(str(((x>>i)&1)+2*((y>>i)&1)) for i in range(z-1,-1,-1));grab(f'https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/{q}.tif','chm.npy',1,Resampling.bilinear)
+        z=9;X=lambda x:int((LO+x/kx+180)/360*2**z);Y=lambda y:int((1-math.asinh(math.tan(math.radians(LA+y/ky)))/math.pi)/2*2**z)
+        qs=sorted({''.join(str(((x>>i)&1)+2*((y>>i)&1)) for i in range(z-1,-1,-1)) for x in(X(-HX),X(HX)) for y in(Y(-HY),Y(HY))});grab([f'https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/{q}.tif' for q in qs],'chm.npy',1,Resampling.bilinear)
     def houses(): import subprocess;subprocess.run([sys.executable,HERE+'/overture.py','theme=buildings/type=building/',','.join(map(str,BBOX)),'o_bld.json'],check=True)
     with cf.ThreadPoolExecutor(4) as x:
-        for f in [x.submit(g) for g in(osm,dem,chm,houses)]:f.result()
-if sys.argv[2]=='fetch':fetch();sys.exit()
+        for f in [x.submit(g) for g in(osm,dem,chm,houses) if not only or g.__name__ in only]:f.result()
+if sys.argv[2]=='fetch':fetch(sys.argv[3:]);sys.exit()
 
 import xml.etree.ElementTree as E
 from shapely.geometry import Polygon,LineString,Point
@@ -34,16 +38,19 @@ from scipy.sparse.linalg import spsolve
 from PIL import Image,ImageFilter
 r=E.parse('osm.xml').getroot();N={n.get('id'):((float(n.get('lon'))-LO)*kx,(float(n.get('lat'))-LA)*ky) for n in r.iter('node')}
 W=[dict(id=w.get('id'),tags={t.get('k'):t.get('v') for t in w.iter('tag')},p=[N[n.get('ref')] for n in w.iter('nd') if n.get('ref') in N]) for w in r.iter('way')]
+# shapes and lines of play that were traced from the aerial photo come first, so that the map's older version of the same thing is left out
+DROP=globals().get('DROP',[]);W=[dict(id='',tags={'golf':k},p=[*map(tuple,p),tuple(p[0])]) for k,L in globals().get('DRAWN',{}).items() for p in L]+[w for w in W if w['id'] not in DROP]
 def chaikin(p,k=2):
     if p[0]==p[-1]:p=p[:-1]
     for _ in range(k): p=[q for a,b in zip(p,p[1:]+p[:1]) for q in((a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25),(a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75))]
     return p
 inn=lambda p,m=0:any(abs(x)<HX+m and abs(y)<HY+m for x,y in p)
-S={k:[] for k in('fairway','green','tee','bunker','pond')};DI=[];PATH=[];hl={}
+S={k:[] for k in('fairway','green','tee','bunker','pond')};DI=[list(map(tuple,p)) for p in globals().get('DITCHES',[])];PATH=[];hl={}
 for w in W:
     t=w['tags'];k={'water_hazard':'pond','lateral_water_hazard':'pond'}.get(t.get('golf'),t.get('golf'));p=w['p']
     if len(p)<2 or not inn(p):continue
-    if k=='hole':hl[int(t['ref'])]=p
+    if k=='hole':
+        if t.get('ref','').isdigit():hl[int(t['ref'])]=p
     elif 'highway' in t:PATH.append(p)
     elif t.get('waterway') in('ditch','stream','drain'):DI.append(p)
     elif k is None and t.get('natural')=='water' and len(p)>3 and Polygon(p).area>300:k='pond'
@@ -53,6 +60,7 @@ for w in W:
             ring=p[:-1];a,b=max(((i,j) for i in range(len(ring)) for j in range(i)),key=lambda e:math.dist(ring[e[0]],ring[e[1]]));DI.append(ring[b:a+1]);continue
         if any(Polygon(o).buffer(0).intersection(q).area>.6*q.area for o in S[k]):continue
         S[k].append(chaikin(p,1 if k=='tee' else 2))
+hl.update({n:list(map(tuple,p)) for n,p in globals().get('LINES',{}).items()})
 cen=lambda p:(lambda c:(c.x,c.y))(Polygon(p).centroid)
 gr_of={n:min(S['green'],key=lambda q:Polygon(q).distance(Point(p[-1]))) for n,p in hl.items()}
 # ---- the guide's pictures, tied to the map by green, back tee and bunkers ----
@@ -84,16 +92,18 @@ for l in DI:
     l=LineString(l).difference(wet);d2+=[list(q.simplify(.4).coords) for q in getattr(l,'geoms',[l]) if q.length>6]
 DI=d2
 S['tee']=[list(Polygon(p).buffer(2).simplify(.3).exterior.coords)[:-1] if Polygon(p).area<globals().get('SMALL',0) else p for p in S['tee']]
-# ---- the sea, where it comes into play ----
+# ---- the sea or a river, where it comes into play ----
 SHORE=[]
 if os.path.exists(C+'/sea.json'):
     dry=unary_union([Polygon(p).buffer(2) for k in('green','tee','fairway','bunker') for p in S[k]])
     for q in json.load(open(C+'/sea.json')):
         q=Polygon(q[0],q[1:]).buffer(0).difference(dry);SHORE+=[g for g in getattr(q,'geoms',[q]) if g.area>500]
     S['pond']=[p for p in S['pond'] if not any(g.intersection(Polygon(p).buffer(0)).area>.3*Polygon(p).area for g in SHORE)]
-nosea=unary_union(SHORE).buffer(30) if SHORE else Polygon()
+RIVER=globals().get('RIVER');nosea=unary_union(SHORE).buffer(30) if SHORE and RIVER is None else Polygon()   # RIVER: sea.json is a river, and its height
 # ---- holes and tees at the card's lengths ----
-ring=next(w['p'] for w in W if w['id']==RING);teeU=unary_union([Polygon(p).buffer(0) for p in S['tee']]);H=[];PAD=[];line={}
+ways=lambda q:unary_union([LineString(p) for p in [w['p'] for w in W if w['id'] in q and len(w['p'])>1]+[p for p in q if not isinstance(p,str)]])
+ring=ways([RING] if isinstance(RING,str) else RING);edge=lambda n:ways(EDGE[n]) if n in EDGE else ring;EDGE=globals().get('EDGE',{})   # EDGE: another boundary for some holes, as way ids or lines in metres
+teeU=unary_union([Polygon(p).buffer(0) for p in S['tee']]);H=[];PAD=[];line={};OOBGAP=globals().get('OOBGAP',0)   # OOBGAP: leaves out the boundary where it is this close to the line of play, as beside a tee
 for row in CARD.split('|'):
     v=list(map(int,row.split()));n=v[0];G=gr_of[n];p=[hl[n][0]]+(VIA.get(n) or [q for q in hl[n][1:-1] if math.dist(q,cen(G))>45])+[cen(G)];rl=line[n]=LineString(p);tees={};off=[]
     d=[p[0][i]-p[1][i] for i in(0,1)];m=math.hypot(*d);ext=LineString(p[::-1]+[(p[0][0]+d[0]/m*90,p[0][1]+d[1]/m*90)])
@@ -106,8 +116,8 @@ for row in CARD.split('|'):
             PAD.append((q.x,q.y))
         tees[k]=[round(q.x,1),round(q.y,1),L]
     print(n,'line',round(rl.length),'card',v[5],'tee moved m',off)
-    near=LineString(ring).intersection(rl.buffer(150)).difference(nosea);near=near if near.geom_type!='LineString' else type('G',(),{'geoms':[near]});from shapely.ops import linemerge
-    parts=[q for q in near.geoms if q.geom_type=='LineString'];mg=linemerge(parts) if parts else None;parts=list(getattr(mg,'geoms',[mg])) if mg else []
+    near=(edge(n) if n in globals().get('OOBHOLES',range(99)) else LineString()).intersection(rl.buffer(150)).difference(nosea).difference(rl.buffer(OOBGAP) if OOBGAP else Polygon());near=near if near.geom_type!='LineString' else type('G',(),{'geoms':[near]});from shapely.ops import linemerge
+    parts=[q for q in near.geoms if q.geom_type=='LineString' and not q.is_empty];mg=linemerge(parts) if parts else None;parts=list(getattr(mg,'geoms',[mg])) if mg else []
     ob=[list(q.simplify(.8).coords) for q in parts if q.length>15]+[T(n,l) for a,l in OOB if a==n]
     for q in ob:
         if LineString(q).intersects(rl):print('   !! out of bounds crosses the line of play on',n)
@@ -140,7 +150,9 @@ def ground():
     print('ground minus contours, 5 50 95 %',np.percentile(A@h.ravel()-Z,[5,50,95]).round(2))
     if sp:print('guide heights, asked and got',[(s[0],v,round(float(g),1)) for s,v,g in zip(SPOT,V,Q@h.ravel())])
     return h
-gr=ground();np.save('ground.npy',gr);print('ground',gr.min(),gr.max());Eo=gr[::3,::3]
+gr=ground();FLOOR=globals().get('FLOOR')   # low land with no height lines: the fit must not sink below this
+if FLOOR is not None:gr=FLOOR+.6*np.logaddexp(0,(gr-FLOOR)/.6)
+np.save('ground.npy',gr);print('ground',gr.min(),gr.max());Eo=gr[::3,::3]
 # ---- trees: tops in the canopy map ----
 pb=prep(unary_union([Polygon(p).buffer(0) for k in S for p in S[k]]).buffer(3.5));R_=np.random.default_rng(3)
 sm=np.array(Image.fromarray(np.clip(chm*9,0,255).astype('u1')).filter(ImageFilter.GaussianBlur(1.2))).astype(float)/9+R_.random(chm.shape)*1.5;tk=np.zeros(sm.shape,bool);trees=[]
@@ -165,5 +177,6 @@ o=dict(holes=H,**{k:rd(S[k]) for k in S},ditch=rd(DI),rock=rd(ROCK),path=rd(PATH
 s=f'// {NAME}. Built by tools/course.py: do not edit by hand.\n// Metres east and north of {LA} N, {LO} E. Shapes are flat lists of x,y.\n// Map shapes (c) OpenStreetMap contributors, ODbL. Ground: height contours (c) Lantmateriet, CC BY 4.0, with detail from Copernicus DEM GLO-30. Trees: Meta/WRI canopy height map, CC BY 4.0.\nG.{VAR} = {{\n'
 for k,v in o.items():s+=f' {k}: [\n'+''.join('  '+json.dumps(x,separators=(',',':'))+',\n' for x in v)+' ],\n'
 shore=' shore: '+json.dumps([rd([list(r.coords)[:-1] for r in (q.exterior,*q.interiors)]) for q in SHORE],separators=(',',':'))+',' if SHORE else ''
-s+=f' sea: {str(bool(SEA.any())).lower()}, from: [{-HX}, {-HY}],{shore}\n ground: {{ x:{-HX+2.5}, y:{HY-2.5}, step:15, nx:{Eo.shape[1]}, ny:{Eo.shape[0]}, dm:"{b64((Eo*100).round().astype("<i2"))}" }},\n trees: "{b64(tr)}",\n}};\n'
+river=f' river: {RIVER},' if SHORE and RIVER is not None else ''
+s+=f' sea: {str(bool(SEA.any())).lower()}, from: [{-HX}, {-HY}],{shore}{river}\n ground: {{ x:{-HX+2.5}, y:{HY-2.5}, step:15, nx:{Eo.shape[1]}, ny:{Eo.shape[0]}, dm:"{b64((Eo*100).round().astype("<i2"))}" }},\n trees: "{b64(tr)}",\n}};\n'
 open(HERE+'/../js/'+OUT,'w').write(s);print(len(s)//1024,'KB',{k:len(v) for k,v in o.items()})
