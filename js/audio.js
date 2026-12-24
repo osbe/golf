@@ -1,15 +1,15 @@
-// All sounds are made on the spot from noise and tones.
+// Plays the sounds. js/sound.js makes them when the first round begins, in a few versions each. The air and the birds are made here, on the spot.
 {
 let ac, out, noise, amb, sc = { site:false, wind:2, mood:{ t:.4, mist:0, dull:0 } }; const A = G.audio = { on:true };
 A.start = () => {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   try { ac = new (self.AudioContext || self.webkitAudioContext)(); } catch { return; }
-  out = ac.createGain(); out.gain.value = A.on ? .8 : 0; out.connect(ac.destination);
+  out = ac.createGain(); out.gain.value = A.on ? .8 : 0; const top = ac.createDynamicsCompressor(); top.threshold.value = -10; top.knee.value = 8; top.ratio.value = 6; top.attack.value = .002; top.release.value = .18; out.connect(top).connect(ac.destination);   // so that a stroke and a crowd together do not crackle
   noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   amb = {}; for (const [k, type, f, q] of [['sea', 'lowpass', 460, .5], ['wash', 'bandpass', 1500, .4], ['wind', 'bandpass', 330, .6], ['leaf', 'bandpass', 3400, .5], ['bug', 'bandpass', 7200, 9]]) {
     const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; s.playbackRate.value = .9 + Math.random() * .2; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(out); s.start(0, Math.random()); amb[k] = { g:g.gain, f:b.frequency };
   }
-  setInterval(breathe, 250); setTimeout(call, 1500);
+  setInterval(breathe, 250); setTimeout(call, 1500); stock();
 };
 // The air around the player: surf by the sea, wind that comes in gusts, leaves, crickets in the evening.
 A.scene = s => { sc = s; };
@@ -39,23 +39,21 @@ const call = () => {
 };
 A.toggle = () => { A.on = !A.on; if (out) out.gain.value = A.on ? .8 : 0; return A.on; };
 const tone = (f, len, v, type = 'sine', at = 0, to = f) => { if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); };
-const hiss = (f, q, len, v, at = 0, to = f, type = 'bandpass', rise = .004) => { if (!ac) return; const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + rise); g.gain.exponentialRampToValueAtTime(.0001, t + len); s.connect(b).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + len); };
-// Many voices on one vowel, each at its own pitch, gliding from up to down times that pitch.
-const crowd = (vowel, v, at, len, up, down) => { if (!ac) return; const t = ac.currentTime + at, mix = ac.createGain(); mix.gain.value = (vowel === 'o' ? 1.1 : .75) * v;
-  for (const [f, q, g] of vowel === 'a' ? [[760, 5, 1], [1200, 7, .6], [2600, 8, .18]] : [[430, 5, 1], [780, 7, .5], [2400, 9, .06]]) { const b = ac.createBiquadFilter(), k = ac.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; k.gain.value = g; mix.connect(b).connect(k).connect(out); }
-  for (let i = 0; i < 8 + 10 * v; i++) { const o = ac.createOscillator(), g = ac.createGain(), f = i % 3 ? R(105, 175) : R(200, 290), s = t + Math.random() * .22, l = len * R(.7, 1.1); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, s); o.frequency.linearRampToValueAtTime(f * up, s + l * .25); o.frequency.linearRampToValueAtTime(f * down, s + l); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(R(.03, .07), s + .12); g.gain.setTargetAtTime(0, s + l * .5, l * .2); o.connect(g).connect(mix); o.start(s); o.stop(s + l * 1.6); }
-  setTimeout(() => mix.disconnect(), (at + len * 2 + .6) * 1000); };
-A.play = (n, v = 1) => { if (!ac || !A.on) return; ({
-  whoosh:() => hiss(500, 1.2, .32, .22 * v, 0, 1900, 'bandpass', .2),
-  wood:() => { tone(1500, .09, .4 * v, 'triangle', 0, 820); hiss(2600, .8, .07, .8 * v); tone(3900, .16, .05 * v); },
-  iron:() => { hiss(1900, 1, .055, .9 * v); tone(900, .05, .35 * v, 'triangle', 0, 300); hiss(420, .8, .12, .35 * v, .012); },
-  putt:() => { tone(1050, .045, .3 * v + .05, 'triangle', 0, 700); hiss(2200, 2, .02, .2); },
-  sand:() => hiss(1200, .5, .3, .6 * v, 0, 500), bounce:() => { tone(120, .09, .3 * v, 'sine', 0, 60); hiss(500, .8, .06, .22 * v); },
-  thud:() => { tone(85, .07, .22 * v, 'sine', 0, 50); hiss(1500, .5, .16, .3 * v, 0, 500); }, knock:() => { tone(900, .04, .3 * v, 'triangle', 0, 500); hiss(3000, 1, .03, .3 * v); },
-  splash:() => { hiss(900, .5, .8, .7, 0, 350); hiss(2600, .6, .5, .3, .05); }, leaves:() => hiss(3600, .6, .28, .3), trunk:() => { tone(420, .1, .5, 'triangle', 0, 200); hiss(900, 2, .05, .5); }, pin:() => { tone(2100, .35, .2); tone(3170, .25, .1); },
-  cup:() => { [0, .07, .12, .155].forEach((t, i) => { tone(620 - i * 40, .07, .4 / (i + 1), 'triangle', t, 420); hiss(1500, 2, .03, .3 / (i + 1), t); }); },
-  clap:() => { for (let i = 0; i < 90 * v; i++) hiss(1100 + Math.random() * 1300, 1.2, .035, .05 + Math.random() * .1, .25 + Math.random() ** 1.4 * 2.6); }, claps:() => { const l = 1.2 + 2 * v; for (let i = 0; i < 40 + 190 * v; i++) hiss(900 + Math.random() * 1700, 1.1, .03 + Math.random() * .02, (.055 + Math.random() * .14) * (.5 + v), .12 + Math.random() ** 1.5 * l); hiss(1500, .5, l, .05 * v, .15, 1200, 'bandpass', .3); },
-  cheer:() => { A.play('claps', v); crowd('a', v, .12, 1.5 + v, 1.16, .95); hiss(1300, .7, 1.6 + v, .22 * v, .1, 900, 'bandpass', .35); for (let i = 0; i < 4 * v; i++) { const at = .5 + Math.random() * 1.4; tone(R(900, 1300), .22, .025 * v, 'triangle', at, R(1500, 2100)); } },
-  oh:() => crowd('o', v, .1, 1.25, 1.06, .74), tick:() => tone(900, .03, .06, 'square'),
-}[n] || (() => {}))(); };
+// How many versions of each, so that no two sound the same, and how loud. The people come last, as they take the longest.
+const HAVE = { putt:[4, .34], iron:[4, .75], wood:[3, .8], chip:[4, .5], bounce:[4, .32], whoosh:[3, .1], cup:[3, .42], sand:[3, .42], thud:[3, .4], knock:[3, .45], trunk:[3, .6], leaves:[3, .3], pin:[3, .4], splash:[2, .35], few:[3, .16], some:[2, .19], oh:[2, .2], cheer:[2, .27], many:[2, .2], hurrah:[2, .22] };
+const bank = {}; let last = {};
+const add = (n, o) => { const b = ac.createBuffer(o.length, o[0].length, ac.sampleRate); o.forEach((d, c) => b.copyToChannel(d, c)); (bank[n] ||= []).push(b); };
+const stock = async () => {          // in short turns, so that the picture never waits
+  for (let k = 0; k < 4; k++) for (const n in HAVE) { if (k >= HAVE[n][0]) continue; const work = G.sound.make(n, ac.sampleRate); for (;;) { const t0 = performance.now(); let r; do r = work.next(); while (!r.done && performance.now() - t0 < 5); if (r.done) { add(n, r.value); break; } await new Promise(f => setTimeout(f, 4)); } await new Promise(f => setTimeout(f, 4)); }
+};
+const hear = (n, v = 1, bend = .03) => {
+  const l = bank[n]; if (!l) return; let i = Math.random() * l.length | 0; if (l.length > 1 && i === last[n]) i = (i + 1) % l.length; last[n] = i;
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = l[i]; s.playbackRate.value = R(1 - bend, 1 + bend); g.gain.value = HAVE[n][1] * v; s.connect(g).connect(out); s.start();
+};
+A.ready = () => Object.keys(HAVE).every(n => bank[n]?.length === HAVE[n][0]);   // for tests
+// The bigger the crowd and the better the shot, the more people you hear, not only louder ones. v: 0 to 1
+const PLAY = {
+  putt:v => hear('putt', .3 + .9 * v), clap:v => v > 1.5 ? hear('some', .9) : hear('few', .5 + .4 * v), claps:v => v < .3 ? hear('few', .5 + v) : v < .6 ? hear('some', .35 + v) : hear('many', .3 + .7 * v), cheer:v => v < .45 ? hear('hurrah', .4 + v) : hear('cheer', .3 + .7 * v), oh:v => hear('oh', .3 + .7 * v), tick:() => tone(900, .03, .06, 'square'),
+};
+A.play = (n, v = 1) => { if (!ac || !A.on) return; (PLAY[n] || (v => hear(n, v)))(v); };
 }

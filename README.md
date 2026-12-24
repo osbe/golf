@@ -163,13 +163,14 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/scene.js`: land, grass, sea, sky, light and mist, trees, birds, flag and divots
 - `js/golfer.js`: the golfer and the swing
 - `js/game.js`: turns, controls, cameras and scorecard
-- `js/audio.js`: sounds, generated in code
+- `js/sound.js`: makes the sounds of clubs, ball and people, in code. Open `test/sounds.html` to hear them one by one
+- `js/audio.js`: plays them, and makes the wind, sea and birds
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=56`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=57`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=56/?v=57/' index.html
+sed -i 's/?v=57/?v=58/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -191,6 +192,12 @@ node test/sim.js 3 3
 ```
 
 This prints the club distances and plays every hole three times with the computer player, at Nicklastorp, Trummenäs and Carlskrona. "bad 0" on the last line means that every tee and bunker is where it should be.
+
+```bash
+node test/sound.js
+```
+
+This makes every sound and checks that it is clean. How they sound is for your ears: open `test/sounds.html`.
 
 ```bash
 node test/shot.js
