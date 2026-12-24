@@ -5,10 +5,14 @@ const KEY = 'golf-net', read = () => { try { return JSON.parse(localStorage.getI
 const N = G.net = { on:false, code:'', up:false, heard() {}, lost() {}, ended() {} };   // on: there is a server. up: the line is open. heard(message), lost(): the line broke and is being mended, ended(why): it is over
 let ws = null, wait = 0, tries = 0;
 const post = async (url, o) => { let r; try { r = await fetch(url, { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(o) }); } catch { throw new Error('No answer from the server. Check the connection.'); } const b = await r.json().catch(() => ({})); if (!r.ok) throw new Error(b.error || 'Something went wrong. Try again.'); return b; };
+const mine = +(/[?&]v=(\d+)/.exec(document.currentScript?.src || '')?.[1] || 0);   // the version this page runs
 const keep = b => { const all = read(); all[b.code] = { token:b.token, at:Date.now() }; write(all); return b.code; };
 N.clean = v => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
 N.nice = c => c.slice(0, 4) + '-' + c.slice(4);
 N.find = async () => { if (window.claude || !/^http/.test(location.protocol)) return false; try { const r = await fetch('api/hello', { cache:'no-store' }); N.on = r.ok && (await r.json()).golf === 1; } catch {} return N.on; };   // a Claude artifact can't reach the server, and a plain web server has none
+N.newer = async () => {              // the number of another version on the server, or 0. Also 0 without an answer, as then a reload would end at an error page
+  if (!N.on || !mine) return 0; try { const r = await fetch('api/hello', { cache:'no-store', signal:AbortSignal.timeout(3000) }), b = r.ok && await r.json(); return b && b.golf === 1 && Number.isInteger(b.v) && b.v > 0 && b.v !== mine ? b.v : 0; } catch { return 0; }
+};
 N.create = async (name, cfg) => keep(await post('api/games', { name, cfg }));
 N.join = async (code, name) => read()[code] ? code : keep(await post(`api/games/${encodeURIComponent(code)}/join`, { name }));   // already in it: just go back
 N.mine = () => Object.entries(read()).sort((a, b) => b[1].at - a[1].at).map(([code, v]) => ({ code, at:v.at }));

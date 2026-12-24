@@ -349,7 +349,7 @@ const card = mode => {
   $('cardGo').textContent = mode === 'over' ? 'Back to the clubhouse' : mode === 'next' ? `Play hole ${R.holes[R.i] + 1}` : 'Back to the game'; if (!$('card').open) $('card').showModal();
 };
 $('card').addEventListener('cancel', e => { if (R?.net && $('cardGo').disabled) e.preventDefault(); });
-$('card').addEventListener('close', () => { if ($('card').open) return; if (cardMode === 'next' && R?.net && $('cardGo').disabled) return card('next'); if (cardMode === 'next') begin(); else if (cardMode === 'over') menu(); cardMode = null; });
+$('card').addEventListener('close', () => { if ($('card').open) return; if (cardMode === 'next' && R?.net && $('cardGo').disabled) return card('next'); if (cardMode === 'next') onward(); else if (cardMode === 'over') menu(); cardMode = null; });
 $('cardGo').onclick = () => $('card').close();
 
 // ---- Swing ----
@@ -655,9 +655,10 @@ const named = () => { const n = set.names[0].trim(); if (!n) { say('Write your n
 const enter = async get => { const n = named(); if (!n) return; say(''); G.audio.start(); $('start').disabled = true; try { N.open(await get(n)); } catch (e) { say(e.message); } $('start').disabled = false; };
 let off = false;                    // the line is down, and the player knows
 N.heard = m => {
-  if (off) { off = false; toast('Connected again'); }
+  if (off) { off = false; toast('Connected again'); ask(true); }   // the server restarts when there is a new version
   if (m.t === 'all' && !m.started) return room(m);
-  if (m.t === 'all') { const me = m.players.find(p => p.id === m.you), mine = R?.net?.code === m.code && R.players[0], at = mine && (mine.holed ? 0 : mine.strokes); if (!mine || me.scores.length > mine.scores.length || me.scores.length === mine.scores.length && me.strokes > at) return netStart(m);
+  if (m.t === 'all') { const me = m.players.find(p => p.id === m.you), b = brought; brought = null; if (!R && b?.code === m.code && b.scores.length > me.scores.length) { Object.assign(me, { scores:b.scores, strokes:0, ball:null }); m.log = b.log; netStart(m); return tellMe(); }   // the server had not heard the last score before the update
+    const mine = R?.net?.code === m.code && R.players[0], at = mine && (mine.holed ? 0 : mine.strokes); if (!mine || me.scores.length > mine.scores.length || me.scores.length === mine.scores.length && me.strokes > at) return netStart(m);
     for (const p of m.players) { const f = R.field.find(q => q.rival === FRIEND + p.id); if (f) friend(f, p); } for (const f of R.field) if (!f.net) (m.cpu[f.rival] || []).forEach((s, i) => { if (s != null) f.scores[i] = s; });
     if (mine.scores.length > me.scores.length || at > me.strokes) tellMe(); for (const q of R.net.sums) if (m.cpu[q.rival]?.[q.i] == null) N.send(q); redraw(); }
   if (!R?.net) return;
@@ -672,6 +673,21 @@ $('roomCopy').onclick = async () => { const url = location.href.split('#')[0] + 
 const link = N.clean(location.hash.slice(1));   // an invitation in the address, or a reload in the middle of a game
 const invited = c => { if (c.length !== 8 || c === N.code) return; splash.end(); if (N.mine().some(g => g.code === c)) N.open(c); else { $('netCode').value = N.nice(c); if (page !== 'join') turnTo('join'); } };
 addEventListener('hashchange', e => { if (N.on && phase === 'menu' && !R) invited(N.clean(new URL(e.newURL).hash.slice(1))); });   // from the event: the first page has already cleared the address
+
+// ---- New versions ---- An open game sees when the server has a newer one, and reloads where it does not disturb: on the first page of the menu, or on the way to the next hole.
+const UP = 'golf-update', TRIED = 'golf-tried', tab = { get:k => { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } }, set:(k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
+let newer = 0, looked = 0, touched = 0, brought = tab.get(UP); tab.set(UP);   // brought: what the version before left for this one, { id } of a round here or { code, scores, log } of a game online
+const ask = async now => { if (document.visibilityState !== 'visible' || performance.now() - looked < (now ? 5e3 : 3e5)) return; looked = performance.now(); newer = await N.newer(); if (newer === tab.get(TRIED)) newer = 0; };   // once for each version: if the reload did not bring it, another will not either
+const reload = async left => { const v = await N.newer(); if (!v || v === tab.get(TRIED) || !left()) return false; if (!tab.set(TRIED, v)) return false; location.reload(); return true; };   // left: puts down what to go on with, and says if that went well
+const resting = () => phase === 'menu' && !R && !N.code && page === 'home' && !document.querySelector('dialog[open]') && document.activeElement?.tagName !== 'INPUT' && performance.now() - touched > 3000;
+const onward = async () => {         // to the next hole, by way of the new version if there is one
+  if (!newer) return begin(); const r = R; newer = 0; body.className = 'intro'; phase = 'load'; P = null; hud0(); cover(r.holes[r.i]); $('hlP').textContent = 'Getting the new version';
+  const same = () => R === r && phase === 'load' && !moving, left = () => { if (!same()) return false; if (r.net) return N.up && N.code === r.net.code && tab.set(UP, { code:N.code, scores:r.players[0].scores, log:r.players[0].log || [] });
+    save(); const o = store.get('islands-rounds')?.[r.id]?.open; return !!o && o.i === r.i && o.players[0].scores.length === r.players[0].scores.length && tab.set(UP, { id:r.id }); };   // only if the round really is on the disk
+  if (!await reload(left) && same()) begin();
+};
+for (const n of ['pointerdown', 'pointermove', 'keydown']) addEventListener(n, () => touched = performance.now(), { passive:true, capture:true });
+document.addEventListener('visibilitychange', () => ask(true)); setInterval(() => { ask(); if (newer && resting()) { newer = 0; reload(resting); } }, 2000);
 
 // ---- Start ----
 let last = 0; const pace = { sum:0, n:0, was:null, off:false };
@@ -694,7 +710,8 @@ const start = async () => {
   try {
     S.quality = set.qual; S.init(view); await rest(); await inTurns(Go.growing(), .25, .32); S.resize(); await inTurns(loading(G.COURSES[set.course].menu), .32, .97);
   } catch (e) { $('menu').inert = false; $('fail').hidden = false; splash.end(); $('fail').textContent = 'This game needs WebGL graphics, which this browser did not provide.'; console.error(e); return; }
-  if (!set.sound) G.audio.toggle(); addEventListener('resize', S.resize); menu(); film(0); S.render(0, wind); await rest(); splash.done(); $('menu').inert = false; requestAnimationFrame(loop); B.connect(); if (await N.find()) { draw(); invited(link); }
+  if (!set.sound) G.audio.toggle(); addEventListener('resize', S.resize); menu(); film(0); S.render(0, wind); await rest(); splash.done(); $('menu').inert = false; requestAnimationFrame(loop); B.connect(); const b = brought, there = b?.id && B.open().find(r => r.id === b.id && playable(r)); if (there) { brought = null; splash.end(); R = JSON.parse(JSON.stringify(there.open)); begin(); }   // on with the round after an update, from the tee
+  if (await N.find()) { looked = performance.now(); draw(); if (!R) invited(b?.code || link); }
   const hot = window.claude?.hot; hot?.snapshot?.(() => ({ playing:phase !== 'menu' })); const back = d => { if (d?.playing && B.open().some(playable)) { splash.end(); $('resume').click(); } }; hot?.ready ? hot.ready(back) : back(hot?.data);
 };
 G.debug = { tick:(dt, n = 1) => { while (n--) { update(dt); if (phase === 'load') return; film(dt); } S.render(dt, wind); }, press, release, get:() => ({ phase, P, R, st, club, dir, hole, t, surf }), look:(p, l) => { cam.p.set(...p); cam.l.set(...l); }, put:(x, z) => { P.ball = { x, z }; P.strokes = 1; turn(); }, draw:() => S.render(0, wind) };

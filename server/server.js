@@ -57,6 +57,8 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || ''), b = gz ? c.gz : c.raw; if (gz) h['content-encoding'] = 'gzip';
     res.writeHead(200, { ...h, 'content-length':b.length }); res.end(req.method === 'HEAD' ? undefined : b);
   };
+  let ver = { at:0, v:0 };            // the version index.html asks for, so that open games can see that there is a newer one
+  const version = () => { try { const f = path.join(root, 'index.html'), at = fs.statSync(f).mtimeMs; if (at !== ver.at) ver = { at, v:+(/game\.js\?v=(\d+)/.exec(fs.readFileSync(f, 'utf8'))?.[1] || 0) }; } catch {} return ver.v; };
   const reply = (res, code, o) => { res.writeHead(code, { 'content-type':'application/json', 'cache-control':'no-store' }); res.end(JSON.stringify(o)); };
   const body = req => new Promise((ok, no) => { let s = '', n = 0; req.on('data', d => { n += d.length; if (n > max.body) { no(413); req.destroy(); } else s += d; }); req.on('end', () => { try { ok(JSON.parse(s)); } catch { no(400); } }); req.on('error', () => no(400)); });
   const handle = async (req, res) => {
@@ -68,7 +70,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     const p = url.slice(base.length + 1), get = req.method === 'GET' || req.method === 'HEAD';
     if (get && (p === '' || p === 'index.html')) return serve(req, res, 'index.html');
     if (get && /^(js|css)\/[a-z]+\.(js|css)$/.test(p)) return serve(req, res, p);
-    if (get && p === 'api/hello') return reply(res, 200, { golf:1 });
+    if (get && p === 'api/hello') return reply(res, 200, { golf:1, v:version() });
     const m = /^api\/games(?:\/([A-Za-z0-9-]{1,20})\/join)?$/.exec(p); if (!m) return reply(res, 404, { error:'Not found' });
     if (req.method !== 'POST') return reply(res, 405, { error:'Use POST' });
     if (!/^application\/json\b/.test(req.headers['content-type'] || '')) return reply(res, 415, { error:'Send JSON' });   // other sites can't send this without asking first
