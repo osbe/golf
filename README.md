@@ -18,7 +18,7 @@ There is no build step. Serve the folder:
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. three.js and the fonts load from the web, so you need a connection and a browser with WebGL.
+Then open http://localhost:8000. You need a browser with WebGL.
 
 To play over the internet, or to try multiplayer in two browser windows, use the server instead (Node 22 or newer). One of the windows has to be private, as a browser can only be one player in each game:
 
@@ -105,7 +105,9 @@ If you lose the connection, keep playing: your scores are sent when it is back. 
 
 Rounds are saved in your browser. When the game runs as a Claude artifact, they are also saved privately to your account there, so they follow you to your other devices.
 
-**As an app.** On a phone or computer you can install the game and open it from its own icon, without the browser around it. In Chrome and Edge, press Install as an app under Controls and settings. On an iPhone, press Share in Safari and then Add to Home Screen. There the app keeps its own rounds, apart from those in Safari, and invitation links open in Safari, so type the code instead. It still needs a connection to start.
+**As an app.** On a phone or computer you can install the game and open it from its own icon, without the browser around it. In Chrome and Edge, press Install as an app under Controls and settings. On an iPhone, press Share in Safari and then Add to Home Screen. There the app keeps its own rounds, apart from those in Safari, and invitation links open in Safari, so type the code instead. 
+
+**Without a connection.** After the first start the game is saved on the device, and Controls and settings says so. Then it also starts without a connection, for everything but online games. This needs HTTPS, or localhost.
 
 **Light** in the menu sets the time and weather. Auto follows the round, from mist on the 1st to evening sun on the 18th. Or pick Mist, Clear, Evening or Grey for the whole round. The light changes the look and the sounds, not how the ball flies.
 
@@ -169,14 +171,18 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/clips.js`: recordings of strokes and applause, loaded when the first round begins
 - `js/audio.js`: plays them, and makes the wind, sea and birds
 - `js/util.js`: shared maths
+- `js/three.js`: three.js 0.149.0, unchanged
+- `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=58`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=59`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=58/?v=59/' index.html
+sed -i 's/?v=59/?v=60/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
+
+**Saved files.** `sw.js` saves each version whole, by its number, and takes the list of files from `index.html` and the style sheets. The start page is always asked for from the server first. On localhost all files are, so you see your changes at once.
 
 **New versions.** An open game asks the server now and then, and after a lost connection, which version it has. If there is a new one, the page reloads by itself on the first page of the menu, or on the way to the next hole, where the round goes on. It never happens in the middle of a hole. For a while, players with the old and the new version can be in the same online game, so what they send each other and the saved rounds must work with the version before.
 
@@ -227,5 +233,6 @@ The chart in `helm/golf` runs the server without admin rights, with files it can
 - Height contours: Topografisk webbkarta © Lantmäteriet, CC BY 4.0, changed into a smooth surface
 - Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved
 - Mapzen Terrain Tiles, hosted on AWS
+- [three.js](https://threejs.org), MIT licence, and the fonts Barlow and Barlow Condensed, SIL Open Font License in `fonts/OFL.txt`
 - Strokes and applause: recordings by Scottrex05, yukon456, fluctuating_frequency, 170129, mattheos, MaoDin204, craigsmith and kywr on [Freesound](https://freesound.org), and by Sandermotions and Thore on [Wikimedia Commons](https://commons.wikimedia.org). All are CC0 or public domain. `js/clips.js` has a link to each
 - High Resolution Canopy Height Maps by Meta and World Resources Institute, CC BY 4.0

@@ -555,7 +555,7 @@ const stepsNow = () => [path, ...(path === 'solo' && set.solo === 1 && page !== 
   }
   if (page === 'here') games('mode', set.kinds, set.mode, i => set.mode = i);
   if (page === 'net') seg('netFill', ['Only us', 'Add computer players'], +!!set.fill, i => set.fill = i);
-  if (page === 'multi') { $('gNet').hidden = !N.on; const mine = N.on ? N.mine().slice(0, 5) : []; $('netMine').innerHTML = mine.length ? '<h3>Your online games</h3><ul>' + mine.map(g => `<li><div><strong>${esc(N.nice(g.code))}</strong><span>${day(g.at)}</span></div><button type="button" data-code="${esc(g.code)}">Go back in</button></li>`).join('') + '</ul>' : ''; }
+  if (page === 'multi') { $('gNet').hidden = !N.on; $('netOff').hidden = N.on || !N.off; const mine = N.on ? N.mine().slice(0, 5) : []; $('netMine').innerHTML = mine.length ? '<h3>Your online games</h3><ul>' + mine.map(g => `<li><div><strong>${esc(N.nice(g.code))}</strong><span>${day(g.at)}</span></div><button type="button" data-code="${esc(g.code)}">Go back in</button></li>`).join('') + '</ul>' : ''; }
   if (page === 'course') $('course').innerHTML = G.COURSES.map((c, i) => c.gone ? '' : `<button type="button" data-i="${i}" aria-pressed="${set.course === i}"><strong>${c.name}</strong><span>Par ${c.holes.reduce((a, h) => a + h.par, 0)}. ${PLACES[c.name] || ''}</span></button>`).join('');
   if (page === 'round') { $('whoN').textContent = whoOf(set, path); listHoles(); opts(); }
   $('goBox').hidden = !['foes', 'here', 'net', 'join', 'round'].includes(page); $('start').textContent = page === 'round' ? path === 'net' ? 'Create the game' : 'Tee off' : page === 'join' ? 'Join' : 'Next';
@@ -589,7 +589,7 @@ const moveTo = async () => {
   halt(); const n = G.COURSES[set.course].menu; if (lastHole === n + 100 * set.course) return; const work = moving = loading(n);
   for (;;) { const t0 = performance.now(); do if (work.next().done) { moving = null; return; } while (performance.now() - t0 < 8); await rest(); if (moving !== work) return; }
 };
-$('back').onclick = goBack; $('bSolo').onclick = () => start0('solo'); $('bMulti').onclick = () => N.on ? turnTo('multi') : start0('here'); $('bHere').onclick = () => start0('here'); $('bNet').onclick = () => start0('net'); $('bJoin').onclick = () => { $('netCode').value = ''; turnTo('join'); };
+$('back').onclick = goBack; $('bSolo').onclick = () => start0('solo'); $('bMulti').onclick = () => N.on || N.off ? turnTo('multi') : start0('here'); $('bHere').onclick = () => start0('here'); $('bNet').onclick = () => start0('net'); $('bJoin').onclick = () => { $('netCode').value = ''; turnTo('join'); };
 $('meN').oninput = e => { set.names[0] = e.target.value; keep(); };
 $('soloP').onclick = e => { const b = e.target.closest('button'); if (!b) return; set.solo = [...$('soloP').children].indexOf(b); keep(); turnTo(set.solo === 1 ? 'foes' : 'course'); };
 $('foe').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i, on = set.foes.includes(i); if (on && set.foes.length === 1) return; set.foes = on ? set.foes.filter(f => f !== i) : [...set.foes, i].slice(-3); keep(); draw(); $('foe').querySelector(`[data-i="${i}"]`).focus(); };   // one to three opponents: a fourth takes the place of the first
@@ -681,7 +681,9 @@ addEventListener('hashchange', e => { if (N.on && phase === 'menu' && !R) invite
 // ---- New versions ---- An open game sees when the server has a newer one, and reloads where it does not disturb: on the first page of the menu, or on the way to the next hole.
 const UP = 'golf-update', TRIED = 'golf-tried', tab = { get:k => { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } }, set:(k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
 let newer = 0, looked = 0, touched = 0, brought = tab.get(UP); tab.set(UP);   // brought: what the version before left for this one, { id } of a round here or { code, scores, log } of a game online
-const ask = async now => { if (document.visibilityState !== 'visible' || performance.now() - looked < (now ? 5e3 : 3e5)) return; looked = performance.now(); newer = await N.newer(); if (newer === tab.get(TRIED)) newer = 0; };   // once for each version: if the reload did not bring it, another will not either
+const findNet = async code => { if (!await N.find()) { if (page === 'multi') draw(); return; } looked = performance.now(); if (phase !== 'menu') return; if (page === 'home' || page === 'multi') draw(); const c = code || link; if (!R && !N.code && !linked) invited(c); linked = true; };   // finds the server, at the start or when the connection is back
+let linked = false;                 // the invitation has been seen to
+const ask = async now => { if (document.visibilityState !== 'visible' || performance.now() - looked < (now ? 5e3 : 3e5)) return; looked = performance.now(); if (!N.on && N.off) await findNet(); newer = await N.newer(); if (newer === tab.get(TRIED)) newer = 0; };   // once for each version: if the reload did not bring it, another will not either
 const reload = async left => { const v = await N.newer(); if (!v || v === tab.get(TRIED) || !left()) return false; if (!tab.set(TRIED, v)) return false; location.reload(); return true; };   // left: puts down what to go on with, and says if that went well
 const resting = () => phase === 'menu' && !R && !N.code && page === 'home' && !document.querySelector('dialog[open]') && document.activeElement?.tagName !== 'INPUT' && performance.now() - touched > 3000;
 const onward = async () => {         // to the next hole, by way of the new version if there is one
@@ -691,7 +693,13 @@ const onward = async () => {         // to the next hole, by way of the new vers
   if (!await reload(left) && same()) begin();
 };
 for (const n of ['pointerdown', 'pointermove', 'keydown']) addEventListener(n, () => touched = performance.now(), { passive:true, capture:true });
-document.addEventListener('visibilitychange', () => ask(true)); setInterval(() => { ask(); if (newer && resting()) { newer = 0; reload(resting); } }, 2000);
+document.addEventListener('visibilitychange', () => ask(true)); addEventListener('online', () => { looked = -1e4; ask(true); }); setInterval(() => { ask(N.off && phase === 'menu' && page === 'multi'); if (newer && resting()) { newer = 0; reload(resting); } }, 2000);
+
+// ---- Without a connection ---- sw.js saves the game on the device once it has started, so that it does not slow the start down
+const keepFiles = async () => {
+  const w = navigator.serviceWorker; if (!w || !N.v || window.claude || !/^http/.test(location.protocol)) return; const own = () => w.controller?.scriptURL.endsWith('sw.js?v=' + N.v), show = () => $('offline').hidden = !own(); w.addEventListener('controllerchange', show); show();
+  try { await w.register('sw.js?v=' + N.v); if (matchMedia('(display-mode:standalone)').matches || navigator.standalone) await navigator.storage?.persist?.(); } catch (e) { console.warn('Not saved for playing without a connection:', e.message); }   // persist: an installed game and its rounds should not be cleared away
+};
 
 // ---- Start ----
 let last = 0; const pace = { sum:0, n:0, was:null, off:false };
@@ -715,7 +723,7 @@ const start = async () => {
     S.quality = set.qual; S.init(view); await rest(); await inTurns(Go.growing(), .25, .32); S.resize(); await inTurns(loading(G.COURSES[set.course].menu), .32, .97);
   } catch (e) { $('menu').inert = false; $('fail').hidden = false; splash.end(); $('fail').textContent = 'This game needs WebGL graphics, which this browser did not provide.'; console.error(e); return; }
   if (!set.sound) G.audio.toggle(); addEventListener('resize', S.resize); menu(); film(0); S.render(0, wind); await rest(); splash.done(); $('menu').inert = false; requestAnimationFrame(loop); B.connect(); const b = brought, there = b?.id && B.open().find(r => r.id === b.id && playable(r)); if (there) { brought = null; splash.end(); R = JSON.parse(JSON.stringify(there.open)); begin(); }   // on with the round after an update, from the tee
-  if (await N.find()) { looked = performance.now(); draw(); if (!R) invited(b?.code || link); }
+  keepFiles(); await findNet(b?.code);
   const hot = window.claude?.hot; hot?.snapshot?.(() => ({ playing:phase !== 'menu' })); const back = d => { if (d?.playing && B.open().some(playable)) { splash.end(); $('resume').click(); } }; hot?.ready ? hot.ready(back) : back(hot?.data);
 };
 G.debug = { tick:(dt, n = 1) => { while (n--) { update(dt); if (phase === 'load') return; film(dt); } S.render(dt, wind); }, press, release, get:() => ({ phase, P, R, st, club, dir, hole, t, surf }), look:(p, l) => { cam.p.set(...p); cam.l.set(...l); }, put:(x, z) => { P.ball = { x, z }; P.strokes = 1; turn(); }, draw:() => S.render(0, wind) };
