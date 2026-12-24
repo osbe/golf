@@ -8,8 +8,9 @@ const line = async (code, token, origin = at) => { const w = new WebSocket(at.re
 (async () => {
   await up();
   // the game itself, and nothing else from the disk
-  for (const [p, n] of [['/golf/', 200], ['/golf/js/game.js?v=1', 200], ['/golf/css/style.css', 200], ['/golf/server/server.js', 404], ['/golf/js/../server/server.js', 404], ['/golf/js/%2e%2e/README.md', 404], ['/golf/.git/config', 404], ['/', 404], ['/healthz', 200]]) assert.equal((await fetch(at + p)).status, n, p);
+  for (const [p, n] of [['/golf/', 200], ['/golf/js/game.js?v=1', 200], ['/golf/css/style.css', 200], ['/golf/server/server.js', 404], ['/golf/icons/icon.svg', 404], ['/golf/js/../server/server.js', 404], ['/golf/js/%2e%2e/README.md', 404], ['/golf/.git/config', 404], ['/', 404], ['/healthz', 200]]) assert.equal((await fetch(at + p)).status, n, p);
   assert.deepEqual(await (await fetch(at + '/golf/api/hello')).json(), { golf:1, v:+/game\.js\?v=(\d+)/.exec(fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8'))[1] });
+  { const r = await fetch(at + '/golf/app.webmanifest'), m = await r.json(); assert.match(r.headers.get('content-type'), /manifest/); for (const i of m.icons) { const q = await fetch(at + '/golf/' + i.src); assert.equal(q.status, 200); const b = Buffer.from(await q.arrayBuffer()); assert.equal(`${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`, i.sizes); } }
   // creating and joining
   assert.equal((await post('', { name:'A', cfg:{ ...cfg, holes:[99] } })).status, 400); assert.equal((await post('', '{"name":')).status, 400); assert.equal((await post('', { name:'A', cfg }, { 'content-type':'text/plain' })).status, 415);
   const a = await post('', { name:' Anna\u202e<b>\n ', cfg }); assert.match(a.code, /^[A-HJ-NP-Z2-9]{8}$/); assert.equal((await post('/NOTAGAME/join', { name:'x' })).status, 404);

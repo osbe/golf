@@ -1,5 +1,7 @@
 *
 !index.html
+!app.webmanifest
+!icons
 !css
 !js
 !server

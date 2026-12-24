@@ -7,7 +7,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), zlib =
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no I, O, 0 or 1. 32 letters, so a random byte picks one evenly
 const LIMIT = { players:7, games:300, creates:30, own:20, misses:60, sockets:300, each:60, body:2048, message:16384, rate:20, slow:65536, full:262144 };   // creates an hour and wrong codes in ten minutes, from one address. own and each: games alive and open sockets from one address. rate: messages a second. slow and full: bytes waiting for someone who does not read them, before shots are left out and before the line is cut
-const TYPES = { html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8' };
+const TYPES = { html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', png:'image/png', webmanifest:'application/manifest+json; charset=utf-8' };
 
 const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, isNum = (v, m) => typeof v === 'number' && Math.abs(v) <= m;
 const cleanName = v => (typeof v === 'string' ? v : '').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim().slice(0, 14).trim() || 'Player';
@@ -69,7 +69,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     if (!url.startsWith(base + '/')) return reply(res, 404, { error:'Not found' });
     const p = url.slice(base.length + 1), get = req.method === 'GET' || req.method === 'HEAD';
     if (get && (p === '' || p === 'index.html')) return serve(req, res, 'index.html');
-    if (get && /^(js|css)\/[a-z]+\.(js|css)$/.test(p)) return serve(req, res, p);
+    if (get && (/^(js|css)\/[a-z]+\.(js|css)$/.test(p) || /^icons\/icon-\d+\.png$/.test(p) || p === 'app.webmanifest')) return serve(req, res, p);
     if (get && p === 'api/hello') return reply(res, 200, { golf:1, v:version() });
     const m = /^api\/games(?:\/([A-Za-z0-9-]{1,20})\/join)?$/.exec(p); if (!m) return reply(res, 404, { error:'Not found' });
     if (req.method !== 'POST') return reply(res, 405, { error:'Use POST' });

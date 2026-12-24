@@ -632,6 +632,10 @@ const book = () => {
 };
 $('bBook').onclick = () => { shown = null; book(); $('book').showModal(); $('book').scrollTop = 0; };
 $('bHelp').onclick = () => { $('help').showModal(); $('help').scrollTop = 0; }; $('helpGo').onclick = () => $('help').close();
+// Installing: some browsers let the page ask. On an iPhone the player has to do it by hand, and we can only say how.
+let offer = null; if (navigator.standalone === false && !window.claude) { $('install').hidden = $('installT').hidden = false; $('bInstall').hidden = true; }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer = e; $('install').hidden = false; }); addEventListener('appinstalled', () => { offer = null; $('install').hidden = true; });
+$('bInstall').onclick = async () => { const o = offer; if (!o) return; offer = null; $('install').hidden = true; await o.prompt(); };   // a browser lets us ask once
 $('bookGo').onclick = () => $('book').close();
 for (const [id, k] of [['bWho', 'who'], ['bCourse', 'course'], ['bLevel', 'level']]) $(id).onchange = e => { pickB[k] = e.target.value; book(); };
 $('bookB').onclick = e => { const b = e.target.closest('button'), id = b?.closest('li')?.dataset.id; if (!id) return; const a = b.dataset.do;
