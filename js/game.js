@@ -17,6 +17,7 @@ const D = m => set.units === 'yd' ? Math.round(m * G.YD) + ' yd' : Math.round(m)
 const near = m => m > 27 ? D(m) : set.units === 'yd' ? (m * 3.2808 < 10 ? (m * 3.2808).toFixed(1) : Math.round(m * 3.2808)) + ' ft' : m.toFixed(1) + ' m';
 const rel = n => n ? (n > 0 ? '+' : '−') + Math.abs(n) : 'E';
 const done = p => p.scores.filter(s => s != null).length, parOf = (r, i) => G.COURSES[r.course || 0].holes[r.holes[i]].par;
+const farOf = (r, n) => G.COURSES[r.course || 0].holes[n].tees?.[G.TEES[r.tee ?? 1]?.[0]]?.[2] || 0;   // metres from the tee, if the course has them
 const toPar = (p, r = R) => p.scores.reduce((a, s, i) => s == null ? a : a + s - parOf(r, i), 0);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), B = G.book;
 let toastT; const toast = (m, red, ms = 2300) => { const e = $('toast'); e.textContent = m; e.className = 'on' + (red ? ' red' : ''); clearTimeout(toastT); toastT = setTimeout(() => e.className = '', ms); };
@@ -148,20 +149,27 @@ const read = (x, z) => { spot = { x, z, text:near(dist(P.ball, { x, z })) }; G.a
 // ---- Turns ----
 const scape = () => G.audio.scene({ shore:hole.ponds.some(p => p.sea), wind:Math.hypot(wind.x, wind.z), mood:S.mood });
 const seed = () => R.seed + 977 * (R.mode === 3 ? Math.floor(R.i / 18) : 0);   // each round of a tournament has its own pins and wind
-const loadHole = n => G.finish(loading(n));
 const part = function* (work, a, b) { for (const v of work) yield v && a + (b - a) * v; };      // work reports how far it has come, 0 to 1
 const loading = function* (n) { const h = course().make(n, R ? seed() : 3, R ? R.tee : set.tee, true); h.crowd = R?.mode === 3 && (!R.net || R.net.fill) ? Math.min(1, .5 + .5 * R.i / Math.max(1, R.n - 1)) : 0; yield* part(h.work, 0, .1); h.course = course(); yield* part(S.loading(h, n / 17, set.sky, R ? seed() : 3), .1, .9); hole = h; scape(); yield* part(drawBase(), .9, 1); lastHole = R ? -1 : n + 100 * set.course; S.path = []; };
 const windFor = (n, sd = seed()) => { const r = G.rng(sd * 13 + n * 7), a = r() * 6.283, v = R.level === 2 ? 1 + r() * r() * 9 + r() * 2 : 0; return { x:Math.sin(a) * v, z:Math.cos(a) * v }; };
 const begin = resume => {
   halt(); unwind(() => mark0(N.code));
-  body.className = 'intro'; phase = 'load'; P = null; hud0();
-  setTimeout(() => {
-    shot = reel = null; $('bAgain').hidden = $('bTv').hidden = true; loadHole(R.holes[R.i]); wind = windFor(hole.n); scape();
+  body.className = 'intro'; phase = 'load'; P = null; hud0(); const n = R.holes[R.i], work = moving = loading(n); cover(n);
+  setTimeout(async () => {
+    if (moving !== work) return; shot = reel = null; $('bAgain').hidden = $('bTv').hidden = true;
+    for (let r; ;) { const t0 = performance.now(); do { r = work.next(); if (r.value) $('hlRun').style.setProperty('--at', r.value); } while (!r.done && performance.now() - t0 < 10); if (r.done) break; await rest(); if (moving !== work) return; }   // stopped: the player went back to the menu
+    moving = null; wind = windFor(hole.n); scape();
     if (!resume || R.fresh) for (const p of R.players) Object.assign(p, { ball:{ x:0, z:0 }, strokes:0, holed:!!p.out });
     P = R.players.find(p => !p.out); club = clubs[0]; if (R.net) { R.net.at = R.i; R.net.reels = R.net.reels.filter(q => q.i >= R.i); } if (R.mode === 3) fieldOut(); dir = G.suggest(hole, { x:0, z:0 }).dir; G.crowd.lane(0, 0, dir); surf = 'tee'; Go.dress(P.kit); Go.fresh(P.kit); Go.setClub(club); Go.place(0, 0, dir, hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); R.fresh = false; save();
-    t = 0; phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${hole.n + 1}, ${hole.name}` + (R.mode === 1 && R.i ? `. ${lead(R)}` : R.mode === 2 && B.skins(R).pot > 1 ? `. For ${skins(B.skins(R).pot)}` : R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) turn();
+    t = 0; phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${hole.n + 1}, ${hole.name}` + (R.mode === 1 && R.i ? `. ${lead(R)}` : R.mode === 2 && B.skins(R).pot > 1 ? `. For ${skins(B.skins(R).pot)}` : R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) turn(); film(0); S.render(0, wind); uncover();
   }, 60);
 };
+// What you see while a hole loads: which one it is, and a ball on its way to the flag.
+const cover = n => {
+  const h = G.COURSES[R.course || 0].holes[n], m = farOf(R, n); $('hlN').textContent = n + 1; $('hlT').textContent = `Loading hole ${n + 1}`; $('hlP').textContent = [`Par ${h.par}`, m && D(m), h.idx && `index ${h.idx}`].filter(Boolean).join(', ');
+  $('hlRun').style.setProperty('--at', 0); $('hole').className = 'on';
+};
+const uncover = () => { $('hole').className = ''; };
 const hud0 = () => { $('hint').textContent = ''; };
 const nextUp = left => { const off = left.filter(p => !p.strokes);
   return off.length ? off.sort((a, b) => (a.last ?? 0) - (b.last ?? 0) || a.id - b.id)[0] : left.sort((a, b) => dist(b.ball, hole.pin) - dist(a.ball, hole.pin))[0]; };
@@ -300,7 +308,7 @@ const nextGuest = () => {
   S.ball.visible = true; S.aim.visible = S.pline.visible = S.showGrid = false; S.path = []; $('tvT').textContent = g.name; $('tvN').textContent = `Shot ${g.strokes + 1}, ${near(dist(b, hole.pin))} to the pin`; $('tvS').textContent = 'You see the shot when it is done';
 };
 $('cardTv').onclick = watch; $('tvBack').onclick = leaveWatch;
-const netStart = m => {              // build the round from what the server knows, at the hole where this player is
+const netStart = m => { if (phase === 'load') halt();   // build the round from what the server knows, at the hole where this player is
   const me = m.players.find(p => p.id === m.you), c = m.cfg, name = p => p.name, i = me.scores.length, n = c.holes.length; if (!G.COURSES[c.course] || G.COURSES[c.course].gone || !G.TEES[c.tee]) return quitNet('This game needs a newer version. Reload the page.');
   const field = m.players.filter(p => p !== me).map(p => friend({ rival:FRIEND + p.id, kit:p.id, net:true }, p)); if (c.fill) for (const r of G.RIVALS.slice(field.length)) field.push({ rival:r.i, name:r.name, kit:4 + r.i, scores:m.cpu[r.i] || [] });
   G.field.clear(); reel = own = null; if ($('card').open) { cardMode = null; $('card').close(); }
@@ -316,7 +324,7 @@ const MARKS = { ace:'Hole in one', alb:'Albatross', eag:'Eagle', bir:'Birdie', b
 const markOf = (s, par) => { const d = s - par; return s === 1 ? 'ace' : d < -2 ? 'alb' : d === -2 ? 'eag' : d === -1 ? 'bir' : d === 1 ? 'bog' : d > 1 ? 'dbl' : ''; };
 const sheet = (r, order) => {        // the card as a table, nine holes in each
   const ix = r.holes.map((_, i) => i), parts = ix.length > 9 ? [ix.slice(0, 9), ix.slice(9)] : [ix], seen = new Set();
-  const sum = (a, f) => a.reduce((q, i) => q + (f(i) || 0), 0), par = i => parOf(r, i), at = i => G.COURSES[r.course || 0].holes[r.holes[i]], tee = G.TEES[r.tee ?? 1], far = i => { const m = at(i).tees?.[tee?.[0]]?.[2]; return m ? Math.round(set.units === 'yd' ? m * G.YD : m) : 0; };
+  const sum = (a, f) => a.reduce((q, i) => q + (f(i) || 0), 0), par = i => parOf(r, i), at = i => G.COURSES[r.course || 0].holes[r.holes[i]], tee = G.TEES[r.tee ?? 1], far = i => Math.round(farOf(r, r.holes[i]) * (set.units === 'yd' ? G.YD : 1));
   const game = r.mode || 0, sk = game === 2 && B.skins(r).each, full = p => !p.scores.some((s, i) => s == null && i < (r.won || []).length), pl = p => r.players.indexOf(p), hw = p => (r.won || []).filter(w => w === pl(p)).length;
   const score = (p, i) => { const s = p.scores[i], k = s == null ? '' : markOf(s, par(i)); if (k) seen.add(k); return `<td class="${game && r.won?.[i] === pl(p) ? 'w' : ''}"${k ? ` aria-label="${s}, ${MARKS[k].toLowerCase()}"` : ''}>${k ? `<i class="m ${k}">${s}</i>` : s ?? (game && i < (r.won || []).length ? '–' : '')}</td>`; };
   const html = parts.map((a, k) => {
@@ -467,6 +475,7 @@ const strikeCPU = () => { sw = { power:P.plan.power, ...tempo(P.plan.power), err
 // ---- Input ----
 const typing = e => /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || phase === 'menu' || $('card').open;
 addEventListener('keydown', e => {
+  if (phase === 'load') return;
   if (own && !typing(e)) { if (e.key === 'Escape') return leaveWatch(); if (e.target.id === 'tvBack' && ['Enter', ' '].includes(e.key)) return; }
   if (phase === 'replay' && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && !['Shift', 'Tab'].includes(e.key)) { e.preventDefault(); if (!e.repeat) cut(); return; }
   if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
@@ -575,7 +584,7 @@ const start0 = w => { path = w; if (w === 'here') rows(); turnTo(w); };
 
 // The course behind the menu. It loads in short turns while the player goes on, and can be stopped halfway.
 let moving = null;
-const halt = () => { if (moving) { moving.return(); moving = null; lastHole = -1; } };   // return: the scene tidies up after itself
+const halt = () => { uncover(); if (moving) { moving.return(); moving = null; lastHole = -1; } };   // return: the scene tidies up after itself
 const moveTo = async () => {
   halt(); const n = G.COURSES[set.course].menu; if (lastHole === n + 100 * set.course) return; const work = moving = loading(n);
   for (;;) { const t0 = performance.now(); do if (work.next().done) { moving = null; return; } while (performance.now() - t0 < 8); await rest(); if (moving !== work) return; }
