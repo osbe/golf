@@ -64,3 +64,4 @@ module.exports = ({ dir, max, cleanName, now = Date.now }) => {
   const sweep = () => { for (const g of all.values()) if (now() - g.at > (g.members.length < 2 && !g.members.some(p => played(g, p.id)) ? 14 : 100) * DAY) drop(g); };
   return { all, ask, write, sweep, No };
 };
+module.exports.cleanAir = cleanAir;

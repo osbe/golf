@@ -296,7 +296,9 @@ const tourCard = mode => {
 
 // ---- Over the internet ---- R.net: { reels: friends' shots, at: the hole that is on the screen, code, fill: computer players take the empty places, sums: what the field here has worked out, since: when the wait at the card began }
 const FRIEND = 100, PATIENCE = 45e3;   // friends sit in R.field with rival 100 and up
-const tellMe = () => N.send({ t:'me', scores:R.players[0].scores, log:R.players[0].log || [], strokes:R.players[0].holed ? 0 : R.players[0].strokes, ball:R.players[0].holed ? null : [+R.players[0].ball.x.toFixed(2), +R.players[0].ball.z.toFixed(2)] });
+const LAST = 'golf-last', tellMe = air => {   // also noted here, for strokes played while the line is down. air: a shot that has just been hit, see hit
+  const q = R.players[0], m = { scores:q.scores, log:q.log || [], strokes:q.holed ? 0 : q.strokes, ball:q.holed ? null : [+q.ball.x.toFixed(2), +q.ball.z.toFixed(2)], air:air || null }; store.set(LAST, { code:R.net.code, id:q.id, ...m }); return N.send({ t:'me', ...m }); };
+const later = (a, b) => a.scores.length - b.scores.length || a.strokes - b.strokes || !!a.air - !!b.air;
 const friend = (f, p) => Object.assign(f, { name:p.name, on:p.on, scores:p.scores, strokes:p.strokes, ball:p.ball && { x:p.ball[0], z:p.ball[1] } });
 const awaited = () => R.field.filter(f => f.scores[R.i - 1] == null && (!f.net || f.on && (R.i >= R.n || f.scores.length === R.i - 1)));   // who we wait for at the card. Not for those who are away or more than a hole behind
 const listed = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a.at(-1) : a[0] || '', waitFor = () => { const w = awaited(), f = w.filter(q => q.net); return listed([...f.map(q => q.name), ...(w.length > f.length ? ['the computer players'] : [])]); };
@@ -324,7 +326,7 @@ const netStart = m => { if (phase === 'load') halt();   // build the round from 
   const field = m.players.filter(p => p !== me).map(p => friend({ rival:FRIEND + p.id, kit:p.id, net:true }, p)); if (c.fill) for (const r of G.RIVALS.slice(field.length)) field.push({ rival:r.i, name:r.name, kit:4 + r.i, scores:m.cpu[r.i] || [] });
   G.field.clear(); reel = own = null; if ($('card').open) { cardMode = null; $('card').close(); }
   R = { net:{ code:m.code, fill:c.fill, sums:[], since:0, reels:[], at:null }, id:'n' + m.code, mode:3, won:[], level:c.level, course:c.course, tee:c.tee, holes:c.holes, n, i, seed:m.seed, field, fresh:!me.strokes, players:[{ id:me.id, kit:me.id, name:name(me), cpu:false, scores:me.scores, log:m.log || [], strokes:me.strokes, holed:false, ball:me.ball ? { x:me.ball[0], z:me.ball[1] } : { x:0, z:0 } }] };
-  if (i >= n) { P = null; phase = 'menu'; live.clear(); B.finish(R); card('over'); } else begin(!!me.strokes);
+  if (i >= n) { P = null; phase = 'menu'; live.clear(); B.finish(R); card('over'); } else { given = m.air ? { ...m.air, id:R.id, i, n:me.strokes } : null; begin(!!me.strokes || !!m.air); }
 };
 const endHole = () => { if (R.mode === 3) return endTour(); phase = 'card'; if (R.mode) (R.won ||= [])[R.i] = B.winner(R, R.i); R.i++; const over = R.i >= R.holes.length || R.mode === 1 && B.match(R).over; hudScore(); if (over) { best = bestYet(); B.finish(R); } else { R.fresh = true; save(); } card(over ? 'over' : 'next'); };
 
@@ -392,7 +394,7 @@ const strikeNoise = (power, err) => {
 const hit = () => {
   thru = Math.max(0, t - sw.dur);   // a late tap must not start the follow-through again
   const power = sw.power, err = sw.err ?? 1, sd = sw.seed ?? Math.random() * 2 ** 32 >>> 0; die = G.rng(sd); const rnd = R.level === 0 && !P.cpu ? () => .5 : die;
-  if (counts()) { const a = { d:dir, c:club.i, p:power, e:err, b:bend, h:high, s:sd, x:P.ball.x, z:P.ball.z }; store.set(AIR, { id:R.id, i:R.i, n:P.strokes, ...a }); if (!P.strokes && !P.scores.length) save(true); if (R.league) L.note(R, { i:R.i, n:P.strokes, ball:[P.ball.x, P.ball.z], air:a }); }
+  if (counts()) { const a = { d:dir, c:club.i, p:power, e:err, b:bend, h:high, s:sd, x:P.ball.x, z:P.ball.z }; store.set(AIR, { id:R.id, i:R.i, n:P.strokes, ...a }); if (!P.strokes && !P.scores.length) save(true); if (R.net) tellMe(a); if (R.league) L.note(R, { i:R.i, n:P.strokes, ball:[P.ball.x, P.ball.z], air:a }); }
   startShot(); st = G.launch({ ...P.ball, dir, club, power, err, curve:bend, height:high, len:P.cpu ? G.RIVALS[P.rival || 0].len : 1, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.drive = surf === 'tee' && hole.par > 3; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); cam.l0 = cam.l.clone(); cam.go = 0; S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
   if (!club.putter) feel('swing', Math.abs(err) < .07 ? 0 : err); st.off = surf === 'tee' && (Math.abs(err) < .1 ? .75 : .35); S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
   if (R.level && !P.cpu && !club.putter) {   // only good strokes get a badge. The meter shows the others: how far off the line, and which way
@@ -403,10 +405,10 @@ const hit = () => {
   $('hint').textContent = '';
 };
 // A shot counts from the moment the ball is hit. What decides it is saved then, chance (die) and all, so if the page goes away the same shot goes on.
-const AIR = 'golf-air', counts = () => !R.net && !P.cpu && R.players.length === 1; let die = Math.random, given = null;   // given: a shot the server knew about
+const AIR = 'golf-air', counts = () => !P.cpu && R.players.length === 1; let die = Math.random, given = null;   // given: a shot the server knew about
 const goOn = () => {
   const a = given || store.get(AIR); given = null; if (!P || phase !== 'aim' || !counts() || !a || a.id !== R.id || a.i !== R.i || a.n !== P.strokes || !G.CLUBS[a.c]) return;
-  P.ball = { x:a.x, z:a.z }; dir = a.d; bend = a.b; high = a.h; useClub(a.c); Go.place(a.x, a.z, dir, hole); setPeg(); S.aim.visible = S.pline.visible = S.showGrid = false; sw = { power:a.p, ...tempo(a.p), err:a.e, seed:a.s }; grow = 0; meterSet(a.p); phase = 'down'; t = 0; toast('Your last shot goes on', 0, 2000);
+  P.ball = { x:a.x, z:a.z }; surf = hole.surf(a.x, a.z); dir = a.d; bend = a.b; high = a.h; useClub(a.c); Go.place(a.x, a.z, dir, hole); setPeg(); S.aim.visible = S.pline.visible = S.showGrid = false; sw = { power:a.p, ...tempo(a.p), err:a.e, seed:a.s }; grow = 0; meterSet(a.p); phase = 'down'; t = 0; toast('Your last shot goes on', 0, 2000);
 };
 let thru = 0;
 const feel = (kind, amt) => { Go.react(kind, thru, amt); shot.look.re.push({ kind, at:st.t, amt }); };   // the golfer shows what they think of it, and again in the replay
@@ -719,7 +721,8 @@ let off = false;                    // the line is down, and the player knows
 N.heard = m => {
   if (off) { off = false; toast('Connected again'); ask(true); }   // the server restarts when there is a new version
   if (m.t === 'all' && !m.started) return room(m);
-  if (m.t === 'all') { const me = m.players.find(p => p.id === m.you), b = brought; brought = null; if (!R && b?.code === m.code && b.scores.length > me.scores.length) { Object.assign(me, { scores:b.scores, strokes:0, ball:null }); m.log = b.log; netStart(m); return tellMe(); }   // the server had not heard the last score before the update
+  if (m.t === 'all') { const me = m.players.find(p => p.id === m.you), b = brought; brought = null; if (!R && b?.code === m.code && b.scores.length > me.scores.length) { Object.assign(me, { scores:b.scores, strokes:0, ball:null }); m.log = b.log; m.air = null; netStart(m); return tellMe(); }
+    if (!R) { const l = store.get(LAST); if (l?.code === m.code && l.id === me.id && later(l, { ...me, air:m.air }) > 0) { Object.assign(me, { scores:l.scores, strokes:l.strokes, ball:l.ball }); m.log = l.log; m.air = l.air; netStart(m); return void tellMe(l.air); } }   // strokes the server has not heard of   // the server had not heard the last score before the update
     const mine = R?.net?.code === m.code && R.players[0], at = mine && (mine.holed ? 0 : mine.strokes); if (!mine || me.scores.length > mine.scores.length || me.scores.length === mine.scores.length && me.strokes > at) return netStart(m);
     for (const p of m.players) { const f = R.field.find(q => q.rival === FRIEND + p.id); if (f) friend(f, p); } for (const f of R.field) if (!f.net) (m.cpu[f.rival] || []).forEach((s, i) => { if (s != null) f.scores[i] = s; });
     if (mine.scores.length > me.scores.length || at > me.strokes) tellMe(); for (const q of R.net.sums) if (m.cpu[q.rival]?.[q.i] == null) N.send(q); redraw(); }
