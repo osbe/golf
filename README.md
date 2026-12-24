@@ -82,7 +82,7 @@ A gallery follows the tournament from behind ropes by the tee, along the fairway
 
 ![The gallery opens a lane for a shot to the green](docs/gallery.jpg)
 
-**Multiplayer.** Up to seven people can play over the internet. Under Multiplayer, one player picks New online game, course and length, and gets a code and a link for the others, and presses Start when everyone is in the waiting room. Everyone plays the same holes at the same time, with the same pins and wind, and waits for the others at the card after each hole. The fewest strokes win, and computer players can take the empty places. Match play, skins and playoffs are not played online, so a tie for first is shared.
+**Multiplayer.** Up to seven people can play over the internet. Under Multiplayer, one player picks New online game, course and length, and gets a code and a link for the others, and presses Start when everyone is in the waiting room. Everyone plays the same holes at the same time, with the same pins and wind, and waits for the others at the card after each hole. The fewest strokes win, and computer players can take the empty places. While you wait, press Watch on the card: you see the shots your friends have hit on the hole, and then the rest as they come. Match play, skins and playoffs are not played online, so a tie for first is shared.
 
 If you lose the connection, keep playing: your scores are sent when it is back. Close the page, and you can go back in from the list under Multiplayer. The others don't wait for a player who is away, and can play on after 45 seconds without one who is slow. Online games only show when the game comes from the multiplayer server, so not in the Claude artifact. There, Multiplayer goes straight to playing on one device.
 
@@ -164,10 +164,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=52`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=53`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=52/?v=53/' index.html
+sed -i 's/?v=53/?v=54/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -187,6 +187,12 @@ node test/sim.js 3 3
 ```
 
 This prints the club distances and plays every hole three times with the computer player, at Nicklastorp, Trummenäs and Carlskrona. "bad 0" on the last line means that every tee and bunker is where it should be.
+
+```bash
+node test/shot.js
+```
+
+This packs shots the way they are sent to friends, and checks that they arrive intact.
 
 ```bash
 node test/net.js
