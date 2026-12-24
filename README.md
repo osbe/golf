@@ -5,7 +5,7 @@ A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. On
 - **Nicklastorp**: a model of the real course of Nicklastorp Golfklubb in Karlskrona, Sweden. Par 71, with white, yellow, blue, red and orange tees.
 - **Trummenäs**: a model of the real course of Trummenäs Golfklubb by the sea east of Karlskrona. Par 72, with the same five tees.
 - **Carlskrona**: a model of the real course of Carlskrona Golfklubb on the island of Almö, west of Karlskrona. Par 70, with the same five tees. Holes 15 and 16 are played along the sea.
-- **Sölvesborg**: a model of the real course of Sölvesborgs Golfklubb, flat, between pines and the sea. Par 72.
+- **Sölvesborg**: a model of the real course of Sölvesborgs Golfklubb, flat, between pines and the sea. Its 14th is the hole by the sea from 2022, traced from the aerial photo, as OpenStreetMap still has the old one, now the club's bonus hole. Par 72.
 - **Ronneby**: a model of the real course of Ronneby Golfklubb, by the river. Par 70.
 - **Karlshamn, Gamla** and **Karlshamn, Nya**: models of the two real courses of Karlshamns Golfklubb. Both par 72.
 - **Olofström**: a model of the real course of Boa Golfklubb. Par 71.
@@ -193,10 +193,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=63`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=64`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=63/?v=64/' index.html
+sed -i 's/?v=64/?v=65/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.

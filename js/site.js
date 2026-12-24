@@ -60,6 +60,10 @@ G.SiteHole = class extends G.Hole {
   }
   plant() { for (const t of this.trees) t.y = this.hAt(t.x, t.z) - .15; for (const t of this.far) t.y = this.land0(t.x, t.z) - .4; }
   treesAt(x, z) { return this.cells.get(Math.floor(x / 10) * 4096 + Math.floor(z / 10)) || []; }
+  shoreAt(x, z) {                   // is this the sea? For the land far away, so it is asked in the site's own metres
+    const D = this.D, g = D.ground, p = this.world(x, z), X = clamp(p[0], g.x + 1, g.x + (g.nx - 1) * g.step - 1), Y = clamp(p[1], g.y - (g.ny - 1) * g.step + 1, g.y - 1); if (!D.shore) return elev(D, X, Y) < 0; let c = false;
+    for (const s of D.shore) { let q = false; for (const f of s) for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if (f[i + 1] > Y !== f[j + 1] > Y && X < (f[j] - f[i]) * (Y - f[i + 1]) / (f[j + 1] - f[i + 1]) + f[i]) q = !q; c ||= q; } return c;
+  }
   land0(x, z) { return elev(this.D, ...this.world(x, z)) - this.base; }
   line() { const w = this.way.slice(0, -1); return [...w, this.pin ? [this.pin.x, this.pin.z] : this.way.at(-1)]; }
   cuts() { const D = this.D, mid = f => { let x = 0, y = 0; for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; } return [x * 2 / f.length, y * 2 / f.length]; };
