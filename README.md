@@ -72,7 +72,7 @@ You can also tap three times instead of holding: start, power, snap.
 
 Any player can be a person or one of the computer's six players. Play 18 holes, either nine, or a single hole.
 
-**Start menu.** The tiles show what is chosen for the round. Tap one to change it. Controls and settings, such as yards or metres and sound, have their own page.
+**Start menu.** Choose Single player or Multiplayer, who plays, the course, and then the level, length, tees and light of the round. Each choice is remembered, and Back, or the browser's own Back button, takes you one page back. Play again starts a new round with the same choices as the last one. Controls and settings, such as yards or metres and sound, have their own page.
 
 **Games.** Strokes counts every shot. In **match play**, for two, each hole is won, lost or halved, and the match ends when the lead is larger than the holes left, for example 3 & 2. In **skins**, for two to four, you take a hole's skin by winning it outright, and a tied hole carries its skin over to the next. In both, a player who can no longer win or halve a hole picks up. Unfinished holes don't count in the statistics, but your matches and skins do.
 
@@ -82,9 +82,9 @@ A gallery follows the tournament from behind ropes by the tee, along the fairway
 
 ![The gallery opens a lane for a shot to the green](docs/gallery.jpg)
 
-**Multiplayer.** Up to seven people can play over the internet. Under Multiplayer, one player creates a game and gets a code and a link for the others, and presses Start when everyone is in the waiting room. Course, level, length and tees are the ones chosen in the clubhouse. Everyone plays the same holes at the same time, with the same pins and wind, and waits for the others at the card after each hole. The fewest strokes win, and computer players can take the empty places. Match play, skins and playoffs are not played online, so a tie for first is shared.
+**Multiplayer.** Up to seven people can play over the internet. Under Multiplayer, one player picks New online game, course and length, and gets a code and a link for the others, and presses Start when everyone is in the waiting room. Everyone plays the same holes at the same time, with the same pins and wind, and waits for the others at the card after each hole. The fewest strokes win, and computer players can take the empty places. Match play, skins and playoffs are not played online, so a tie for first is shared.
 
-If you lose the connection, keep playing: your scores are sent when it is back. Close the page, and you can go back in from the list under Multiplayer. The others don't wait for a player who is away, and can play on after 45 seconds without one who is slow. The button only shows when the game comes from the multiplayer server, so not in the Claude artifact.
+If you lose the connection, keep playing: your scores are sent when it is back. Close the page, and you can go back in from the list under Multiplayer. The others don't wait for a player who is away, and can play on after 45 seconds without one who is slow. Online games only show when the game comes from the multiplayer server, so not in the Claude artifact. There, Multiplayer goes straight to playing on one device.
 
 **Computer players.** They choose their own shots, make their own mistakes, and are about equally good over a round. The level you pick decides how steady they all are.
 
@@ -164,10 +164,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=51`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=52`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=51/?v=52/' index.html
+sed -i 's/?v=52/?v=53/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
