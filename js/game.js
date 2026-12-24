@@ -170,7 +170,7 @@ const turn = () => {
   P = nextUp(left);
   surf = hole.surf(P.ball.x, P.ball.z); const s = G.suggest(hole, P.ball); dir = dir0 = s.dir; club = s.club; bend = high = 0; more(false); nudge(false); phase = 'aim'; t = 0; fresh(); sw = null; acc = 0; held = false;
   body.className = P.cpu ? 'wait' : ''; Go.dress(P.kit); Go.fresh(P.kit); S.path = []; S.focus = null; S.ball.visible = true; useClub(club.i); S.growTufts(P.ball.x, P.ball.z, dir);
-  S.showGrid = !P.cpu && (surf === 'green' || club.touch); $('bGrid').setAttribute('aria-pressed', S.showGrid); mark(0); meterSet(null); behind(); snap(); G.crowd.lane(P.ball.x, P.ball.z, dir); save();
+  S.showGrid = !P.cpu && (surf === 'green' || club.touch); $('bGrid').setAttribute('aria-pressed', S.showGrid); mark(0); meterSet(null); behind(); snap(); G.crowd.lane(P.ball.x, P.ball.z, dir, club.putter ? 0 : 1); save();
   $('bAgain').hidden = !shot || P.cpu; $('bTv').hidden = true;
   $('hint').textContent = P.cpu ? '' : done(P) || P.strokes > 1 ? '' : club.putter ? '' : (phone.matches ? 'Hold Swing' : 'Hold Swing or Space') + ', let go for power' + (R.level ? ', tap at the yellow line' : '') + (phone.matches ? '. Drag to aim' : '');
   if (club.chip && !P.cpu) $('hint').textContent = 'Chip: it lands early and rolls the rest';

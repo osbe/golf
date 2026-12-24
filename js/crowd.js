@@ -114,7 +114,7 @@ C.near = (x, z, d = 70) => { let n = 0; for (const p of spots) if (Math.hypot(p[
 C.react = (kind, v, x, z) => {       // 'clap', 'cheer' or 'oh' from those who can see it. Returns how loud it is, 0 to 1
   if (!C.on) return 0; const n = C.near(x, z); if (!n) return 0; U.uHear.value.set(x, z, 110, 1); act.clap = act.cheer = act.oh = 0; goal.clap = kind === 'oh' ? 0 : v; goal.cheer = kind === 'cheer' ? v : 0; goal.oh = kind === 'oh' ? v : 0;
   const loud = Math.min(1, .25 + n / 110) * v; G.audio.play(kind === 'clap' ? 'claps' : kind, loud); return loud; };
-C.lane = (x, z, dir) => { U.uLane.value.set(x, z, Math.sin(dir), -Math.cos(dir)); U.uGive.value = 1; };   // set once, as the view cuts to the next shot. After that nobody moves, whatever the player aims at
+C.lane = (x, z, dir, open = 1) => { U.uLane.value.set(x, z, Math.sin(dir), -Math.cos(dir)); U.uGive.value = open; };   // open 0: they stay behind the ropes, as for a putt. Set once, as the view cuts to the next shot. After that nobody moves, whatever the player aims at
 C.frame = (dt, cam, ball) => {
   if (!C.on) return; const see = U.uSee.value; if (first || see.distanceTo(ball) > 400) see.copy(ball); first = false; see.lerp(ball, Math.min(1, dt * 5));
   for (const k in act) { if (goal[k] > act[k]) act[k] = Math.min(goal[k], act[k] + dt * 2.6); else { goal[k] = 0; act[k] = Math.max(0, act[k] - dt * (k === 'clap' ? .24 : k === 'cheer' ? .36 : .5)); } } U.uAct.value.set(act.clap, act.cheer, act.oh);
