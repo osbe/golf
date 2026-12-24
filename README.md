@@ -82,6 +82,8 @@ Any player can be a person or one of the computer's six players. Play 18 holes, 
 
 **Tournament.** One to four people against all six computer players, over one, two or four rounds of 18 holes. They play the same holes as you, with the same pins, wind and rules, while you play yours, so you never wait for their shots. The leaderboard follows along, and the Card button shows all of it. A tie for first goes to a sudden-death playoff on the 18th. You can stop at any time and resume later.
 
+**Blekinge Tour.** A four-round tournament on each of the eight courses, from Sölvesborg in the west to Trummenäs in the east: 32 rounds in all, for one to four people and the six computer players. Each tournament gives points: 100, 70, 50, 40, 32, 26, 20, 15, 10 and 5 for the first ten places, and tied places share theirs. The most points after the last course wins, and level on points the lowest total does. Between the tournaments the start menu shows what is next and how you stand. One tour can go on at a time, with the same players, level and tees all the way. If you end it early, its finished tournaments stay in your statistics.
+
 A gallery follows the tournament from behind ropes by the tee, along the fairway and round the green, and it grows towards the last hole. They clap for good shots, cheer when a birdie drops and groan when a short putt stays out. If your ball ends up among them, they step aside.
 
 ![The gallery opens a lane for a shot to the green](docs/gallery.jpg)
@@ -185,10 +187,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=60`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=61`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=60/?v=61/' index.html
+sed -i 's/?v=61/?v=62/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -216,6 +218,12 @@ node test/shot.js
 ```
 
 This packs shots the way they are sent to friends, and checks that they arrive intact.
+
+```bash
+node test/tour.js
+```
+
+This checks the points and the order of a Blekinge Tour.
 
 ```bash
 node test/net.js
