@@ -25,7 +25,7 @@ B.connect = async () => { try { const [db, user] = await Promise.all([window.cla
 // ---- Rounds ----
 const put = (r, soon) => { all[r.id] = r; write(KEY, all); dirty.add(r.id); if (col) { if (soon) flush(); else wait ||= setTimeout(flush, 5000); } };
 B.id = () => now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
-B.save = R => { if (R.net) return; R.id ||= B.id(); if (all[R.id]?.done || !R.players.some(p => p.strokes || p.scores.length)) return; put({ id:R.id, at:now(), open:clean(R) }); };
+B.save = (R, hit) => { if (R.net) return; R.id ||= B.id(); if (all[R.id]?.done || !R.players.some(p => p.strokes || p.scores.length) && !hit) return; put({ id:R.id, at:now(), open:clean(R) }); };
 B.finish = R => { R.id ||= B.id(); put({ id:R.id, at:now(), done:1, course:R.course || 0, tee:R.tee, level:R.level, mode:R.mode || 0, won:[...(R.won || [])], holes:R.holes.slice(0, R.n), players:R.players.filter(p => !p.extra).map(p => ({ id:p.id, name:p.name, cpu:!!p.cpu, scores:p.scores.slice(0, R.n), log:clean((p.log || []).slice(0, R.n)) })),
   ...(R.mode === 3 ? { ...(R.tour ? { tour:clean(R.tour) } : {}), ...(R.league ? { league:clean(R.league) } : {}), n:R.n, i:R.n, champ:R.champ, po:clean(R.po || []), ...(R.net ? { net:R.net.fill ? 2 : 1 } : {}), field:R.field.map(f => ({ name:f.name, rival:f.rival, ...(f.net ? { net:1 } : {}), scores:[...f.scores] })) } : {}) }, 1); };
 B.remove = id => put({ id, at:now(), gone:1 }, 1);

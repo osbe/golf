@@ -92,9 +92,9 @@ A gallery follows the tournament from behind ropes by the tee, along the fairway
 
 **Monthly tour.** For friends who play at different times. Under Multiplayer, one person picks New monthly tour, the level, the tees and one or four rounds on each course, and shares the code or the link. Up to 30 people can be in it, and join at any time. Everyone plays the eight courses alone, in any order, with the same pins, wind and computer players, and only the results are shared, after every hole. Each course gives points, as in the Blekinge Tour, to everyone who has finished it, so they can change when more people do. The most points when the month ends wins. A new tour begins by itself at midnight on the 1st, Swedish time, and the earlier months stay in a list.
 
-The first try at a round counts: it can be stopped and resumed, but not played again. It can also be played without a connection, once the tour has been opened that month, and the result is sent later. Results from the month before are taken for three days. Each browser tells its own scores, and the server can't check them, so play with people you trust. There are no accounts: your place in the tour belongs to the browser you joined from. A tour nobody opens for 100 days is deleted.
+The first try at a round counts: it can be stopped and resumed, but not played again. It can also be played without a connection, once the tour has been opened that month, and the result is sent later. Results from the month before are taken for three days. The server hears of every stroke as the ball is hit, so deleting the round changes nothing: it goes on from the same stroke, or with the same shot. But each browser tells its own scores, and the server can't check that they are true, so play with people you trust. There are no accounts: your place in the tour belongs to the browser you joined from. A tour nobody opens for 100 days is deleted.
 
-If you lose the connection in an online game, keep playing: your scores are sent when it is back. Close the page, and you can go back in from the list under Multiplayer. The others don't wait for a player who is away, and can play on after 45 seconds without one who is slow. Online games only show when the game comes from the multiplayer server, so not in the Claude artifact. There, Multiplayer goes straight to playing on one device.
+If you lose the connection in an online game, keep playing: your scores are sent when it is back. A shot counts from the moment the ball is hit, so closing the page doesn't take it back. Close the page, and you can go back in from the list under Multiplayer. The others don't wait for a player who is away, and can play on after 45 seconds without one who is slow. Online games only show when the game comes from the multiplayer server, so not in the Claude artifact. There, Multiplayer goes straight to playing on one device.
 
 **Computer players.** They choose their own shots, make their own mistakes, and are about equally good over a round. The level you pick decides how steady they all are.
 
@@ -111,7 +111,7 @@ If you lose the connection in an online game, keep playing: your scores are sent
 
 **Replay.** The Replay button, or P, shows the last shot again: the swing from the side, the ball flying off, and where it came down. Great shots, such as one holed from off the green or stopped by the flag, are replayed by themselves. Tap to skip. You can turn these off under Controls and settings.
 
-**Rounds and statistics** in the menu keeps every round. Unfinished rounds stay there until you resume or delete them, right down to the shot you were on, so you can have several going. Finished ones have their scorecard, and add to your best scores, average, fairways hit, greens in regulation, putts, longest drive, and the count of birdies, pars and so on. Choose the player, course and level to look at. Players are told apart by name, and the computer's rounds don't count. A fairway counts when your first shot on a par 4 or 5 ends on the fairway or green, and a green in regulation when you are on it with two strokes left for par.
+**Rounds and statistics** in the menu keeps every round. Unfinished rounds stay there until you resume or delete them, right down to the shot you were on, so you can have several going. When you play alone, against the field or online, a shot counts from the moment the ball is hit: if the page closes while it is in the air, the same shot goes on when you resume. Finished ones have their scorecard, and add to your best scores, average, fairways hit, greens in regulation, putts, longest drive, and the count of birdies, pars and so on. Choose the player, course and level to look at. Players are told apart by name, and the computer's rounds don't count. A fairway counts when your first shot on a par 4 or 5 ends on the fairway or green, and a green in regulation when you are on it with two strokes left for par.
 
 Rounds are saved in your browser. When the game runs as a Claude artifact, they are also saved privately to your account there, so they follow you to your other devices.
 
@@ -193,10 +193,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=62`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=63`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=62/?v=63/' index.html
+sed -i 's/?v=63/?v=64/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.

@@ -41,7 +41,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
   // ---- Telling the players ----
   const tell = (p, m) => { const s = sockets.get(p); if (s?.readyState !== 1) return; if (s.bufferedAmount > max.full) return s.terminate(); if (m.t === 'shot' && s.bufferedAmount > max.slow) return; s.send(JSON.stringify(m)); };
   const seen = p => ({ id:p.id, name:p.name, on:p.on, scores:p.scores, strokes:p.strokes, ball:p.ball });
-  const everyone = g => { for (const p of g.players) tell(p, { t:'all', code:g.code, cfg:g.cfg, seed:g.seed, started:g.started, you:p.id, log:p.log, cpu:g.cpu, players:g.players.map(seen) }); };
+  const everyone = g => { for (const p of g.players) tell(p, { t:'all', code:g.code, cfg:g.cfg, seed:g.seed, started:g.started, you:p.id, log:p.log, air:p.air || null, cpu:g.cpu, players:g.players.map(seen) }); };
   const others = (g, me, m) => { for (const p of g.players) if (p !== me) tell(p, m); };
   const join = (g, name) => {
     let n = cleanName(name), k = 2; const base = n; while (g.players.some(p => p.name.toLowerCase() === n.toLowerCase())) n = base.slice(0, 12) + ' ' + k++;
@@ -110,6 +110,8 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     else if (m.t === 'me' && g.started) {
       const n = g.cfg.holes.length; if (!Array.isArray(m.scores) || m.scores.length > n || !m.scores.every(s => isInt(s, 1, 30)) || !isInt(m.strokes, 0, 30)) return;
       if (m.scores.length < p.scores.length || m.scores.length === p.scores.length && m.strokes < p.strokes) return tell(p, { t:'old' });   // an older copy of the round: what is here counts
+      const k = p.scores.length, air = monthly.cleanAir(m.air); if (p.scores.some((s, i) => s !== m.scores[i]) || m.scores.length > k && m.scores[k] < p.strokes + (p.air ? 1 : 0)) return tell(p, { t:'old' });   // what is played stands, and a score is never lower than the strokes we know of
+      p.air = air || (m.scores.length === k && m.strokes === p.strokes ? p.air : null);   // air: a shot that is on its way, from the moment the ball is hit. Only the player gets it back
       p.scores = m.scores; p.strokes = m.strokes; p.ball = Array.isArray(m.ball) && m.ball.length === 2 && m.ball.every(v => isNum(v, 5000)) ? m.ball : null; p.log = Array.isArray(m.log) ? m.log.slice(0, n).map(cleanLog) : p.log;
       touch(g); others(g, p, { t:'p', p:seen(p) });
     } else if (m.t === 'shot' && g.started && isInt(m.i, 0, g.cfg.holes.length - 1) && typeof m.d === 'string' && m.d && m.d.length <= 14000) {   // a finished shot, for friends who watch. Passed on, never saved
