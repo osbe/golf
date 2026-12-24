@@ -152,6 +152,10 @@ def ground():
     return h
 gr=ground();FLOOR=globals().get('FLOOR')   # low land with no height lines: the fit must not sink below this
 if FLOOR is not None:gr=FLOOR+.6*np.logaddexp(0,(gr-FLOOR)/.6)
+for q in S['green'] if globals().get('RAISE') else []:   # built-up greens
+    q=Polygon(q).buffer(3);x0,y0,x1,y1=q.buffer(20).bounds
+    for r in range(max(0,int(rw(y1))),min(nr,int(rw(y0))+2)):
+        for c in range(max(0,int(col(x0))),min(nc,int(col(x1))+2)):t=max(0,1-q.distance(Point(c*5-HX+2.5,HY-2.5-r*5))/18);gr[r,c]+=RAISE*t*t*(3-2*t)
 np.save('ground.npy',gr);print('ground',gr.min(),gr.max());Eo=gr[::3,::3]
 # ---- trees: tops in the canopy map ----
 pb=prep(unary_union([Polygon(p).buffer(0) for k in S for p in S[k]]).buffer(3.5));R_=np.random.default_rng(3)

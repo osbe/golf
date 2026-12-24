@@ -115,6 +115,6 @@ G.SiteHole = class extends G.Hole {
 G.COURSES = [
   // Saved rounds know their course by its place in this list, so a course that is taken out leaves its name and pars here.
   { name:'Eighteen Islands', gone:true, holes:[4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5].map(par => ({ par })) },
-  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5], ['Carlskrona', G.CARLSKRONA, 14], ['Sölvesborg', G.SOLVESBORG, 17], ['Ronneby', G.RONNEBY, 17], ['Karlshamn, Gamla', G.KARLSHAMN_GAMLA, 15], ['Karlshamn, Nya', G.KARLSHAMN_NYA, 5], ['Olofström', G.OLOFSTROM, 15]].map(([name, site, menu]) => ({ name, holes:site.holes, menu, make:(n, s, tee, wait) => new G.SiteHole(n, s, { tee, site, name, wait }) })),
+  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5], ['Carlskrona', G.CARLSKRONA, 14], ['Sölvesborg', G.SOLVESBORG, 17], ['Ronneby', G.RONNEBY, 17], ['Karlshamn, Gamla', G.KARLSHAMN_GAMLA, 15], ['Karlshamn, Nya', G.KARLSHAMN_NYA, 5], ['Olofström', G.OLOFSTROM, 15], ['Möre', G.MORE, 17]].map(([name, site, menu]) => ({ name, holes:site.holes, menu, make:(n, s, tee, wait) => new G.SiteHole(n, s, { tee, site, name, wait }) })),
 ];
 }
