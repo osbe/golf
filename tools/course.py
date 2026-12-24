@@ -41,7 +41,7 @@ def chaikin(p,k=2):
     for _ in range(k): p=[q for a,b in zip(p,p[1:]+p[:1]) for q in((a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25),(a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75))]
     return p
 inn=lambda p,m=0:any(abs(x)<HX+m and abs(y)<HY+m for x,y in p)
-S={k:[] for k in('fairway','green','tee','bunker','pond')};DI=[];PATH=[];hl={}
+S={k:[] for k in('fairway','green','tee','bunker','pond')};DI=[list(map(tuple,p)) for p in globals().get('DITCHES',[])];PATH=[];hl={}
 for w in W:
     t=w['tags'];k={'water_hazard':'pond','lateral_water_hazard':'pond'}.get(t.get('golf'),t.get('golf'));p=w['p']
     if len(p)<2 or not inn(p):continue
@@ -88,16 +88,16 @@ for l in DI:
     l=LineString(l).difference(wet);d2+=[list(q.simplify(.4).coords) for q in getattr(l,'geoms',[l]) if q.length>6]
 DI=d2
 S['tee']=[list(Polygon(p).buffer(2).simplify(.3).exterior.coords)[:-1] if Polygon(p).area<globals().get('SMALL',0) else p for p in S['tee']]
-# ---- the sea, where it comes into play ----
+# ---- the sea or a river, where it comes into play ----
 SHORE=[]
 if os.path.exists(C+'/sea.json'):
     dry=unary_union([Polygon(p).buffer(2) for k in('green','tee','fairway','bunker') for p in S[k]])
     for q in json.load(open(C+'/sea.json')):
         q=Polygon(q[0],q[1:]).buffer(0).difference(dry);SHORE+=[g for g in getattr(q,'geoms',[q]) if g.area>500]
     S['pond']=[p for p in S['pond'] if not any(g.intersection(Polygon(p).buffer(0)).area>.3*Polygon(p).area for g in SHORE)]
-nosea=unary_union(SHORE).buffer(30) if SHORE else Polygon()
+RIVER=globals().get('RIVER');nosea=unary_union(SHORE).buffer(30) if SHORE and RIVER is None else Polygon()   # RIVER: sea.json is a river, and its height
 # ---- holes and tees at the card's lengths ----
-ring=next(w['p'] for w in W if w['id']==RING);teeU=unary_union([Polygon(p).buffer(0) for p in S['tee']]);H=[];PAD=[];line={}
+ring=unary_union([LineString(w['p']) for w in W if w['id'] in ([RING] if isinstance(RING,str) else RING)]);teeU=unary_union([Polygon(p).buffer(0) for p in S['tee']]);H=[];PAD=[];line={};OOBGAP=globals().get('OOBGAP',0)   # OOBGAP: leaves out the boundary where it is this close to the line of play, as beside a tee
 for row in CARD.split('|'):
     v=list(map(int,row.split()));n=v[0];G=gr_of[n];p=[hl[n][0]]+(VIA.get(n) or [q for q in hl[n][1:-1] if math.dist(q,cen(G))>45])+[cen(G)];rl=line[n]=LineString(p);tees={};off=[]
     d=[p[0][i]-p[1][i] for i in(0,1)];m=math.hypot(*d);ext=LineString(p[::-1]+[(p[0][0]+d[0]/m*90,p[0][1]+d[1]/m*90)])
@@ -110,8 +110,8 @@ for row in CARD.split('|'):
             PAD.append((q.x,q.y))
         tees[k]=[round(q.x,1),round(q.y,1),L]
     print(n,'line',round(rl.length),'card',v[5],'tee moved m',off)
-    near=LineString(ring).intersection(rl.buffer(150)).difference(nosea);near=near if near.geom_type!='LineString' else type('G',(),{'geoms':[near]});from shapely.ops import linemerge
-    parts=[q for q in near.geoms if q.geom_type=='LineString'];mg=linemerge(parts) if parts else None;parts=list(getattr(mg,'geoms',[mg])) if mg else []
+    near=(ring if n in globals().get('OOBHOLES',range(99)) else LineString()).intersection(rl.buffer(150)).difference(nosea).difference(rl.buffer(OOBGAP) if OOBGAP else Polygon());near=near if near.geom_type!='LineString' else type('G',(),{'geoms':[near]});from shapely.ops import linemerge
+    parts=[q for q in near.geoms if q.geom_type=='LineString' and not q.is_empty];mg=linemerge(parts) if parts else None;parts=list(getattr(mg,'geoms',[mg])) if mg else []
     ob=[list(q.simplify(.8).coords) for q in parts if q.length>15]+[T(n,l) for a,l in OOB if a==n]
     for q in ob:
         if LineString(q).intersects(rl):print('   !! out of bounds crosses the line of play on',n)
@@ -144,7 +144,9 @@ def ground():
     print('ground minus contours, 5 50 95 %',np.percentile(A@h.ravel()-Z,[5,50,95]).round(2))
     if sp:print('guide heights, asked and got',[(s[0],v,round(float(g),1)) for s,v,g in zip(SPOT,V,Q@h.ravel())])
     return h
-gr=ground();np.save('ground.npy',gr);print('ground',gr.min(),gr.max());Eo=gr[::3,::3]
+gr=ground();FLOOR=globals().get('FLOOR')   # low land with no height lines: the fit must not sink below this
+if FLOOR is not None:gr=FLOOR+.6*np.logaddexp(0,(gr-FLOOR)/.6)
+np.save('ground.npy',gr);print('ground',gr.min(),gr.max());Eo=gr[::3,::3]
 # ---- trees: tops in the canopy map ----
 pb=prep(unary_union([Polygon(p).buffer(0) for k in S for p in S[k]]).buffer(3.5));R_=np.random.default_rng(3)
 sm=np.array(Image.fromarray(np.clip(chm*9,0,255).astype('u1')).filter(ImageFilter.GaussianBlur(1.2))).astype(float)/9+R_.random(chm.shape)*1.5;tk=np.zeros(sm.shape,bool);trees=[]
@@ -169,5 +171,6 @@ o=dict(holes=H,**{k:rd(S[k]) for k in S},ditch=rd(DI),rock=rd(ROCK),path=rd(PATH
 s=f'// {NAME}. Built by tools/course.py: do not edit by hand.\n// Metres east and north of {LA} N, {LO} E. Shapes are flat lists of x,y.\n// Map shapes (c) OpenStreetMap contributors, ODbL. Ground: height contours (c) Lantmateriet, CC BY 4.0, with detail from Copernicus DEM GLO-30. Trees: Meta/WRI canopy height map, CC BY 4.0.\nG.{VAR} = {{\n'
 for k,v in o.items():s+=f' {k}: [\n'+''.join('  '+json.dumps(x,separators=(',',':'))+',\n' for x in v)+' ],\n'
 shore=' shore: '+json.dumps([rd([list(r.coords)[:-1] for r in (q.exterior,*q.interiors)]) for q in SHORE],separators=(',',':'))+',' if SHORE else ''
-s+=f' sea: {str(bool(SEA.any())).lower()}, from: [{-HX}, {-HY}],{shore}\n ground: {{ x:{-HX+2.5}, y:{HY-2.5}, step:15, nx:{Eo.shape[1]}, ny:{Eo.shape[0]}, dm:"{b64((Eo*100).round().astype("<i2"))}" }},\n trees: "{b64(tr)}",\n}};\n'
+river=f' river: {RIVER},' if SHORE and RIVER is not None else ''
+s+=f' sea: {str(bool(SEA.any())).lower()}, from: [{-HX}, {-HY}],{shore}{river}\n ground: {{ x:{-HX+2.5}, y:{HY-2.5}, step:15, nx:{Eo.shape[1]}, ny:{Eo.shape[0]}, dm:"{b64((Eo*100).round().astype("<i2"))}" }},\n trees: "{b64(tr)}",\n}};\n'
 open(HERE+'/../js/'+OUT,'w').write(s);print(len(s)//1024,'KB',{k:len(v) for k,v in o.items()})
