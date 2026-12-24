@@ -6,7 +6,7 @@
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on three 18-hole courses: detailed models of Nicklastorp, Trummenäs and Carlskrona in Karlskrona, Sweden. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=51">
+<link rel="stylesheet" href="css/style.css?v=52">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -75,20 +75,51 @@
 </div>
 
 <main id="menu">
-  <form id="setup"><div>
-    <h1 id="courseName">Nicklastorp</h1>
-    <div class="seg" id="course" role="group" aria-label="Course"></div>
-    <div id="rows"></div>
-    </div><div>
-    <div id="opts" role="group" aria-label="The round"></div>
-    <fieldset id="p-mode" hidden aria-label="Game"><div class="seg" id="mode"></div><p id="modeNote"></p></fieldset>
-    <fieldset id="p-level" hidden aria-label="Level"><div class="seg" id="level"></div><p id="levelNote"></p></fieldset>
-    <fieldset id="p-round" hidden aria-label="Round"><div class="seg" id="round"></div><label id="pick" hidden>Hole <select id="oneHole"></select></label></fieldset>
-    <fieldset id="p-tee" hidden aria-label="Tees"><div class="seg" id="tee"></div></fieldset>
-    <fieldset id="p-sky" hidden aria-label="Light"><div class="seg" id="sky"></div><p id="skyNote"></p></fieldset>
-    <div class="go"><button type="submit" id="start" disabled>Loading the course…</button><button type="button" id="resume" hidden>Resume round<small id="resumeN"></small></button></div>
-    <div class="more"><button type="button" id="bNet" hidden>Multiplayer</button><button type="button" id="bBook">Rounds and statistics</button><button type="button" id="bHelp">Controls and settings</button></div>
-    </div>
+  <form id="setup" novalidate>
+    <header id="top"><button type="button" id="back" aria-label="Back" hidden>‹</button><h1 id="pageT" tabindex="-1">Blekinge Golf</h1><span id="stepN"></span></header>
+    <p id="netE" role="alert" hidden></p>
+    <label id="me" hidden>Your name<input id="meN" maxlength="14" autocomplete="nickname"></label>
+
+    <section data-page="home">
+      <div class="picks"><button type="button" id="resume" class="main" hidden><strong>Resume round</strong><span id="resumeN"></span></button><button type="button" id="bLast" hidden><strong>Play again</strong><span id="lastN"></span></button></div>
+      <div class="picks big"><button type="button" id="bSolo"><strong>Single player</strong><span>On your own or against the computer</span></button><button type="button" id="bMulti"><strong>Multiplayer</strong><span>With friends, here or online</span></button></div>
+      <div class="more"><button type="button" id="bBook">Rounds and statistics</button><button type="button" id="bHelp">Controls and settings</button></div>
+    </section>
+
+    <section data-page="solo" hidden>
+      <div class="picks" id="soloP"><button type="button"><strong>On your own</strong><span>Just you and the course</span></button><button type="button"><strong>Against the computer</strong><span>One to three opponents. You pick them</span></button><button type="button"><strong>Tournament</strong><span>Against all six, over one, two or four rounds</span></button></div>
+    </section>
+
+    <section data-page="foes" hidden><p class="note">Pick one, two or three.</p><div id="foe" class="picks two" role="group" aria-label="Opponents"></div><h3>Game</h3><div class="seg" id="foeMode" role="group" aria-label="Game"></div><p class="note" id="foeModeNote"></p></section>
+
+    <section data-page="here" hidden><div id="rows"></div><h3>Game</h3><div class="seg" id="mode" role="group" aria-label="Game"></div><p class="note" id="modeNote"></p></section>
+
+    <section data-page="multi" hidden>
+      <div class="picks"><button type="button" id="bHere"><strong>On this device</strong><span>Two to four players who take turns</span></button></div>
+      <div id="gNet" class="picks"><button type="button" id="bNet"><strong>New online game</strong><span>You get a code and a link for your friends</span></button><button type="button" id="bJoin"><strong>Join with a code</strong><span>A friend has started a game</span></button></div>
+      <div id="netMine"></div>
+    </section>
+
+    <section data-page="net" hidden><h3>Players</h3><div class="seg" id="netFill" role="group" aria-label="Players"></div><p class="note">Up to seven play the same holes at the same time, and wait for each other after each hole. The fewest strokes win. Computer players take the empty places if you want.</p></section>
+
+    <section data-page="join" hidden><label>Code<input id="netCode" maxlength="12" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false"></label></section>
+
+    <section data-page="course" hidden><div class="picks" id="course" role="group" aria-label="Course"></div></section>
+
+    <section data-page="round" hidden>
+      <p class="note" id="whoN"></p><div id="opts" role="group" aria-label="The round"></div>
+      <fieldset id="p-level" hidden aria-label="Level"><div class="seg" id="level"></div><p id="levelNote"></p></fieldset>
+      <fieldset id="p-round" hidden aria-label="Length"><div class="seg" id="round"></div><label id="pick" hidden>Hole <select id="oneHole"></select></label></fieldset>
+      <fieldset id="p-tee" hidden aria-label="Tees"><div class="seg" id="tee"></div></fieldset>
+      <fieldset id="p-sky" hidden aria-label="Light"><div class="seg" id="sky"></div><p id="skyNote"></p></fieldset>
+    </section>
+
+    <section data-page="room" hidden>
+      <p class="note">Friends join with this code or the link.</p><div id="roomTop"><strong id="roomCode"></strong><button type="button" id="roomCopy">Copy link</button></div><p class="note" id="roomWhat"></p>
+      <ul id="roomWho" aria-live="polite"></ul><button type="button" id="roomGo">Start</button><p class="note" id="roomWait">The host starts the game when everyone is here.</p><button type="button" id="roomLeave">Leave the game</button>
+    </section>
+
+    <div class="go" id="goBox" hidden><button type="submit" id="start">Next</button></div>
   </form>
 </main>
 
@@ -96,17 +127,6 @@
 <dialog id="book" aria-labelledby="bookT"><h2 id="bookT" tabindex="-1" autofocus>Rounds and statistics</h2><div id="bookB">
   <div id="bPick"><label>Player<select id="bWho"></select></label><label>Course<select id="bCourse"></select></label><label>Level<select id="bLevel"></select></label></div>
   <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div><button id="bookGo">Back to the clubhouse</button></dialog>
-<dialog id="net" aria-labelledby="netT"><h2 id="netT" tabindex="-1" autofocus>Multiplayer</h2><p id="netE" role="alert" hidden></p>
-  <div id="netHome">
-    <label>Your name<input id="netName" maxlength="14" autocomplete="nickname"></label>
-    <h3>New game</h3><p id="netWhat"></p><div class="seg" id="netFill" role="group" aria-label="Players"></div><button type="button" id="netNew">Create game</button>
-    <h3>Join a game</h3><form id="netForm"><input id="netCode" maxlength="12" placeholder="ABCD-EFGH" aria-label="Code" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="netJoin">Join</button></form>
-    <div id="netMine"></div><button type="button" id="netClose">Back to the clubhouse</button>
-  </div>
-  <div id="netRoom" hidden>
-    <p>Friends join with this code or the link.</p><div id="roomTop"><strong id="roomCode"></strong><button type="button" id="roomCopy">Copy link</button></div><p id="roomWhat"></p>
-    <ul id="roomWho" aria-live="polite"></ul><button type="button" id="roomGo">Start</button><p id="roomWait">The host starts the game when everyone is here.</p><button type="button" id="roomLeave">Leave the game</button>
-  </div></dialog>
 <dialog id="help" aria-labelledby="helpT"><h2 id="helpT" tabindex="-1" autofocus>Controls and settings</h2>
   <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="again"></div><div class="seg" id="qual"></div>
   <dl><dt>Swing</dt><dd>Hold Space or the Swing button. Let go at the power you want. Tap again as the marker crosses the snap line: early hooks, late slices. A short backswing comes down slowly and is easy to time. Swinging past full, into the red, adds up to 10% but comes down fast, and a bad snap costs more. The closer to the line, the straighter the ball. A miss costs more with a long club or from long grass than with a wedge from the fairway. A quick tap also works in place of holding: tap to start, tap for power, tap for snap. Putts have no snap.</dd>
@@ -123,22 +143,22 @@
 <p id="fail" hidden></p>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="js/util.js?v=51"></script>
-<script src="js/course.js?v=51"></script>
-<script src="js/rivals.js?v=51"></script>
-<script src="js/physics.js?v=51"></script>
-<script src="js/nicklastorp.js?v=51"></script>
-<script src="js/trummenas.js?v=51"></script>
-<script src="js/carlskrona.js?v=51"></script>
-<script src="js/site.js?v=51"></script>
-<script src="js/replay.js?v=51"></script>
-<script src="js/scene.js?v=51"></script>
-<script src="js/crowd.js?v=51"></script>
-<script src="js/golfer.js?v=51"></script>
-<script src="js/audio.js?v=51"></script>
-<script src="js/field.js?v=51"></script>
-<script src="js/book.js?v=51"></script>
-<script src="js/net.js?v=51"></script>
-<script src="js/game.js?v=51"></script>
+<script src="js/util.js?v=52"></script>
+<script src="js/course.js?v=52"></script>
+<script src="js/rivals.js?v=52"></script>
+<script src="js/physics.js?v=52"></script>
+<script src="js/nicklastorp.js?v=52"></script>
+<script src="js/trummenas.js?v=52"></script>
+<script src="js/carlskrona.js?v=52"></script>
+<script src="js/site.js?v=52"></script>
+<script src="js/replay.js?v=52"></script>
+<script src="js/scene.js?v=52"></script>
+<script src="js/crowd.js?v=52"></script>
+<script src="js/golfer.js?v=52"></script>
+<script src="js/audio.js?v=52"></script>
+<script src="js/field.js?v=52"></script>
+<script src="js/book.js?v=52"></script>
+<script src="js/net.js?v=52"></script>
+<script src="js/game.js?v=52"></script>
 </body>
 </html>
