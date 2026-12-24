@@ -1,0 +1,6 @@
+apiVersion: v2
+name: golf
+description: Blekinge Golf and its multiplayer server
+type: application
+version: 0.0.0       # set by the release
+appVersion: "0.0.0"

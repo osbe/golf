@@ -194,6 +194,12 @@ node test/net.js
 
 This plays a short game against the multiplayer server, and checks its limits.
 
+## Hosting
+
+Every push to `main` is tested and released by GitHub: an image, `ghcr.io/osbe/golf`, and a Helm chart, `oci://ghcr.io/osbe/charts/golf`, for ordinary computers and the Raspberry Pi. The version is 1, the number from `index.html` and the number of the build, such as 1.51.7. Flux can follow the chart and install new versions by itself. Games in progress are saved, and the players connect again after a few seconds.
+
+The chart in `helm/golf` runs the server without admin rights, with files it can only read except for the saved games, and without access to the rest of the network. It expects Traefik, and a certificate in the secret named in `values.yaml`. The limits per address only work if Traefik passes on the visitor's real address.
+
 ## Data credits
 
 - Map shapes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The shapes in `js/nicklastorp.js` are derived from it and stay under the ODbL.

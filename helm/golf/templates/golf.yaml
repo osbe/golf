@@ -1,0 +1,116 @@
+{{- define "golf.labels" -}}
+app.kubernetes.io/name: golf
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-games
+  labels: {{- include "golf.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: {{ .Values.storage.className }}
+  resources:
+    requests:
+      storage: {{ .Values.storage.size }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "golf.labels" . | nindent 4 }}
+spec:
+  replicas: 1                # games live in memory, so there can only be one
+  strategy:
+    type: Recreate           # the old one saves its games before the new one reads them
+  selector:
+    matchLabels: {{- include "golf.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "golf.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: golf
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: PORT, value: "8000" }
+            - { name: DATA, value: /data }
+            - { name: BASE, value: {{ .Values.path | quote }} }
+            - { name: ORIGIN, value: {{ printf "https://%s" .Values.host | quote }} }
+            - { name: PROXY, value: "1" }
+          ports:
+            - { name: http, containerPort: 8000 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: games, mountPath: /data }
+      volumes:
+        - name: games
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-games
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "golf.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "golf.labels" . | nindent 4 }}
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "golf.labels" . | nindent 4 }}
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [{{ .Values.host | quote }}]
+      secretName: {{ .Values.tlsSecret }}
+  rules:
+    - host: {{ .Values.host | quote }}
+      http:
+        paths:
+          - path: {{ .Values.path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}
+                port:
+                  name: http
+---
+# The server never calls out. If someone breaks in, they can't reach the other apps or the home network from here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "golf.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "golf.labels" . | nindent 6 }}
+  policyTypes: [Egress]
+  egress: []

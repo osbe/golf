@@ -1,0 +1,7 @@
+*
+!index.html
+!css
+!js
+!server
+server/node_modules
+server/data

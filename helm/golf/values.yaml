@@ -1,0 +1,12 @@
+image:
+  repository: ghcr.io/osbe/golf
+  tag: ""            # the chart's own version
+host: osbe.duckdns.org
+path: /golf
+tlsSecret: osbe-tls
+storage:
+  className: local-path   # on the Pi itself: a slow network disk would stop the server while it saves
+  size: 100Mi
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 256Mi }
