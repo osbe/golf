@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<!-- Every sound in the game, one by one. Open this file in a browser. -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Blekinge Golf sounds</title>
+<style>body{margin:0;padding:20px;background:#0d3a29;color:#fff;font:18px/1.4 sans-serif}h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:20px 0 8px}p{margin:0;color:#cfe0d2}div{display:flex;flex-wrap:wrap;gap:8px}button{min-height:44px;padding:6px 16px;border:0;border-radius:4px;background:#fbfaf4;color:#14201a;font:inherit}button:hover{background:#ffd23e}</style>
+<h1>Blekinge Golf sounds</h1><p id="note">Press a sound. The first press takes a few seconds, while they are made.</p><main></main>
+<script src="../js/util.js"></script><script src="../js/sound.js"></script><script src="../js/audio.js"></script>
+<script>G.audio.from = '../';</script>
+<script>
+const LIST = { People:[['A few hands', 'clap', .6], ['Playing partners', 'clap', 1.4], ['Small crowd claps', 'claps', .45], ['Big crowd claps', 'claps', .85], ['Small crowd cheers', 'cheer', .4], ['Big crowd cheers', 'cheer', .95], ['Near miss', 'oh', .8]],
+  Strokes:[['Driver', 'wood', 1], ['Iron', 'iron', .9], ['Chip', 'chip', .3], ['Putt, soft', 'putt', .15], ['Putt, hard', 'putt', .9], ['Bunker', 'sand', .7], ['Swing', 'whoosh', .9]],
+  Ball:[['In the cup', 'cup', 1], ['Flagstick', 'pin', 1], ['Fairway', 'bounce', .8], ['Rough', 'thud', .8], ['Path', 'knock', .8], ['Water', 'splash', 1], ['Leaves', 'leaves', 1], ['Tree trunk', 'trunk', 1]] };
+for (const k in LIST) { const h = document.createElement('h2'), d = document.createElement('div'); h.textContent = k; for (const [t, n, v] of LIST[k]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { G.audio.start(); const go = () => G.audio.ready() ? (document.getElementById('note').textContent = 'Press a sound. Each has a few versions, so press again to hear another.', G.audio.play(n, v)) : setTimeout(go, 100); go(); }; d.append(b); } document.querySelector('main').append(h, d); }
+</script></html>
