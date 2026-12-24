@@ -97,6 +97,8 @@ If you lose the connection, keep playing: your scores are sent when it is back. 
 
 **The golfer** never swings quite the same way twice, and each computer player has a style of their own: Bruno turns far and wide, Vera swings short and holds the finish. A pure shot is held and admired, a bad slice or hook throws them off balance, and a good putt gets a fist pump.
 
+**Scorecard.** Scores are marked as golfers do on paper: a circle for a birdie, two for an eagle, a filled one for a hole in one or an albatross, a square for a bogey and two for a double bogey or worse. The card also has the length from your tee and the stroke index of each hole.
+
 **Replay.** The Replay button, or P, shows the last shot again: the swing from the side, the ball flying off, and where it came down. Great shots, such as one holed from off the green or stopped by the flag, are replayed by themselves. Tap to skip. You can turn these off under Controls and settings.
 
 **Rounds and statistics** in the menu keeps every round. Unfinished rounds stay there until you resume or delete them, right down to the shot you were on, so you can have several going. Finished ones have their scorecard, and add to your best scores, average, fairways hit, greens in regulation, putts, longest drive, and the count of birdies, pars and so on. Choose the player, course and level to look at. Players are told apart by name, and the computer's rounds don't count. A fairway counts when your first shot on a par 4 or 5 ends on the fairway or green, and a green in regulation when you are on it with two strokes left for par.
@@ -164,10 +166,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=53`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=54`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=53/?v=54/' index.html
+sed -i 's/?v=54/?v=55/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
