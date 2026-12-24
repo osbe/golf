@@ -193,10 +193,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=64`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=65`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=64/?v=65/' index.html
+sed -i 's/?v=65/?v=66/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -224,6 +224,12 @@ node test/shot.js
 ```
 
 This packs shots the way they are sent to friends, and checks that they arrive intact.
+
+```bash
+node test/green.js
+```
+
+This checks that putts go as far as the meter says, and that long shots don't run away on the greens.
 
 ```bash
 node test/tour.js
