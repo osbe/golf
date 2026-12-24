@@ -12,18 +12,19 @@ const elev = (D, x, y) => {            // smooth surface through the elevation g
   return s / 100;
 };
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? clamp(((x - ax) * dx + (z - az) * dz) / l) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+const segQ = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? clamp(((x - ax) * dx + (z - az) * dz) / l) : 0, u = x - ax - dx * t, v = z - az - dz * t; return u * u + v * v; };   // squared, as these run millions of times for each hole: the root is taken once, at the end
 const box = p => { const b = { p, x0:1e9, x1:-1e9, z0:1e9, z1:-1e9 }; for (const [x, z] of p) { b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.z0 = Math.min(b.z0, z); b.z1 = Math.max(b.z1, z); } b.x = (b.x0 + b.x1) / 2; b.z = (b.z0 + b.z1) / 2; return b; };
 const inside = (b, x, z, m) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m;
 // Cut a shape to a box, so that a long shore costs no more than the part this hole can see.
 const clipTo = (p, R, m) => { for (const [k, s, v] of [[0, 1, R.x0 - m], [0, -1, -R.x1 - m], [1, 1, R.z0 - m], [1, -1, -R.z1 - m]]) p = p.flatMap((b, i) => { const a = p.at(i - 1), u = a[k] * s - v, w = b[k] * s - v, o = []; if (u >= 0 !== w >= 0) { const t = u / (u - w); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } if (w >= 0) o.push(b); return o; }); return p; };
 const waterD = (p, x, z) => { let d = polyD(p, x, z); if (p.isles) for (const i of p.isles) if (inside(i, x, z, 12)) d = Math.max(d, -polyD(i, x, z)); return d; };
 const polyD = (b, x, z) => {        // signed distance to a closed shape, negative inside
-  let d = 1e9, c = false; const p = b.p;
-  for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [ax, az] = p[i], [bx, bz] = p[j]; d = Math.min(d, segD(x, z, ax, az, bx, bz)); if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; }
-  return c ? -d : d;
+  let d = 1e18, c = false; const p = b.p;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], e = p[j], ax = a[0], az = a[1], bx = e[0], bz = e[1], q = segQ(x, z, ax, az, bx, bz); if (q < d) d = q; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; }
+  d = Math.sqrt(d); return c ? -d : d;
 };
 const nearest = (list, x, z, m = 14) => { let d = 99; for (const b of list) if (inside(b, x, z, m)) d = Math.min(d, polyD(b, x, z)); return d; };
-const lineD = (list, x, z, m = 5) => { let d = 99; for (const b of list) if (inside(b, x, z, m)) for (let i = 1; i < b.p.length; i++) d = Math.min(d, segD(x, z, ...b.p[i - 1], ...b.p[i]) - (b.w || 0)); return d; };
+const lineD = (list, x, z, m = 5) => { let d = 99; for (const b of list) if (inside(b, x, z, m)) { let q = 1e18; const p = b.p; for (let i = 1; i < p.length; i++) { const a = p[i - 1], e = p[i], k = segQ(x, z, a[0], a[1], e[0], e[1]); if (k < q) q = k; } d = Math.min(d, Math.sqrt(q) - (b.w || 0)); } return d; };
 const cross = (a, b, c, d) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
 
 G.SURF.path = { label:'Path', e:.58, grab:.08, mu:.35, roll:.95, drag:.04, pow:.95, spin:.9, var:.03 };
