@@ -1,4 +1,4 @@
-// Holes cut from one real, surveyed site (see nicklastorp.js, trummenas.js and carlskrona.js).
+// Holes cut from one real, surveyed site (the course files, such as nicklastorp.js).
 // Each hole turns the site so that play starts up the screen: x right, -z ahead of the tee.
 {
 const { clamp, lerp, smooth, noise } = G, i16 = s => new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
@@ -111,6 +111,6 @@ G.SiteHole = class extends G.Hole {
 G.COURSES = [
   // Saved rounds know their course by its place in this list, so a course that is taken out leaves its name and pars here.
   { name:'Eighteen Islands', gone:true, holes:[4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5].map(par => ({ par })) },
-  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5], ['Carlskrona', G.CARLSKRONA, 14], ['Sölvesborg', G.SOLVESBORG, 17], ['Ronneby', G.RONNEBY, 17], ['Karlshamn, Gamla', G.KARLSHAMN_GAMLA, 15], ['Karlshamn, Nya', G.KARLSHAMN_NYA, 5]].map(([name, site, menu]) => ({ name, holes:site.holes, menu, make:(n, s, tee, wait) => new G.SiteHole(n, s, { tee, site, name, wait }) })),
+  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5], ['Carlskrona', G.CARLSKRONA, 14], ['Sölvesborg', G.SOLVESBORG, 17], ['Ronneby', G.RONNEBY, 17], ['Karlshamn, Gamla', G.KARLSHAMN_GAMLA, 15], ['Karlshamn, Nya', G.KARLSHAMN_NYA, 5], ['Olofström', G.OLOFSTROM, 15]].map(([name, site, menu]) => ({ name, holes:site.holes, menu, make:(n, s, tee, wait) => new G.SiteHole(n, s, { tee, site, name, wait }) })),
 ];
 }

@@ -1,6 +1,6 @@
 # Rebuild the course data
 
-## Trummenäs, Carlskrona, and any new course
+## Every course except Nicklastorp
 
 `course.py` builds a course from a folder with two files: `config.py` (where it is, the scorecard, and points read by eye from the course guide) and `contours.csv` (points on the height contours). Run it in an empty work folder, with `tools` being the path to this folder.
 
@@ -16,7 +16,19 @@ python tools/course.py trummenas fetch
 python tools/course.py trummenas build
 ```
 
-A course by the sea can also have `sea.json`: the shore as shapes, which makes the sea a water hazard. Carlskrona has one.
+A course by the sea can also have `sea.json`: the shore as shapes, which makes the sea a water hazard. Carlskrona has one. With `RIVER` set to a height, it is a river instead, as at Ronneby.
+
+`config.py` can also have:
+
+| Name | What it does |
+| --- | --- |
+| `DRAWN`, `DITCHES`, `LINES` | shapes, ditches and lines of play traced by eye, in metres from the origin |
+| `DROP` | OpenStreetMap shapes to leave out |
+| `RING`, `OOBHOLES`, `EDGE` | the out of bounds line, the holes that use it, and other lines for some holes |
+| `OOBGAP` | leaves out the boundary where it is this close to the line of play |
+| `FLOOR` | the lowest height of the ground, for flat land with no contours |
+
+`fetch` can take the names of the parts to download, such as `fetch houses`.
 
 `contours.csv` and `sea.json` were read once off Lantmäteriet's public map. The guide's pictures are not included.
 

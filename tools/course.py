@@ -101,7 +101,9 @@ if os.path.exists(C+'/sea.json'):
     S['pond']=[p for p in S['pond'] if not any(g.intersection(Polygon(p).buffer(0)).area>.3*Polygon(p).area for g in SHORE)]
 RIVER=globals().get('RIVER');nosea=unary_union(SHORE).buffer(30) if SHORE and RIVER is None else Polygon()   # RIVER: sea.json is a river, and its height
 # ---- holes and tees at the card's lengths ----
-ring=unary_union([LineString(w['p']) for w in W if w['id'] in ([RING] if isinstance(RING,str) else RING)]);teeU=unary_union([Polygon(p).buffer(0) for p in S['tee']]);H=[];PAD=[];line={};OOBGAP=globals().get('OOBGAP',0)   # OOBGAP: leaves out the boundary where it is this close to the line of play, as beside a tee
+ways=lambda q:unary_union([LineString(p) for p in [w['p'] for w in W if w['id'] in q and len(w['p'])>1]+[p for p in q if not isinstance(p,str)]])
+ring=ways([RING] if isinstance(RING,str) else RING);edge=lambda n:ways(EDGE[n]) if n in EDGE else ring;EDGE=globals().get('EDGE',{})   # EDGE: another boundary for some holes, as way ids or lines in metres
+teeU=unary_union([Polygon(p).buffer(0) for p in S['tee']]);H=[];PAD=[];line={};OOBGAP=globals().get('OOBGAP',0)   # OOBGAP: leaves out the boundary where it is this close to the line of play, as beside a tee
 for row in CARD.split('|'):
     v=list(map(int,row.split()));n=v[0];G=gr_of[n];p=[hl[n][0]]+(VIA.get(n) or [q for q in hl[n][1:-1] if math.dist(q,cen(G))>45])+[cen(G)];rl=line[n]=LineString(p);tees={};off=[]
     d=[p[0][i]-p[1][i] for i in(0,1)];m=math.hypot(*d);ext=LineString(p[::-1]+[(p[0][0]+d[0]/m*90,p[0][1]+d[1]/m*90)])
@@ -114,7 +116,7 @@ for row in CARD.split('|'):
             PAD.append((q.x,q.y))
         tees[k]=[round(q.x,1),round(q.y,1),L]
     print(n,'line',round(rl.length),'card',v[5],'tee moved m',off)
-    near=(ring if n in globals().get('OOBHOLES',range(99)) else LineString()).intersection(rl.buffer(150)).difference(nosea).difference(rl.buffer(OOBGAP) if OOBGAP else Polygon());near=near if near.geom_type!='LineString' else type('G',(),{'geoms':[near]});from shapely.ops import linemerge
+    near=(edge(n) if n in globals().get('OOBHOLES',range(99)) else LineString()).intersection(rl.buffer(150)).difference(nosea).difference(rl.buffer(OOBGAP) if OOBGAP else Polygon());near=near if near.geom_type!='LineString' else type('G',(),{'geoms':[near]});from shapely.ops import linemerge
     parts=[q for q in near.geoms if q.geom_type=='LineString' and not q.is_empty];mg=linemerge(parts) if parts else None;parts=list(getattr(mg,'geoms',[mg])) if mg else []
     ob=[list(q.simplify(.8).coords) for q in parts if q.length>15]+[T(n,l) for a,l in OOB if a==n]
     for q in ob:

@@ -1,7 +1,7 @@
 {
   "name": "Blekinge Golf",
   "short_name": "Golf",
-  "description": "A 3D golf game on three real courses in Karlskrona, Sweden, alone or with friends.",
+  "description": "A 3D golf game on eight real courses in Blekinge, Sweden, alone or with friends.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
