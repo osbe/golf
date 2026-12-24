@@ -25,9 +25,9 @@ B.connect = async () => { try { const [db, user] = await Promise.all([window.cla
 // ---- Rounds ----
 const put = (r, soon) => { all[r.id] = r; write(KEY, all); dirty.add(r.id); if (col) { if (soon) flush(); else wait ||= setTimeout(flush, 5000); } };
 B.id = () => now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
-B.save = R => { R.id ||= B.id(); if (all[R.id]?.done || !R.players.some(p => p.strokes || p.scores.length)) return; put({ id:R.id, at:now(), open:clean(R) }); };
+B.save = R => { if (R.net) return; R.id ||= B.id(); if (all[R.id]?.done || !R.players.some(p => p.strokes || p.scores.length)) return; put({ id:R.id, at:now(), open:clean(R) }); };
 B.finish = R => { R.id ||= B.id(); put({ id:R.id, at:now(), done:1, course:R.course || 0, tee:R.tee, level:R.level, mode:R.mode || 0, won:[...(R.won || [])], holes:R.holes.slice(0, R.n), players:R.players.filter(p => !p.extra).map(p => ({ id:p.id, name:p.name, cpu:!!p.cpu, scores:p.scores.slice(0, R.n), log:clean((p.log || []).slice(0, R.n)) })),
-  ...(R.mode === 3 ? { n:R.n, i:R.n, champ:R.champ, po:clean(R.po || []), field:R.field.map(f => ({ name:f.name, rival:f.rival, scores:[...f.scores] })) } : {}) }, 1); };
+  ...(R.mode === 3 ? { n:R.n, i:R.n, champ:R.champ, po:clean(R.po || []), ...(R.net ? { net:R.net.fill ? 2 : 1 } : {}), field:R.field.map(f => ({ name:f.name, rival:f.rival, ...(f.net ? { net:1 } : {}), scores:[...f.scores] })) } : {}) }, 1); };
 B.remove = id => put({ id, at:now(), gone:1 }, 1);
 const list = f => Object.values(all).filter(r => f(r) && !r.gone).sort((a, b) => b.at - a.at);
 B.open = () => list(r => r.open?.players); B.done = () => list(r => r.done);
@@ -40,13 +40,14 @@ B.match = r => {                    // up: holes the first player leads by
 };
 B.skins = r => { let pot = 1; const each = r.players.map(() => 0); for (const w of r.won || []) if (w < 0) pot++; else { each[w] += pot; pot = 1; } return { each, pot }; };   // pot: what the next hole is worth
 
+// A game over the internet is a tournament where friends (net) are part of the field, with their own pace. It is kept on the server, and here only once it is finished.
 // A tournament: n holes, 18 to a round, then any playoff holes. field: the computer's players, who are not in round.players. champ: the winner's key. po: scores of each playoff hole.
 B.rounds = r => r.mode !== 3 ? [r] : Array.from({ length:Math.ceil(r.n / 18) }, (_, k) => k * 18).map(a => ({ ...r, mode:0, holes:r.holes.slice(a, Math.min(a + 18, r.n)), players:r.players.filter(p => !p.extra).map(p => ({ ...p, scores:p.scores.slice(a, Math.min(a + 18, r.n)), log:(p.log || []).slice(a, Math.min(a + 18, r.n)) })) }));
 B.board = (r, par, live) => {       // everyone in order. live: who in the field has finished the hole being played
-  const at = Math.min(r.i, r.n), row = (key, name, s, p, thru) => { let over = 0, today = 0; const day = Math.floor(Math.max(0, at - 1) / 18) * 18; for (let i = 0; i < thru; i++) if (s[i] != null) { over += s[i] - par(r, i); if (i >= day) today += s[i] - par(r, i); } return { key, name, p, over, today, thru, scores:s, tie:false, pos:0 }; };
-  const all = [...r.players.filter(p => !p.extra).map(p => row('p' + p.id, p.name, p.scores, p, at + (at < r.n && p.scores[at] != null ? 1 : 0))), ...r.field.map(f => row('f' + f.rival, f.name, f.scores, null, at + (at < r.n && live?.has(f.rival) && f.scores[at] != null ? 1 : 0)))];
-  all.sort((a, b) => (b.key === r.champ) - (a.key === r.champ) || a.over - b.over || !!b.p - !!a.p || b.thru - a.thru);
-  all.forEach((e, k) => { const q = all[k - 1], first = r.champ && k === 1; e.pos = q && !first && q.over === e.over ? q.pos : k + 1; }); for (const e of all) e.tie = all.filter(q => q.pos === e.pos).length > 1; return all;
+  const at = Math.min(r.i, r.n), row = (key, name, s, p, thru) => { let over = 0, today = 0; const day = Math.floor(Math.max(0, at - 1) / 18) * 18; for (let i = 0; i < thru; i++) if (s[i] != null) { over += s[i] - par(r, i); if (i >= day) today += s[i] - par(r, i); } return { key, name, p, over, today, thru, scores:s, tie:false, pos:0, out:!!r.net && r.i >= r.n && thru < r.n }; };   // out: never finished
+  const all = [...r.players.filter(p => !p.extra).map(p => row('p' + p.id, p.name, p.scores, p, at + (at < r.n && p.scores[at] != null ? 1 : 0))), ...r.field.map(f => row('f' + f.rival, f.name, f.scores, null, f.net ? f.scores.length : at + (at < r.n && live?.has(f.rival) && f.scores[at] != null ? 1 : 0)))];
+  all.sort((a, b) => (b.key === r.champ) - (a.key === r.champ) || a.out - b.out || a.over - b.over || !!b.p - !!a.p || b.thru - a.thru);
+  all.forEach((e, k) => { const q = all[k - 1], first = r.champ && k === 1; e.pos = q && !first && q.over === e.over && q.out === e.out ? q.pos : k + 1; }); for (const e of all) e.tie = all.filter(q => q.pos === e.pos).length > 1; return all;
 };
 
 // ---- Numbers ----

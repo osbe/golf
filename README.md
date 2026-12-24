@@ -20,6 +20,14 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. three.js and the fonts load from the web, so you need a connection and a browser with WebGL.
 
+To play over the internet, or to try multiplayer in two browser windows, use the server instead (Node 22 or newer). One of the windows has to be private, as a browser can only be one player in each game:
+
+```bash
+cd server && npm install && npm start
+```
+
+Its settings are at the top of `server/server.js`.
+
 ## Play
 
 1. **Aim** with the left and right arrows, or drag the view. An arrow on the grass shows the direction, but not where the ball will land.
@@ -73,6 +81,10 @@ Any player can be a person or one of the computer's six players. Play 18 holes, 
 A gallery follows the tournament from behind ropes by the tee, along the fairway and round the green, and it grows towards the last hole. They clap for good shots, cheer when a birdie drops and groan when a short putt stays out. If your ball ends up among them, they step aside.
 
 ![The gallery opens a lane for a shot to the green](docs/gallery.jpg)
+
+**Multiplayer.** Up to seven people can play over the internet. Under Multiplayer, one player creates a game and gets a code and a link for the others, and presses Start when everyone is in the waiting room. Course, level, length and tees are the ones chosen in the clubhouse. Everyone plays the same holes at the same time, with the same pins and wind, and waits for the others at the card after each hole. The fewest strokes win, and computer players can take the empty places. Match play, skins and playoffs are not played online, so a tie for first is shared.
+
+If you lose the connection, keep playing: your scores are sent when it is back. Close the page, and you can go back in from the list under Multiplayer. The others don't wait for a player who is away, and can play on after 45 seconds without one who is slow. The button only shows when the game comes from the multiplayer server, so not in the Claude artifact.
 
 **Computer players.** They choose their own shots, make their own mistakes, and are about equally good over a round. The level you pick decides how steady they all are.
 
@@ -143,6 +155,8 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/crowd.js`: the gallery at a tournament: where people stand, and what they do
 - `js/field.js`: the computer's players in a tournament, played beside the game in a web worker
 - `js/book.js`: saved rounds and statistics
+- `js/net.js`: the connection to the multiplayer server
+- `server/server.js`: the multiplayer server. It serves the game, creates and joins games, passes scores on and saves the games, each in a file, for 14 days after the last stroke
 - `js/replay.js`: which cameras a replay uses, and where they stand
 - `js/scene.js`: land, grass, sea, sky, light and mist, trees, birds, flag and divots
 - `js/golfer.js`: the golfer and the swing
@@ -150,10 +164,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: sounds, generated in code
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=50`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=51`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=50/?v=51/' index.html
+sed -i 's/?v=51/?v=52/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -173,6 +187,12 @@ node test/sim.js 3 3
 ```
 
 This prints the club distances and plays every hole three times with the computer player, at Nicklastorp, Trummenäs and Carlskrona. "bad 0" on the last line means that every tee and bunker is where it should be.
+
+```bash
+node test/net.js
+```
+
+This plays a short game against the multiplayer server, and checks its limits.
 
 ## Data credits
 

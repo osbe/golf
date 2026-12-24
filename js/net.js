@@ -1,0 +1,27 @@
+// Playing over the internet: finds the server, creates and joins games, and keeps the line open. Knows nothing about the screen.
+// Each browser plays its own round and sends how it stands: all of it every time, so a lost message never matters.
+{
+const KEY = 'golf-net', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
+const N = G.net = { on:false, code:'', up:false, heard() {}, lost() {}, ended() {} };   // on: there is a server. up: the line is open. heard(message), lost(): the line broke and is being mended, ended(why): it is over
+let ws = null, wait = 0, tries = 0;
+const post = async (url, o) => { let r; try { r = await fetch(url, { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(o) }); } catch { throw new Error('No answer from the server. Check the connection.'); } const b = await r.json().catch(() => ({})); if (!r.ok) throw new Error(b.error || 'Something went wrong. Try again.'); return b; };
+const keep = b => { const all = read(); all[b.code] = { token:b.token, at:Date.now() }; write(all); return b.code; };
+N.clean = v => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
+N.nice = c => c.slice(0, 4) + '-' + c.slice(4);
+N.find = async () => { if (window.claude || !/^http/.test(location.protocol)) return false; try { const r = await fetch('api/hello', { cache:'no-store' }); N.on = r.ok && (await r.json()).golf === 1; } catch {} return N.on; };   // a Claude artifact can't reach the server, and a plain web server has none
+N.create = async (name, cfg) => keep(await post('api/games', { name, cfg }));
+N.join = async (code, name) => read()[code] ? code : keep(await post(`api/games/${encodeURIComponent(code)}/join`, { name }));   // already in it: just go back
+N.mine = () => Object.entries(read()).sort((a, b) => b[1].at - a[1].at).map(([code, v]) => ({ code, at:v.at }));
+N.forget = code => { const all = read(); delete all[code]; write(all); };
+N.send = m => { if (N.up) ws.send(JSON.stringify(m)); return N.up; };
+const dial = () => {
+  clearTimeout(wait); wait = 0; const me = read()[N.code]; if (!me) return end('gone'); const url = new URL('ws', location.href.split('#')[0]); url.protocol = url.protocol.replace('http', 'ws'); url.search = '';
+  const w = ws = new WebSocket(url); w.onopen = () => w === ws && w.send(JSON.stringify({ t:'hi', code:N.code, token:me.token }));
+  w.onmessage = e => { if (w !== ws) return; tries = 0; N.up = true; N.heard(JSON.parse(e.data)); };
+  w.onclose = e => { if (w !== ws) return; ws = null; const was = N.up; N.up = false; if (e.code === 4004) { N.forget(N.code); return end('gone'); } if (e.code === 4009) return end('elsewhere'); if (was) N.lost(); wait = setTimeout(dial, Math.min(15000, 500 * 2 ** tries++)); };
+};
+const end = why => { N.code = ''; N.ended(why); };
+N.open = code => { N.close(); N.code = code; tries = 0; dial(); };
+N.close = last => { clearTimeout(wait); wait = 0; const w = ws; ws = null; if (w) { if (N.up) w.send(JSON.stringify({ t:last || 'bye' })); else w.close(); } N.up = false; if (last === 'leave') N.forget(N.code); N.code = ''; };
+const again = () => { if (N.code && wait && document.visibilityState === 'visible') { tries = 0; dial(); } }; addEventListener('online', again); document.addEventListener('visibilitychange', again);   // a phone that wakes up should not wait for the next try
+}
