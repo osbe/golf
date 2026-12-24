@@ -9,8 +9,9 @@ ENV NODE_ENV=production PORT=8000 DATA=/data
 WORKDIR /app
 COPY --from=deps /app/server/node_modules server/node_modules
 COPY server/server.js server/package.json server/
-COPY index.html app.webmanifest ./
+COPY index.html app.webmanifest sw.js ./
 COPY icons icons
+COPY fonts fonts
 COPY css css
 COPY js js
 USER 1000:1000
