@@ -34,6 +34,8 @@ from scipy.sparse.linalg import spsolve
 from PIL import Image,ImageFilter
 r=E.parse('osm.xml').getroot();N={n.get('id'):((float(n.get('lon'))-LO)*kx,(float(n.get('lat'))-LA)*ky) for n in r.iter('node')}
 W=[dict(id=w.get('id'),tags={t.get('k'):t.get('v') for t in w.iter('tag')},p=[N[n.get('ref')] for n in w.iter('nd') if n.get('ref') in N]) for w in r.iter('way')]
+# shapes and lines of play that were traced from the aerial photo come first, so that the map's older version of the same thing is left out
+DROP=globals().get('DROP',[]);W=[dict(id='',tags={'golf':k},p=[*map(tuple,p),tuple(p[0])]) for k,L in globals().get('DRAWN',{}).items() for p in L]+[w for w in W if w['id'] not in DROP]
 def chaikin(p,k=2):
     if p[0]==p[-1]:p=p[:-1]
     for _ in range(k): p=[q for a,b in zip(p,p[1:]+p[:1]) for q in((a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25),(a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75))]
@@ -43,7 +45,8 @@ S={k:[] for k in('fairway','green','tee','bunker','pond')};DI=[];PATH=[];hl={}
 for w in W:
     t=w['tags'];k={'water_hazard':'pond','lateral_water_hazard':'pond'}.get(t.get('golf'),t.get('golf'));p=w['p']
     if len(p)<2 or not inn(p):continue
-    if k=='hole':hl[int(t['ref'])]=p
+    if k=='hole':
+        if t.get('ref','').isdigit():hl[int(t['ref'])]=p
     elif 'highway' in t:PATH.append(p)
     elif t.get('waterway') in('ditch','stream','drain'):DI.append(p)
     elif k is None and t.get('natural')=='water' and len(p)>3 and Polygon(p).area>300:k='pond'
@@ -53,6 +56,7 @@ for w in W:
             ring=p[:-1];a,b=max(((i,j) for i in range(len(ring)) for j in range(i)),key=lambda e:math.dist(ring[e[0]],ring[e[1]]));DI.append(ring[b:a+1]);continue
         if any(Polygon(o).buffer(0).intersection(q).area>.6*q.area for o in S[k]):continue
         S[k].append(chaikin(p,1 if k=='tee' else 2))
+hl.update({n:list(map(tuple,p)) for n,p in globals().get('LINES',{}).items()})
 cen=lambda p:(lambda c:(c.x,c.y))(Polygon(p).centroid)
 gr_of={n:min(S['green'],key=lambda q:Polygon(q).distance(Point(p[-1]))) for n,p in hl.items()}
 # ---- the guide's pictures, tied to the map by green, back tee and bunkers ----

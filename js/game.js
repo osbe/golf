@@ -560,7 +560,7 @@ const stepsNow = () => [path, ...(path === 'solo' && set.solo === 1 && page !== 
   if (page === 'round') { $('whoN').textContent = whoOf(set, path); listHoles(); opts(); }
   $('goBox').hidden = !['foes', 'here', 'net', 'join', 'round'].includes(page); $('start').textContent = page === 'round' ? path === 'net' ? 'Create the game' : 'Tee off' : page === 'join' ? 'Join' : 'Next';
 };
-const PLACES = { Nicklastorp:'Deep woods, and a lake along the 4th', 'Trummenäs':'By the sea east of Karlskrona', Carlskrona:'On the island of Almö, with two holes along the sea' };
+const PLACES = { Nicklastorp:'Deep woods, and a lake along the 4th', 'Trummenäs':'By the sea east of Karlskrona', Carlskrona:'On the island of Almö, with two holes along the sea', 'Sölvesborg':'Flat, between pines and the sea' };
 let openOpt = null;                 // the round's choices are tiles that show what is chosen. Tap one to change it below, one at a time
 const opts = () => {
   const tour = modeOf(set, path) === 3, k = roundOf(set, path), list = [['level', 'Level', LEVELS[set.level][0]], ['round', 'Length', tour ? many(EVENTS[set.days], 'round') : k === 3 ? 'Hole ' + (set.one + 1) : LENGTHS[k]], ['tee', 'Tees', G.TEES[set.tee][1]], ['sky', 'Light', S.SKIES[set.sky][0]]];
