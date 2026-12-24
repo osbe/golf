@@ -65,6 +65,12 @@ G.liePower = (club, surf) => {
   if (surf === 'bunker') k -= club.wood ? .3 : club.wedge ? -.1 : .05;
   return k;
 };
+const RUSH = 2, slowing = (S, v) => S.roll + S.drag * v + (v > RUSH && S.rush ? S.rush * (v - RUSH) : 0);
+// The speed that rolls a putt d metres on a flat green.
+const pace = d => {
+  const { roll:r, rush:k } = G.SURF.green, far = v => v < RUSH ? v * v / 2 / r : RUSH * RUSH / 2 / r + (v - RUSH) / k + (RUSH - r / k) / k * Math.log(1 + k * (v - RUSH) / r);
+  let a = 0, b = 20; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; far(m) < d ? a = m : b = m; } return (a + b) / 2;
+};
 // Tempo: a short backswing comes down slowly, a swing past full comes down in a rush.
 // The marker falls from the power to the snap line in dur seconds; rate is its speed, 1 at exactly full power.
 G.SNAP = -.18;
@@ -79,7 +85,7 @@ G.launch = ({ x, z, dir, club, power, err = 0, curve = 0, height = 0, len = 1, s
   const y = hole.hAt(x, z) + R, lie = G.SURF[surf], wob = () => (rnd() + rnd() + rnd() - 1.5) * 1.3;
   const s = { x, y, z, y0:y, t:0, mode:'air', wx:0, wy:0, wz:0, ev:[], dry:{ x, z }, x0:x, z0:z, putt:!!club.putter };
   if (club.putter) {
-    const d = club.range * power * (1 + wob() * .012), v = Math.sqrt(2 * G.SURF.green.roll * d), a = dir + err * .02;
+    const d = club.range * power * (1 + wob() * .012), v = pace(d), a = dir + err * .02;
     return Object.assign(s, { mode:'roll', vx:Math.sin(a) * v, vz:-Math.cos(a) * v, vy:0 });
   }
   if (club.touch) curve = height = 0;
@@ -147,7 +153,7 @@ G.step = (s, dt, hole, wind, rnd, easy) => {
     const [gx, gz] = hole.grad(s.x, s.z), S = G.SURF[hole.surf(s.x, s.z)], v = Math.hypot(s.vx, s.vz), pull = g * 5 / 7 * Math.hypot(gx, gz);
     if (v < .035 && pull <= S.roll * 1.05) { s.mode = 'rest'; return; }
     s.vx -= g * 5 / 7 * gx * dt; s.vz -= g * 5 / 7 * gz * dt;
-    if (v > 1e-4) { const f = Math.max(0, 1 - (S.roll / v + S.drag) * dt); s.vx *= f; s.vz *= f; }
+    if (v > 1e-4) { const f = Math.max(0, 1 - slowing(S, v) / v * dt); s.vx *= f; s.vz *= f; }
     s.x += s.vx * dt; s.z += s.vz * dt;
     const h = hole.hAt(s.x, s.z), lv = hole.level(s.x, s.z); s.y = h + R;
     if (h > lv + .1) s.dry = { x:s.x, z:s.z };
