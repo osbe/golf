@@ -1,6 +1,6 @@
 // node test/shot.js: hits shots, packs them as they are sent to friends, and checks that they arrive intact and that nonsense is turned away.
 const fs = require('fs'), path = require('path'), assert = require('assert');
-const G = new Function(['util', 'course', 'rivals', 'physics', 'nicklastorp', 'trummenas', 'carlskrona', 'solvesborg', 'ronneby', 'site', 'replay'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8')).join('\n') + '\nreturn G;')();
+const G = new Function(['util', 'course', 'rivals', 'physics', 'nicklastorp', 'trummenas', 'carlskrona', 'solvesborg', 'ronneby', 'karlshamngamla', 'karlshamnnya', 'site', 'replay'].map(f => fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8')).join('\n') + '\nreturn G;')();
 const look = { turn:1.02, arms:.98, hips:1, sway:1, wide:1, dip:0, fin:.1, arch:0, hold:.2, wag:1, pace:1, waits:1, bob:0, let:0, id:7, re:[{ kind:'swing', at:0, amt:.2 }, { kind:'yes', at:3, amt:1 }] };
 let most = 0, off = 0, n = 0, last;
 for (const c of [1, 2, 3]) for (const hole of [0, 3, 8]) { const h = G.COURSES[c].make(hole, 5, 1), r = G.rng(c * 100 + hole); let b = { x:0, z:0 };

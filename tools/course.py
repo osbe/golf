@@ -3,26 +3,30 @@
 import sys,os,math,json,io,base64,concurrent.futures as cf,numpy as np
 HERE=os.path.dirname(os.path.abspath(__file__));C=os.path.join(HERE,sys.argv[1]);exec(open(C+'/config.py').read())
 TOL=globals().get("TOL",14);kx=111320*math.cos(math.radians(LA));ky=111250;nc,nr=2*HX//5,2*HY//5
-def fetch():
+def fetch(only):
     import requests,rasterio
-    from rasterio.windows import from_bounds
+    from rasterio.windows import from_bounds,Window
     from rasterio.warp import transform_bounds,reproject,Resampling
     from rasterio.transform import from_origin
     from PIL import Image
-    def grab(url,name,res,rs):
+    def grab(urls,name,res,rs):          # an area on the edge between two map sheets needs both
         T=from_origin(LO-HX/kx,LA+HY/ky,res/kx,res/ky)
-        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_TIMEOUT='40'),rasterio.open('/vsicurl/'+url) as s:
-            w=from_bounds(*transform_bounds('EPSG:4326',s.crs,LO-(HX+20)/kx,LA-(HY+20)/ky,LO+(HX+20)/kx,LA+(HY+20)/ky),s.transform).round_offsets().round_lengths()
-            o=np.zeros((2*HY//res,2*HX//res),'f4');reproject(s.read(1,window=w).astype('f4'),o,src_transform=s.window_transform(w),src_crs=s.crs,dst_transform=T,dst_crs='EPSG:4326',resampling=rs);np.save(name,o);print(name,o.shape,o.min(),o.max())
+        a=np.zeros((2*HY//res,2*HX//res),'f4')
+        for url in urls:
+            with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR',GDAL_HTTP_TIMEOUT='40'),rasterio.open('/vsicurl/'+url) as s:
+                w=from_bounds(*transform_bounds('EPSG:4326',s.crs,LO-(HX+100)/kx,LA-(HY+100)/ky,LO+(HX+100)/kx,LA+(HY+100)/ky),s.transform).round_offsets().round_lengths().intersection(Window(0,0,s.width,s.height))
+                o=np.full(a.shape,-1,'f4');reproject(s.read(1,window=w).astype('f4'),o,src_transform=s.window_transform(w),src_crs=s.crs,dst_transform=T,dst_crs='EPSG:4326',resampling=rs,dst_nodata=-1,init_dest_nodata=True);a=np.where(o>-1,np.maximum(o,a),a)
+        np.save(name,a);print(name,a.shape,a.min(),a.max(),len(urls),'sheets')
     def osm():
         r=requests.get('https://www.openstreetmap.org/api/0.6/map?bbox='+','.join(map(str,BBOX)));r.raise_for_status();open('osm.xml','wb').write(r.content);print('osm.xml',len(r.content))
-    def dem(): n=f'Copernicus_DSM_COG_10_N{int(LA):02}_00_E{int(LO):03}_00_DEM';grab(f'https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif','dem.npy',5,Resampling.cubic)
+    def dem(): n=f'Copernicus_DSM_COG_10_N{int(LA):02}_00_E{int(LO):03}_00_DEM';grab([f'https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif'],'dem.npy',5,Resampling.cubic)
     def chm():
-        z=9;x=int((LO+180)/360*2**z);y=int((1-math.asinh(math.tan(math.radians(LA)))/math.pi)/2*2**z);q=''.join(str(((x>>i)&1)+2*((y>>i)&1)) for i in range(z-1,-1,-1));grab(f'https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/{q}.tif','chm.npy',1,Resampling.bilinear)
+        z=9;X=lambda x:int((LO+x/kx+180)/360*2**z);Y=lambda y:int((1-math.asinh(math.tan(math.radians(LA+y/ky)))/math.pi)/2*2**z)
+        qs=sorted({''.join(str(((x>>i)&1)+2*((y>>i)&1)) for i in range(z-1,-1,-1)) for x in(X(-HX),X(HX)) for y in(Y(-HY),Y(HY))});grab([f'https://dataforgood-fb-data.s3.amazonaws.com/forests/v1/alsgedi_global_v6_float/chm/{q}.tif' for q in qs],'chm.npy',1,Resampling.bilinear)
     def houses(): import subprocess;subprocess.run([sys.executable,HERE+'/overture.py','theme=buildings/type=building/',','.join(map(str,BBOX)),'o_bld.json'],check=True)
     with cf.ThreadPoolExecutor(4) as x:
-        for f in [x.submit(g) for g in(osm,dem,chm,houses)]:f.result()
-if sys.argv[2]=='fetch':fetch();sys.exit()
+        for f in [x.submit(g) for g in(osm,dem,chm,houses) if not only or g.__name__ in only]:f.result()
+if sys.argv[2]=='fetch':fetch(sys.argv[3:]);sys.exit()
 
 import xml.etree.ElementTree as E
 from shapely.geometry import Polygon,LineString,Point
