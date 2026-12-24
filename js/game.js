@@ -293,7 +293,7 @@ const watch = () => { if (phase !== 'card' || !R?.net) return; own = { shot, mod
 const leaveWatch = () => { if (!own) return; const { shot:s, mode } = own; own = null; reel = null; shot = s; S.path = []; S.focus = null; S.peg.visible = false; phase = 'card'; if (mode === 'over') B.finish(R); card(mode); };
 const nextGuest = () => {
   const q = unseen()[0], f = q && R.field.find(e => e.rival === q.rival); $('tvBack').hidden = false;
-  if (q) { q.seen = true; const s = f && G.reel.unpack(q.d); if (!s) return nextGuest(); s.kit = f.kit; s.name = f.name; staged = ''; shot = s; $('tvT').textContent = f.name; $('tvS').textContent = 'Tap to skip'; runReel(null, true); $('tvN').textContent = `${G.CLUBS[s.club].name}, ${near(dist(s, hole.pin))} to the pin`; return; }
+  if (q) { q.seen = true; const s = f && G.reel.unpack(q.d, hole); if (!s) return nextGuest(); s.kit = f.kit; s.name = f.name; staged = ''; shot = s; $('tvT').textContent = f.name; $('tvS').textContent = 'Tap to skip'; runReel(null, true); $('tvN').textContent = `${G.CLUBS[s.club].name}, ${near(dist(s, hole.pin))} to the pin`; return; }
   const w = playing(), g = w.find(e => staged.startsWith(e.rival + ':')) || w[0]; if (!g) return leaveWatch();   // everyone is in
   const b = g.ball || { x:0, z:0 }, key = [g.rival + ':', g.strokes, b.x, b.z].join(); if (key === staged) return; staged = key; t = 0;
   const me = P, h = G.suggest(hole, b); dir = h.dir; club = h.club; surf = hole.surf(b.x, b.z); P = { ...me, ball:b, kit:g.kit, strokes:g.strokes }; Go.dress(g.kit); Go.fresh(g.kit); Go.setClub(club); Go.place(b.x, b.z, dir, hole); setPeg(); S.growTufts(b.x, b.z, dir); behind(); snap(); P = me;

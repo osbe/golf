@@ -47,14 +47,15 @@ R.pack = s => {
   return null;
 };
 let guests = 0;
-R.unpack = d => {                   // null if anything is wrong with it
+R.unpack = (d, hole) => {           // null if anything is wrong with it. Values that are only too big are brought back to what the game itself can make
   let q; try { q = JSON.parse(d); } catch { return null; } const nums = (a, n, min = 0) => Array.isArray(a) && a.length % n === 0 && a.length >= min * n && a.length <= 9000 && a.every(v => Number.isInteger(v) && Math.abs(v) < 5e6);
   if (!Array.isArray(q) || q.length !== 10 || !nums(q[0], 9, 1) || !nums(q[1], 4, 1) || !nums(q[2], 3) || !nums(q[3], LOOK.length, 1) || !nums(q[4], 3) || !nums(q[5], 3, 1) || !nums(q[6], 1) || !nums(q[7], 6) || !Number.isInteger(q[8]) || q[8] < 1 || q[8] > 32 || !nums(q[9], 3, 2)) return null;
-  const [h, mv, peg, look, re, back, down, ev, k, df] = q, U = v => v / 1000, by = (a, n, f) => Array.from({ length:a.length / n }, (_, i) => f(a.slice(i * n, i * n + n))), surf = SURFS()[h[4]]; if (!G.CLUBS[h[3]] || !surf || df.length / 3 * k > 60 * 90) return null;
-  const move = { u:U(mv[0]), v:U(mv[1]), dur:Math.max(.05, U(mv[2])), rate:Math.max(.1, U(mv[3])) }, f = [], p = [0, 0, 0];
+  const [h, mv, peg, look, re, back, down, ev, k, df] = q, U = v => v / 1000, C = (v, a, b) => G.clamp(U(v), a, b), near = (x, y, z) => Math.abs(y) < 500 && (hole ? x > hole.x0 - 300 && x < hole.x0 + hole.w + 300 && z > hole.z0 - 300 && z < hole.z0 + hole.d + 300 : Math.abs(x) < 3000 && Math.abs(z) < 3000), by = (a, n, f) => Array.from({ length:a.length / n }, (_, i) => f(a.slice(i * n, i * n + n))), surf = SURFS()[h[4]]; if (!G.CLUBS[h[3]] || !surf || df.length / 3 * k > 60 * 90) return null;
+  const move = { u:C(mv[0], 0, 1.08), v:C(mv[1], -5, 5), dur:C(mv[2], .05, 2), rate:C(mv[3], .1, 4) }, f = [], p = [0, 0, 0];
   by(df, 3, e => { const was = [...p]; for (let c = 0; c < 3; c++) p[c] += U(e[c]); if (!f.length) f.push(...p); else for (let i = 1; i <= k; i++) for (let c = 0; c < 3; c++) f.push(was[c] + (p[c] - was[c]) * i / k); });
-  const s = { x:U(h[0]), z:U(h[1]), dir:U(h[2]), club:h[3], surf, power:U(h[5]), err:U(h[6]), small:!!h[7], holed:!!h[8], move, peg:peg.length ? { x:U(peg[0]), y:U(peg[1]), z:U(peg[2]) } : null, look:{ ...Object.fromEntries(LOOK.map((n, i) => [n, U(look[i])])), id:'g' + ++guests, re:by(re, 3, e => ({ kind:RE[e[0]], at:U(e[1]), amt:U(e[2]) })).filter(e => e.kind) },
-    take:[...by(back, 3, e => ({ ph:'back', a:{ t:U(e[0]), u:U(e[1]), v:U(e[2]) } })), ...down.map(t => ({ ph:'down', a:{ ...move, t:U(t) } }))], ev:by(ev, 6, e => ({ type:EV[e[0]], q:U(e[1]), v:U(e[2]), x:U(e[3]), y:U(e[4]), z:U(e[5]) })).filter(e => e.type), f };
+  for (let i = 0; i < f.length; i += 3) if (!near(f[i], f[i + 1], f[i + 2])) return null; if (!near(U(h[0]), 0, U(h[1])) || peg.length && !near(...peg.map(U))) return null;
+  const s = { x:U(h[0]), z:U(h[1]), dir:U(h[2]), club:h[3], surf, power:C(h[5], 0, 1.1), err:C(h[6], -1, 1), small:!!h[7], holed:!!h[8], move, peg:peg.length ? { x:U(peg[0]), y:U(peg[1]), z:U(peg[2]) } : null, look:{ ...Object.fromEntries(LOOK.map((n, i) => [n, C(look[i], -1, 4)])), id:'g' + ++guests, re:by(re, 3, e => ({ kind:RE[e[0]], at:C(e[1], 0, 90), amt:C(e[2], -1, 1) })).filter(e => e.kind).slice(0, 3) },
+    take:[...by(back, 3, e => ({ ph:'back', a:{ t:C(e[0], 0, 20), u:C(e[1], 0, 1.08), v:C(e[2], -5, 5) } })), ...down.map(t => ({ ph:'down', a:{ ...move, t:C(t, 0, 20) } }))], ev:by(ev, 6, e => ({ type:EV[e[0]], q:C(e[1], 0, 90), v:C(e[2], 0, 100), x:U(e[3]), y:U(e[4]), z:U(e[5]) })).filter(e => e.type && near(e.x, e.y, e.z)).slice(0, 60), f };
   s.land = s.ev.find(e => ['bounce', 'splash', 'leaves'].includes(e.type))?.q || 0; return R.time(s);
 };
 R.rate = (s, q) => !s.small && q > -.12 && q < .05 ? .3 : s.holed && q > s.end - .5 && q < s.end ? .4 : 1;   // slow through the ball, and into the hole
