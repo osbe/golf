@@ -3,10 +3,10 @@
 // PORT: where to listen. BASE: the path the game lives under, such as /golf. DATA: the folder for saved games.
 // ORIGIN: the public address, such as https://example.org. When it is set, plain HTTP is sent on to it and files may be cached.
 // PROXY=1: behind a reverse proxy, so take the visitor's address from X-Forwarded-For.
-const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), { WebSocketServer } = require('ws');
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), { WebSocketServer } = require('ws'), monthly = require('./tours.js');
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no I, O, 0 or 1. 32 letters, so a random byte picks one evenly
-const LIMIT = { players:7, games:300, creates:30, own:20, misses:60, sockets:300, each:60, body:2048, message:16384, rate:20, slow:65536, full:262144 };   // creates an hour and wrong codes in ten minutes, from one address. own and each: games alive and open sockets from one address. rate: messages a second. slow and full: bytes waiting for someone who does not read them, before shots are left out and before the line is cut
+const LIMIT = { players:7, games:300, creates:30, own:20, misses:60, sockets:300, each:60, body:2048, message:16384, rate:20, slow:65536, full:262144, tours:300, members:30, asks:1500 };   // creates an hour and wrong codes in ten minutes, from one address. own and each: games alive and open sockets from one address. rate: messages a second. slow and full: bytes waiting for someone who does not read them, before shots are left out and before the line is cut
 const TYPES = { html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', png:'image/png', woff2:'font/woff2', webmanifest:'application/manifest+json; charset=utf-8' };
 
 const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, isNum = (v, m) => typeof v === 'number' && Math.abs(v) <= m;
@@ -18,7 +18,7 @@ const cleanConfig = c => {          // what the host chose, or null
 };
 const cleanLog = l => { if (!l || typeof l !== 'object') return null; const o = {}; for (const k of 'pfgxd') if (isNum(l[k], 1e4)) o[k] = l[k]; return o; };
 
-const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname, 'data'), base = '', origin = '', proxy = false, limit = {}, grace = 20000 } = {}) => {
+const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname, 'data'), base = '', origin = '', proxy = false, limit = {}, grace = 20000, now } = {}) => {
   const max = { ...LIMIT, ...limit }, games = new Map(), sockets = new Map(), makers = new WeakMap();   // sockets: player -> the open connection. makers: game -> the address it came from, never saved
   fs.mkdirSync(data, { recursive:true });
 
@@ -30,6 +30,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
   const old = g => Date.now() - g.at > (g.started ? 14 * DAY : DAY);
   for (const f of fs.readdirSync(data)) if (/^[A-Z0-9]+\.json$/.test(f)) try { const g = JSON.parse(fs.readFileSync(path.join(data, f), 'utf8')); for (const p of g.players) p.on = false; games.set(g.code, g); } catch (e) { console.error('Skipped', f, e.message); }
 
+  const tours = monthly({ dir:path.join(data, 'tours'), max, cleanName, now });   // see tours.js
   const idle = () => { let o = null; for (const g of games.values()) if (!g.players.some(p => sockets.has(p) || p.scores.length || p.strokes) && Date.now() - g.at > HOUR / 6 && (!o || g.at < o.at)) o = g; return o; };   // the oldest game nobody has played or is in: the first to go when it gets full
 
   // ---- Limits ----
@@ -71,11 +72,12 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     if (get && (p === '' || p === 'index.html')) return serve(req, res, 'index.html');
     if (get && (/^(js|css)\/[a-z]+\.(js|css)$/.test(p) || /^icons\/icon-\d+\.png$/.test(p) || /^fonts\/[a-z0-9-]+\.woff2$/.test(p) || p === 'app.webmanifest' || p === 'sw.js')) return serve(req, res, p);
     if (get && p === 'api/hello') return reply(res, 200, { golf:1, v:version() });
-    const m = /^api\/games(?:\/([A-Za-z0-9-]{1,20})\/join)?$/.exec(p); if (!m) return reply(res, 404, { error:'Not found' });
+    const m = /^api\/games(?:\/([A-Za-z0-9-]{1,20})\/join)?$/.exec(p), u = /^api\/tours(?:\/([A-Za-z0-9-]{1,20})(?:\/(join|result|leave))?)?$/.exec(p); if (!m && !u) return reply(res, 404, { error:'Not found' });
     if (req.method !== 'POST') return reply(res, 405, { error:'Use POST' });
     if (!/^application\/json\b/.test(req.headers['content-type'] || '')) return reply(res, 415, { error:'Send JSON' });   // other sites can't send this without asking first
     let b; try { b = await body(req); } catch (c) { return res.destroyed || reply(res, c, { error:'Bad request' }); }
     const ip = from(req);
+    if (u) try { return reply(res, 200, tours.ask(u[1] && cleanCode(u[1]), u[2], b, ip, { make:() => count('make', ip, HOUR) > max.creates, blocked:() => count('miss', ip, HOUR / 6, 0) >= max.misses, miss:() => count('miss', ip, HOUR / 6), busy:() => count('ask', ip, HOUR) > max.asks })); } catch (e) { if (!(e instanceof tours.No)) throw e; return reply(res, e.status, { error:e.message }); }
     if (m[1]) {
       if (count('miss', ip, HOUR / 6, 0) >= max.misses) return reply(res, 429, { error:'Too many wrong codes. Try again in ten minutes.' });
       const g = games.get(cleanCode(m[1])); if (!g) { count('miss', ip, HOUR / 6); return reply(res, 404, { error:'There is no game with that code.' }); }
@@ -130,9 +132,9 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     ws.on('close', () => { clearTimeout(late); const k = lines.get(ip) - 1; if (k) lines.set(ip, k); else lines.delete(ip); if (!p || sockets.get(p) !== ws) return; sockets.delete(p); setTimeout(() => { if (!sockets.has(p) && p.on) { p.on = false; if (games.get(g.code) === g) everyone(g); } }, ws.bye ? 0 : grace).unref(); });   // a short break is not worth telling the others about
   });
 
-  const timers = [setInterval(write, 3000), setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(ws.due = crypto.randomBytes(8).toString('hex')); } }, 25000), setInterval(() => { for (const g of games.values()) if (old(g) && !g.players.some(p => sockets.has(p))) drop(g); for (const [k, c] of counts) if (c.end < Date.now()) counts.delete(k); }, 60000)];
-  const stop = () => new Promise(done => { timers.forEach(clearInterval); write(); for (const ws of wss.clients) ws.terminate(); server.close(done); server.closeAllConnections(); });
-  return { server, games, stop };
+  const timers = [setInterval(() => { write(); tours.write(); }, 3000), setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(ws.due = crypto.randomBytes(8).toString('hex')); } }, 25000), setInterval(() => { for (const g of games.values()) if (old(g) && !g.players.some(p => sockets.has(p))) drop(g); for (const [k, c] of counts) if (c.end < Date.now()) counts.delete(k); tours.sweep(); }, 60000)];
+  const stop = () => new Promise(done => { timers.forEach(clearInterval); write(); tours.write(); for (const ws of wss.clients) ws.terminate(); server.close(done); server.closeAllConnections(); });
+  return { server, games, tours, stop };
 };
 module.exports = { create };
 

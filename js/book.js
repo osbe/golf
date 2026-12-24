@@ -27,7 +27,7 @@ const put = (r, soon) => { all[r.id] = r; write(KEY, all); dirty.add(r.id); if (
 B.id = () => now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 B.save = R => { if (R.net) return; R.id ||= B.id(); if (all[R.id]?.done || !R.players.some(p => p.strokes || p.scores.length)) return; put({ id:R.id, at:now(), open:clean(R) }); };
 B.finish = R => { R.id ||= B.id(); put({ id:R.id, at:now(), done:1, course:R.course || 0, tee:R.tee, level:R.level, mode:R.mode || 0, won:[...(R.won || [])], holes:R.holes.slice(0, R.n), players:R.players.filter(p => !p.extra).map(p => ({ id:p.id, name:p.name, cpu:!!p.cpu, scores:p.scores.slice(0, R.n), log:clean((p.log || []).slice(0, R.n)) })),
-  ...(R.mode === 3 ? { ...(R.tour ? { tour:clean(R.tour) } : {}), n:R.n, i:R.n, champ:R.champ, po:clean(R.po || []), ...(R.net ? { net:R.net.fill ? 2 : 1 } : {}), field:R.field.map(f => ({ name:f.name, rival:f.rival, ...(f.net ? { net:1 } : {}), scores:[...f.scores] })) } : {}) }, 1); };
+  ...(R.mode === 3 ? { ...(R.tour ? { tour:clean(R.tour) } : {}), ...(R.league ? { league:clean(R.league) } : {}), n:R.n, i:R.n, champ:R.champ, po:clean(R.po || []), ...(R.net ? { net:R.net.fill ? 2 : 1 } : {}), field:R.field.map(f => ({ name:f.name, rival:f.rival, ...(f.net ? { net:1 } : {}), scores:[...f.scores] })) } : {}) }, 1); };
 B.remove = id => put({ id, at:now(), gone:1 }, 1);
 const list = f => Object.values(all).filter(r => f(r) && !r.gone).sort((a, b) => b.at - a.at);
 B.open = () => list(r => r.open?.players); B.done = () => list(r => r.done);
@@ -41,18 +41,19 @@ B.match = r => {                    // up: holes the first player leads by
 B.skins = r => { let pot = 1; const each = r.players.map(() => 0); for (const w of r.won || []) if (w < 0) pot++; else { each[w] += pot; pot = 1; } return { each, pot }; };   // pot: what the next hole is worth
 
 // A game over the internet is a tournament where friends (net) are part of the field, with their own pace. It is kept on the server, and here only once it is finished.
-// A tournament: n holes, 18 to a round, then any playoff holes. field: the computer's players, who are not in round.players. champ: the winner's key. po: scores of each playoff hole.
+// A tournament: n holes, 18 to a round, then any playoff holes. field: the computer's players, who are not in round.players. champ: the winner's key, or - when the win is shared. po: scores of each playoff hole.
 B.rounds = r => r.mode !== 3 ? [r] : Array.from({ length:Math.ceil(r.n / 18) }, (_, k) => k * 18).map(a => ({ ...r, mode:0, holes:r.holes.slice(a, Math.min(a + 18, r.n)), players:r.players.filter(p => !p.extra).map(p => ({ ...p, scores:p.scores.slice(a, Math.min(a + 18, r.n)), log:(p.log || []).slice(a, Math.min(a + 18, r.n)) })) }));
 B.board = (r, par, live) => {       // everyone in order. live: who in the field has finished the hole being played
   const at = Math.min(r.i, r.n), row = (key, name, s, p, thru) => { let over = 0, today = 0; const day = Math.floor(Math.max(0, at - 1) / 18) * 18; for (let i = 0; i < thru; i++) if (s[i] != null) { over += s[i] - par(r, i); if (i >= day) today += s[i] - par(r, i); } return { key, name, p, over, today, thru, scores:s, tie:false, pos:0, out:!!r.net && r.i >= r.n && thru < r.n }; };   // out: never finished
   const all = [...r.players.filter(p => !p.extra).map(p => row('p' + p.id, p.name, p.scores, p, at + (at < r.n && p.scores[at] != null ? 1 : 0))), ...r.field.map(f => row('f' + f.rival, f.name, f.scores, null, f.net ? f.scores.length : at + (at < r.n && live?.has(f.rival) && f.scores[at] != null ? 1 : 0)))];
   all.sort((a, b) => (b.key === r.champ) - (a.key === r.champ) || a.out - b.out || a.over - b.over || !!b.p - !!a.p || b.thru - a.thru);
-  all.forEach((e, k) => { const q = all[k - 1], first = r.champ && k === 1; e.pos = q && !first && q.over === e.over && q.out === e.out ? q.pos : k + 1; }); for (const e of all) e.tie = all.filter(q => q.pos === e.pos).length > 1; return all;
+  all.forEach((e, k) => { const q = all[k - 1], first = r.champ === all[0].key && k === 1; e.pos = q && !first && q.over === e.over && q.out === e.out ? q.pos : k + 1; }); for (const e of all) e.tie = all.filter(q => q.pos === e.pos).length > 1; return all;
 };
 
 // A tour: tournaments in a row, one on each course, with points for each. Every one is an ordinary tournament with tour: { id, k: its place in the tour, list: the courses },
 // so a tour is worked out from the rounds and nothing else is saved, except a mark (gone) under its id if the player ends it early.
 B.POINTS = [100, 70, 50, 40, 32, 26, 20, 15, 10, 5];
+B.share = (pos, n) => Math.round(Array.from({ length:n }, (_, i) => B.POINTS[pos - 1 + i] ?? 1).reduce((a, v) => a + v, 0) / n);   // the points of a place that n share. 1 from the eleventh on
 B.tours = () => {                    // newest first. done: the finished ones by place, k: the next to play, open: that one if it has begun, over: all are played, ended: given up
   const by = {}; for (const r of [...B.done(), ...B.open()].sort((a, b) => b.at - a.at)) { const t = (r.open || r).tour; if (!t) continue; const q = by[t.id] ||= { id:t.id, list:t.list, done:[], open:null, ended:!!all[t.id]?.gone }; if (r.open) q.open ||= r; else q.done[t.k] ||= r; }
   return Object.values(by).map(q => { const k = q.done.length; return { ...q, k, open:q.open?.open.tour.k === k ? q.open : null, over:k >= q.list.length }; });
@@ -60,7 +61,7 @@ B.tours = () => {                    // newest first. done: the finished ones by
 B.tour = () => B.tours().find(t => !t.over && !t.ended) || null;   // the one going on
 B.endTour = t => { if (t.open) B.remove(t.open.id); B.remove(t.id); };
 B.standings = (t, upto, par) => {    // after the tournaments up to and with this one. Tied places share their points. Level on points: the lowest total is first
-  const by = {}; for (const r of t.done.slice(0, upto + 1)) if (r) { const b = B.board(r, par); for (const e of b) { const n = b.filter(q => q.pos === e.pos).length, q = by[e.key] ||= { key:e.key, name:e.name, p:!!e.p, points:0, over:0, wins:0 }; q.points += Math.round(B.POINTS.slice(e.pos - 1, e.pos - 1 + n).reduce((a, v) => a + v, 0) / n); q.over += e.over; q.wins += e.pos === 1 ? 1 : 0; } }
+  const by = {}; for (const r of t.done.slice(0, upto + 1)) if (r) { const b = B.board(r, par); for (const e of b) { const n = b.filter(q => q.pos === e.pos).length, q = by[e.key] ||= { key:e.key, name:e.name, p:!!e.p, points:0, over:0, wins:0 }; q.points += B.share(e.pos, n); q.over += e.over; q.wins += e.pos === 1 ? 1 : 0; } }
   const rows = Object.values(by).sort((a, b) => b.points - a.points || a.over - b.over || b.p - a.p), level = (a, b) => a && b && a.points === b.points && a.over === b.over;
   rows.forEach((e, i) => { e.pos = level(e, rows[i - 1]) ? rows[i - 1].pos : i + 1; e.tie = !!(level(e, rows[i - 1]) || level(e, rows[i + 1])); }); return rows;
 };

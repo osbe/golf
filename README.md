@@ -90,7 +90,11 @@ A gallery follows the tournament from behind ropes by the tee, along the fairway
 
 **Multiplayer.** Up to seven people can play over the internet. Under Multiplayer, one player picks New online game, course and length, and gets a code and a link for the others, and presses Start when everyone is in the waiting room. Everyone plays the same holes at the same time, with the same pins and wind, and waits for the others at the card after each hole. The fewest strokes win, and computer players can take the empty places. While you wait, press Watch on the card: you see the shots your friends have hit on the hole, and then the rest as they come. Match play, skins and playoffs are not played online, so a tie for first is shared.
 
-If you lose the connection, keep playing: your scores are sent when it is back. Close the page, and you can go back in from the list under Multiplayer. The others don't wait for a player who is away, and can play on after 45 seconds without one who is slow. Online games only show when the game comes from the multiplayer server, so not in the Claude artifact. There, Multiplayer goes straight to playing on one device.
+**Monthly tour.** For friends who play at different times. Under Multiplayer, one person picks New monthly tour, the level, the tees and one or four rounds on each course, and shares the code or the link. Up to 30 people can be in it, and join at any time. Everyone plays the eight courses alone, in any order, with the same pins, wind and computer players, and only the results are shared, after every hole. Each course gives points, as in the Blekinge Tour, to everyone who has finished it, so they can change when more people do. The most points when the month ends wins. A new tour begins by itself at midnight on the 1st, Swedish time, and the earlier months stay in a list.
+
+The first try at a round counts: it can be stopped and resumed, but not played again. It can also be played without a connection, once the tour has been opened that month, and the result is sent later. Results from the month before are taken for three days. Each browser tells its own scores, and the server can't check them, so play with people you trust. There are no accounts: your place in the tour belongs to the browser you joined from. A tour nobody opens for 100 days is deleted.
+
+If you lose the connection in an online game, keep playing: your scores are sent when it is back. Close the page, and you can go back in from the list under Multiplayer. The others don't wait for a player who is away, and can play on after 45 seconds without one who is slow. Online games only show when the game comes from the multiplayer server, so not in the Claude artifact. There, Multiplayer goes straight to playing on one device.
 
 **Computer players.** They choose their own shots, make their own mistakes, and are about equally good over a round. The level you pick decides how steady they all are.
 
@@ -175,7 +179,9 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/field.js`: the computer's players in a tournament, played beside the game in a web worker
 - `js/book.js`: saved rounds and statistics
 - `js/net.js`: the connection to the multiplayer server
+- `js/league.js`: monthly tours: what to send, what the server said last, and who leads
 - `server/server.js`: the multiplayer server. It serves the game, creates and joins games, passes scores on and saves the games, each in a file, for 14 days after the last stroke
+- `server/tours.js`: the monthly tours on the server, each in a file
 - `js/replay.js`: which cameras a replay uses, and where they stand
 - `js/scene.js`: land, grass, sea, sky, light and mist, trees, birds, flag and divots
 - `js/golfer.js`: the golfer and the swing
@@ -187,10 +193,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=61`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=62`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=61/?v=62/' index.html
+sed -i 's/?v=62/?v=63/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -230,6 +236,12 @@ node test/net.js
 ```
 
 This plays a short game against the multiplayer server, and checks its limits.
+
+```bash
+node test/month.js
+```
+
+This plays a monthly tour against the server, over a change of month and with a lost connection.
 
 ## Hosting
 
