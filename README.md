@@ -105,6 +105,8 @@ If you lose the connection, keep playing: your scores are sent when it is back. 
 
 Rounds are saved in your browser. When the game runs as a Claude artifact, they are also saved privately to your account there, so they follow you to your other devices.
 
+**As an app.** On a phone or computer you can install the game and open it from its own icon, without the browser around it. In Chrome and Edge, press Install as an app under Controls and settings. On an iPhone, press Share in Safari and then Add to Home Screen. There the app keeps its own rounds, apart from those in Safari, and invitation links open in Safari, so type the code instead. It still needs a connection to start.
+
 **Light** in the menu sets the time and weather. Auto follows the round, from mist on the 1st to evening sun on the 18th. Or pick Mist, Clear, Evening or Grey for the whole round. The light changes the look and the sounds, not how the ball flies.
 
 ![Evening on the 8th at Trummenäs](docs/evening.jpg)
@@ -168,10 +170,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/audio.js`: plays them, and makes the wind, sea and birds
 - `js/util.js`: shared maths
 
-`index.html` loads these files with a version number, such as `js/game.js?v=57`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=58`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=57/?v=58/' index.html
+sed -i 's/?v=58/?v=59/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
