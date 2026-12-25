@@ -1,17 +1,17 @@
-// node test/browser.js [pictures folder]
+// node test/browser.js [pictures folder] [computer, phone or offline: only that part]
 // Plays the real game in Chrome: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, and the next hole.
 // First: npm ci --prefix test, and npm ci --prefix server. CHROME: the browser to use, if it is not the installed Google Chrome. GPU=1: draw with the graphics card.
 const fs = require('fs'), os = require('os'), path = require('path'), { chromium } = require('playwright-core'), { create } = require('../server/server.js');
-const PICS = process.argv[2], data = fs.mkdtempSync(path.join(os.tmpdir(), 'golf-browser-')), errors = [], began = Date.now();
+const [, , PICS, ONLY] = process.argv, data = fs.mkdtempSync(path.join(os.tmpdir(), 'golf-browser-')), errors = [], began = Date.now();
 const say = (...a) => console.log(((Date.now() - began) / 1000).toFixed(0).padStart(3) + ' s', ...a);
 const must = (ok, what) => { if (!ok) throw new Error('Not so: ' + what); say('ok:', what); };
 const state = p => p.evaluate(() => { const { phase, R, P, hole, surf } = G.debug.get(); return { phase, hole:hole?.n, i:R?.i, course:R?.course, strokes:P?.strokes, scores:R?.players[0].scores, ball:P?.ball, surf }; });
-const phase = (p, ...names) => p.waitForFunction(n => n.includes(G.debug.get().phase), names);
+const until = (p, ...names) => p.waitForFunction(n => n.includes(G.debug.get().phase), names);
 const ready = p => p.waitForFunction(() => typeof G !== 'undefined' && G.debug?.get().phase === 'menu' && !document.getElementById('menu').inert && document.getElementById('splash').classList.contains('gone'));
 
-// Without a graphics card a picture takes up to a second, so the game's own loop would crawl. Here its clock goes on in the same small steps, with a picture every other second.
+// Without a graphics card a picture takes up to a second, so the game's own loop would crawl. Here its clock goes on in the same small steps, with pictures a fifth of the time at most.
 const run = p => p.evaluate(() => {
-  const S = G.scene, draw = S.render; let last = 0; S.render = (...a) => { if (performance.now() - last > 2000) { draw(...a); last = performance.now(); } };
+  const S = G.scene, draw = S.render; gl = S.r.getContext(), dot = new Uint8Array(4); let next = 0; S.render = (...a) => { const t = performance.now(); if (t < next) return; draw(...a); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); next = performance.now() + Math.max(500, (performance.now() - t) * 4); };   // reading a dot back waits until the picture is done
   G.debug.manual = true; window.holdFor = 0; const go = () => { const { phase, t } = G.debug.get(); if (!['menu', 'load', 'card'].includes(phase) && !(phase === 'back' && t >= window.holdFor)) G.debug.tick(1 / 60, phase === 'back' ? 1 : 4); setTimeout(go, 10); }; go();
 });
 // Holds the key or the button for sec seconds of the game's clock, which stands still at the top until it is let go. So the power is the same on a slow machine.
@@ -19,14 +19,14 @@ const swing = async (p, sec, press, release) => { await p.evaluate(s => { window
 
 // Every run gets the same chance, so that it plays the same shots.
 const visit = async (browser, port, name, view) => {
-  const c = await browser.newContext(view), p = await c.newPage(); p.setDefaultTimeout(45000);
+  const c = await browser.newContext(view), p = await c.newPage(); p.setDefaultTimeout(80000);
   p.on('pageerror', e => errors.push(`${name}: ${e.message}`)); p.on('console', m => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
   await p.addInitScript(() => { let n = 7; Math.random = () => (n = n * 16807 % 2147483647) / 2147483647; localStorage['islands-settings'] ||= JSON.stringify({ qual:0, sound:0, level:1, course:3 }); }); await p.goto(`http://localhost:${port}/`); await ready(p); await run(p);
   return { c, p, pic:async k => { if (PICS) { fs.mkdirSync(PICS, { recursive:true }); await p.screenshot({ path:path.join(PICS, `${name}-${k}.png`) }); } } };
 };
 const teeOff = async (p, course) => {
   await p.click('#bSolo'); await p.click('#soloP button >> nth=0'); await p.click(`#course [data-i="${course}"]`); await p.click('#start');
-  await phase(p, 'intro', 'aim'); await phase(p, 'aim');
+  await until(p, 'intro', 'aim'); await until(p, 'aim');
 };
 const putt = p => p.evaluate(() => {   // half a metre from the hole, on the green
   const { hole } = G.debug.get(), { x, z } = hole.pin; for (let a = 0; a < 6.3; a += .5) { const q = [x + Math.sin(a) * .5, z + Math.cos(a) * .5]; if (hole.surf(...q) === 'green') return G.debug.put(...q); }
@@ -36,18 +36,18 @@ const computer = async (browser, port) => {
   const { c, p, pic } = await visit(browser, port, 'computer', { viewport:{ width:900, height:600 } }); await pic('menu');
   await teeOff(p, 4); let s = await state(p); must(s.course === 4 && s.hole === 0 && s.strokes === 0 && s.surf === 'tee', 'the round begins on the first tee of the chosen course'); await pic('tee');
 
-  await swing(p, .8, () => p.keyboard.down('Space'), () => p.keyboard.up('Space')); await p.waitForFunction(() => G.debug.get().P.strokes > 0); await phase(p, 'aim'); s = await state(p);
+  await swing(p, .8, () => p.keyboard.down('Space'), () => p.keyboard.up('Space')); await p.waitForFunction(() => G.debug.get().P.strokes > 0); await until(p, 'aim'); s = await state(p);
   must(s.strokes === 1 && Math.hypot(s.ball.x, s.ball.z) > 20 || s.strokes === 2, 'Space swings, the ball flies and the stroke counts'); await pic('second');
 
-  await p.reload(); await ready(p); await run(p); await p.click('#resume'); await phase(p, 'aim'); const t = await state(p);
+  await p.reload(); await ready(p); await run(p); await p.click('#resume'); await until(p, 'aim'); const t = await state(p);
   must(t.course === 4 && t.strokes === s.strokes && Math.hypot(t.ball.x - s.ball.x, t.ball.z - s.ball.z) < .01, 'after a reload, Resume goes on from the same place'); await pic('resumed');
 
-  await putt(p); await phase(p, 'aim'); s = await state(p); await swing(p, .5, () => p.keyboard.down('Space'), () => p.keyboard.up('Space')); await p.waitForFunction(() => G.debug.get().R.players[0].scores.length === 1 || G.debug.get().phase === 'aim' && G.debug.get().P.strokes > 1);
+  await putt(p); await until(p, 'aim'); s = await state(p); await swing(p, .5, () => p.keyboard.down('Space'), () => p.keyboard.up('Space')); await p.waitForFunction(() => G.debug.get().R.players[0].scores.length === 1 || G.debug.get().phase === 'aim' && G.debug.get().P.strokes > 1);
   must((await state(p)).scores[0] === s.strokes + 1, 'a short putt drops, and the score is right'); await p.waitForSelector('#card[open]'); await pic('card');
-  await p.click('#cardGo'); await phase(p, 'intro', 'aim'); s = await state(p); must(s.i === 1 && s.hole === 1, 'the card leads on to the second hole'); await c.close();
+  await p.click('#cardGo'); await until(p, 'intro', 'aim'); s = await state(p); must(s.i === 1 && s.hole === 1, 'the card leads on to the second hole'); await c.close();
 };
 
-const telephone = async (browser, port) => {
+const phone = async (browser, port) => {
   const { c, p, pic } = await visit(browser, port, 'phone', { viewport:{ width:390, height:760 }, hasTouch:true, isMobile:true }); await pic('menu'); must(await p.evaluate(() => { const m = document.getElementById('menu'); return m.scrollHeight <= m.clientHeight && m.scrollWidth <= m.clientWidth; }), 'the first page fits on a phone');
   for (const [open, id] of [['#bBook', '#book'], ['#bHelp', '#help']]) { await p.tap(open); must(await p.locator(id).evaluate(e => e.open), id + ' opens'); await p.keyboard.press('Escape'); }
   await p.tap('#bClub'); await p.waitForSelector('[data-page="club"]:not([hidden])'); await p.tap('#back'); await p.waitForSelector('[data-page="home"]:not([hidden])');
@@ -63,7 +63,7 @@ const offline = async (browser, port) => {
 (async () => {
   const s = create({ data }); await new Promise(f => s.server.listen(0, '127.0.0.1', f)); const port = s.server.address().port; let bad = 0;
   const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath:process.env.CHROME } : { channel:'chrome' }), args:process.env.GPU ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  try { for (const r of await Promise.allSettled([computer, telephone, offline].map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
+  try { for (const r of await Promise.allSettled([computer, phone, offline].filter(f => !ONLY || f.name === ONLY).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
   for (const e of errors) { bad++; console.log('ERROR IN THE PAGE', e); }
   console.log(bad ? `browser: ${bad} wrong` : 'browser ok'); process.exit(bad ? 1 : 0);
 })();
