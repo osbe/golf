@@ -11,7 +11,7 @@ const ready = p => p.waitForFunction(() => typeof G !== 'undefined' && G.debug?.
 
 // Without a graphics card a picture takes up to a second, so the game's own loop would crawl. Here its clock goes on in the same small steps, with pictures a fifth of the time at most.
 const run = p => p.evaluate(() => {
-  const S = G.scene, draw = S.render; gl = S.r.getContext(), dot = new Uint8Array(4); let next = 0; S.render = (...a) => { const t = performance.now(); if (t < next) return; draw(...a); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); next = performance.now() + Math.max(500, (performance.now() - t) * 4); };   // reading a dot back waits until the picture is done
+  const S = G.scene, draw = S.render, gl = S.r.getContext(), dot = new Uint8Array(4); let next = 0; S.render = (...a) => { const t = performance.now(); if (t < next) return; draw(...a); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); next = performance.now() + Math.max(500, (performance.now() - t) * 4); };   // reading a dot back waits until the picture is done
   G.debug.manual = true; window.holdFor = 0; const go = () => { const { phase, t } = G.debug.get(); if (!['menu', 'load', 'card'].includes(phase) && !(phase === 'back' && t >= window.holdFor)) G.debug.tick(1 / 60, phase === 'back' ? 1 : 4); setTimeout(go, 10); }; go();
 });
 // Holds the key or the button for sec seconds of the game's clock, which stands still at the top until it is let go. So the power is the same on a slow machine.
