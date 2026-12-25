@@ -74,6 +74,7 @@ const result = () => {
   if (duel()) catchUp();
   if (!play.P.holed && play.R.players.length === 1) { save(); if (play.R.league) G.league.note(play.R, { i:play.R.i, n:play.P.strokes, ball:[play.P.ball.x, play.P.ball.z], air:null }); }
   if (play.R.net) { N.send({ t:'shot', i:play.R.i, d:G.reel.pack(play.shot) || '' }); G.online.tellMe(); }   // the shot first, so that a friend who watches sees it before the score
+  if (play.R.lesson) G.teach.judge();
   hudScore(); play.phase = 'rest'; play.t = 0; { const left = play.R.players.filter(p => !p.holed); if (left.length) { const b = nextUp(left).ball; S.scout(b.x, b.z, G.suggest(play.hole, b).dir); } }
 };
 const duel = () => play.R.mode === 1 || play.R.mode === 2;
@@ -97,11 +98,11 @@ const mark = v => { if (play.phase !== 'flight') $('meter').classList.remove('pu
 const meterSet = v => { $('mSet').hidden = v == null; if (v != null) $('mSet').style.bottom = pct(v); };
 const press = () => { if (play.phase === 'replay') return cut();
   G.audio.start();
-  if (play.phase === 'intro') { if (play.t > .25) turn(); return; }
+  if (play.phase === 'intro') { if (play.t > .25) { if (play.R.lesson) G.teach.place(); turn(); } return; }
   if (play.phase === 'aim' && !play.P.cpu) { play.phase = phone.matches ? 'ready' : 'back'; play.t = 0; play.held = true; $('hint').textContent = ''; big(false); shapes(false); more(false); nudge(false); return; }
   if (play.phase === 'back' && !play.P.cpu && !play.held && play.t > .12) return strike0();
   if (play.phase === 'down' && !play.P.cpu && play.sw.err == null && !play.club.putter && play.sw.tap !== false) { play.sw.err = snapErr(); if (play.t >= play.sw.dur) hit(); }
-  if (play.phase === 'rest' && play.t > .4) next();
+  if (play.phase === 'rest' && play.t > (play.R.lesson ? 1.2 : .4)) next();
 };
 const READY = .5;
 const release = () => { if (play.phase === 'back' && play.held && !play.P.cpu) { if (play.t > .16) strike0(); else play.held = false; } play.held = false; };
@@ -132,7 +133,7 @@ const hit = () => {
   $('hint').textContent = '';
 };
 // A shot counts from the moment the ball is hit. What decides it is saved then, chance (die) and all, so if the page goes away the same shot goes on.
-const AIR = 'golf-air', counts = () => !play.P.cpu && play.R.players.length === 1; let die = Math.random; play.given = null;   // given: a shot the server knew about
+const AIR = 'golf-air', counts = () => !play.P.cpu && !play.R.lesson && play.R.players.length === 1; let die = Math.random; play.given = null;   // given: a shot the server knew about
 const goOn = () => {
   const a = play.given || store.get(AIR); play.given = null; if (!play.P || play.phase !== 'aim' || !counts() || !a || a.id !== play.R.id || a.i !== play.R.i || a.n !== play.P.strokes || !G.CLUBS[a.c]) return;
   play.P.ball = { x:a.x, z:a.z }; play.surf = play.hole.surf(a.x, a.z); play.dir = a.d; play.bend = a.b; play.high = a.h; useClub(a.c); Go.place(a.x, a.z, play.dir, play.hole); setPeg(); S.aim.visible = S.pline.visible = S.showGrid = false; play.sw = { power:a.p, ...tempo(a.p), err:a.e, seed:a.s }; grow = 0; meterSet(a.p); play.phase = 'down'; play.t = 0; toast('Your last shot goes on', 0, 2000);
@@ -147,7 +148,7 @@ const startShot = () => { play.shot = { x:play.P.ball.x, z:play.P.ball.z, dir:pl
 const wrapShot = () => {             // the ball has stopped: is this one worth seeing again?
   const s = play.shot; s.f.push(play.st.x, play.st.y, play.st.z); s.holed = play.st.mode === 'cup'; G.reel.time(s);
   const near = dist(play.st, play.hole.pin), dry = play.st.mode !== 'water' && !play.hole.oob(play.st.x, play.st.z), n = play.P.strokes + 1 - play.hole.par;
-  s.auto = !!set.again && (s.holed ? !play.st.putt || n <= -2 && s.from > 2 || !play.P.cpu && s.from > 7 : !play.P.cpu && dry && !play.st.putt && play.hole.surf(play.st.x, play.st.z) === 'green' && (s.from > 60 ? near < 1.6 : s.from > 25 && near < .6)); $('bTv').hidden = play.P.cpu && !s.holed;
+  s.auto = !!set.again && !play.R.lesson && (s.holed ? !play.st.putt || n <= -2 && s.from > 2 || !play.P.cpu && s.from > 7 : !play.P.cpu && dry && !play.st.putt && play.hole.surf(play.st.x, play.st.z) === 'green' && (s.from > 60 ? near < 1.6 : s.from > 25 && near < .6)); $('bTv').hidden = play.P.cpu && !s.holed;
 };
 const replay = () => { if (!play.shot || !play.shot.end || play.reel || !(play.phase === 'rest' || play.phase === 'aim' && !play.P.cpu)) return; play.shot.auto = false; $('tvT').textContent = 'Replay'; $('tvS').textContent = 'Tap or press any key to skip'; $('tvBack').hidden = true; runReel(play.phase === 'aim' ? { dir:play.dir, club:play.club.i, bend:play.bend, high:play.high } : null); };
 const runReel = (back, guest) => {
@@ -175,7 +176,7 @@ const cut = () => {                  // over, or skipped: back to where the game
   turn(); if (play.P.cpu) return; play.dir = r.back.dir; play.bend = r.back.bend; play.high = r.back.high; useClub(r.back.club); behind(); snap();
 };
 $('bAgain').onclick = $('bTv').onclick = e => { e.currentTarget.blur(); replay(); };
-const next = () => { if (play.phase !== 'rest') return; play.phase = 'go'; turn(); };
+const next = () => { if (play.phase !== 'rest') return; play.phase = 'go'; if (play.R.lesson) G.teach.next(); else turn(); };
 const events = () => { for (const e of play.st.ev.splice(0)) { play.shot.ev.push({ ...e, q:play.st.t }); if (!play.shot.land && (e.type === 'bounce' || e.type === 'splash' || e.type === 'leaves')) play.shot.land = play.st.t;
   if (e.type === 'bounce' && play.st.drive) { play.st.drive = false; play.carry = { x:e.x, y:e.y, z:e.z, t:0 }; $('carryD').textContent = D(Math.hypot(e.x - play.st.x0, e.z - play.st.z0)); }
   noise(e); if (e.type === 'splash') fans('oh', .9); } };
@@ -186,7 +187,7 @@ const noise = e => { const a = G.audio, s = play.hole.surf(e.x, e.z);
 const keys = {}; let aimV = 0;
 let clock = 0;
 const update = dt => {
-  play.t += dt; clock = performance.now(); teeClap(); if (play.R?.mode === 3 && play.due.length) fieldTick(dt);
+  G.teach.tick();   play.t += dt; clock = performance.now(); teeClap(); if (play.R?.mode === 3 && play.due.length) fieldTick(dt);
   if (play.phase === 'aim') {
     Go.pose('idle', 0, 0, play.t);
     const k = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
@@ -203,7 +204,7 @@ const update = dt => {
     const real = Go.real(play.sw.dur, play.sw.rate), q = clamp((play.t - (play.sw.dur - real)) / real);
     if (w < 1) swingTo('down', motion(play.t)); else { play.sw.done = true; Go.move('thru', motion(play.t - play.sw.dur)); }
     if (!play.sw.wh && q > .5 && !play.club.putter) { play.sw.wh = 1; G.audio.play('whoosh', play.club.chip ? .15 : clamp(play.sw.power + .2)); }
-    if (w >= 1 && (play.sw.err != null || play.t > play.sw.dur + Math.min(play.sw.win, .4))) { if (play.sw.err == null) play.sw.err = Math.max(.35, snapErr()); hit(); }
+    if (w >= 1 && (play.sw.err != null || play.t > play.sw.dur + Math.min(play.sw.win, .4))) { if (play.sw.err == null) { play.sw.err = Math.max(.35, snapErr()); play.sw.missed = true; } hit(); }
   } else if (play.phase === 'watch') Go.pose('idle', 0, 0, play.t);
   else if (play.phase === 'replay') { runReplay(dt); const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 2); }
   else if (play.phase === 'flight' || play.phase === 'rest') {
@@ -213,7 +214,7 @@ const update = dt => {
       while (play.acc > h && (play.st.mode === 'air' || play.st.mode === 'roll')) { G.step(play.st, h, play.hole, play.wind, die, play.R.level === 0); play.acc -= h; if (++play.shot.n % 4 === 0) play.shot.f.push(play.st.x, play.st.y, play.st.z); if (play.st.t * 240 % (play.st.putt ? 12 : 4) < 1 && S.path.length < 690) S.path.push({ x:play.st.x, y:play.st.y, z:play.st.z }); }
       S.setBall(play.st.x, play.st.y, play.st.z); $('pinD').textContent = near(Math.hypot(play.st.x - play.hole.pin.x, play.st.z - play.hole.pin.z)); events(); if ((mapN = (mapN + 1) % 6) === 0) drawMap();
       if (play.st.mode !== 'air' && play.st.mode !== 'roll') result();
-    } else { const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 3); if (play.shot?.auto && play.t > 1.7) replay(); else if (play.t > 2.4) next(); }
+    } else { const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 3); if (play.shot?.auto && play.t > 1.7) replay(); else if (play.t > (play.R.lesson ? 5 : 2.4)) next(); }
   }
 };
 let mapN = 0;

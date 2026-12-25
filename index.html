@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on nine 18-hole courses: detailed models of real courses in Blekinge, Sweden, from Sölvesborg to Karlskrona, and Möre in Småland. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
-<link rel="stylesheet" href="css/fonts.css?v=79">
-<link rel="stylesheet" href="css/style.css?v=79">
+<link rel="stylesheet" href="css/fonts.css?v=80">
+<link rel="stylesheet" href="css/style.css?v=80">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -82,6 +82,7 @@
   <p id="news" role="status"></p>
   <p id="toast" role="status"></p>
   <p id="hint"></p>
+  <section id="teach" role="status" hidden><strong id="teachT"></strong><span id="teachS"></span><button id="teachGo" hidden>To the menu</button></section>
 </div>
 
 <main id="menu">
@@ -92,7 +93,7 @@
 
     <section data-page="home">
       <div class="picks big"><button type="button" id="bSolo"><strong>Single player</strong><span>On your own or against the computer</span></button><button type="button" id="bMulti"><strong>Multiplayer</strong><span>With friends, here or online</span></button></div>
-      <div id="goOn" hidden><h3>Continue</h3><ul><li id="rowR" hidden><div><strong id="resumeT"></strong><span id="resumeN"></span></div><button type="button" id="resume" class="main">Resume</button></li><li id="rowT" hidden><div><strong id="tourT"></strong><span id="tourN"></span></div><button type="button" id="bTour">Open</button></li><li id="rowA" hidden><div><strong id="awayT"></strong><span id="awayN"></span></div><button type="button" id="bAway">Play</button></li><li id="rowM" hidden><div><strong id="monthT0"></strong><span id="monthN"></span></div><button type="button" id="bMonth">Open</button></li><li id="rowL" hidden><div><strong id="lastT"></strong><span id="lastN"></span></div><button type="button" id="bLast">Play again</button></li></ul></div>
+      <div id="goOn" hidden><h3 id="goOnT">Continue</h3><ul><li id="rowN" hidden><div><strong>New here?</strong><span>Three short lessons: the swing, the chip and the putt</span></div><button type="button" id="bTeach" class="main">Learn to play</button></li><li id="rowR" hidden><div><strong id="resumeT"></strong><span id="resumeN"></span></div><button type="button" id="resume" class="main">Resume</button></li><li id="rowT" hidden><div><strong id="tourT"></strong><span id="tourN"></span></div><button type="button" id="bTour">Open</button></li><li id="rowA" hidden><div><strong id="awayT"></strong><span id="awayN"></span></div><button type="button" id="bAway">Play</button></li><li id="rowM" hidden><div><strong id="monthT0"></strong><span id="monthN"></span></div><button type="button" id="bMonth">Open</button></li><li id="rowL" hidden><div><strong id="lastT"></strong><span id="lastN"></span></div><button type="button" id="bLast">Play again</button></li></ul></div>
       <nav class="more" aria-label="More"><button type="button" id="bBook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Statistics</span></button><button type="button" id="bClub" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V3l11 4.5L7 12M4 21h8"/></svg><span>Clubhouse</span></button><button type="button" id="bHelp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6M8 14.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6"/></svg><span>Settings</span></button></nav>
     </section>
 
@@ -159,6 +160,7 @@
   <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div><button id="bookGo">Back to the menu</button></dialog>
 <dialog id="help" aria-labelledby="helpT"><h2 id="helpT" tabindex="-1" autofocus>Controls and settings</h2>
   <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="again"></div><div class="seg" id="qual"></div>
+  <div><button type="button" id="bTeach2">Learn to play</button><p class="note">Three short lessons: the swing, the chip and the putt.</p></div>
   <div id="install" hidden><button type="button" id="bInstall">Install as an app</button><p id="installT" hidden>To install it as an app, press Share in Safari and then Add to Home Screen.</p></div>
   <div id="linkB" hidden><button type="button" id="bLink">Link your devices</button><p class="note">Go on with a round on your phone that you began on your computer, and the other way round.</p></div>
   <p id="offline" class="note" hidden>The game is saved on this device, so you can also play without a connection.</p>
@@ -178,35 +180,36 @@
 <p id="fail" hidden></p>
 
 <script src="js/three.js?v=149"></script>
-<script src="js/util.js?v=79"></script>
-<script src="js/course.js?v=79"></script>
-<script src="js/rivals.js?v=79"></script>
-<script src="js/physics.js?v=79"></script>
-<script src="js/courses.js?v=79"></script>
-<script src="js/site.js?v=79"></script>
-<script src="js/replay.js?v=79"></script>
-<script src="js/scene.js?v=79"></script>
-<script src="js/crowd.js?v=79"></script>
-<script src="js/golfer.js?v=79"></script>
-<script src="js/sound.js?v=79"></script>
-<script src="js/audio.js?v=79"></script>
-<script src="js/field.js?v=79"></script>
-<script src="js/book.js?v=79"></script>
-<script src="js/pace.js?v=79"></script>
-<script src="js/net.js?v=79"></script>
-<script src="js/league.js?v=79"></script>
-<script src="js/qr.js?v=79"></script>
-<script src="js/link.js?v=79"></script>
-<script src="js/club.js?v=79"></script>
-<script src="js/words.js?v=79"></script>
-<script src="js/view.js?v=79"></script>
-<script src="js/tour.js?v=79"></script>
-<script src="js/cards.js?v=79"></script>
-<script src="js/game.js?v=79"></script>
-<script src="js/online.js?v=79"></script>
-<script src="js/menu.js?v=79"></script>
-<script src="js/stats.js?v=79"></script>
-<script src="js/devices.js?v=79"></script>
-<script src="js/start.js?v=79"></script>
+<script src="js/util.js?v=80"></script>
+<script src="js/course.js?v=80"></script>
+<script src="js/rivals.js?v=80"></script>
+<script src="js/physics.js?v=80"></script>
+<script src="js/courses.js?v=80"></script>
+<script src="js/site.js?v=80"></script>
+<script src="js/replay.js?v=80"></script>
+<script src="js/scene.js?v=80"></script>
+<script src="js/crowd.js?v=80"></script>
+<script src="js/golfer.js?v=80"></script>
+<script src="js/sound.js?v=80"></script>
+<script src="js/audio.js?v=80"></script>
+<script src="js/field.js?v=80"></script>
+<script src="js/book.js?v=80"></script>
+<script src="js/pace.js?v=80"></script>
+<script src="js/net.js?v=80"></script>
+<script src="js/league.js?v=80"></script>
+<script src="js/qr.js?v=80"></script>
+<script src="js/link.js?v=80"></script>
+<script src="js/club.js?v=80"></script>
+<script src="js/words.js?v=80"></script>
+<script src="js/view.js?v=80"></script>
+<script src="js/tour.js?v=80"></script>
+<script src="js/cards.js?v=80"></script>
+<script src="js/game.js?v=80"></script>
+<script src="js/online.js?v=80"></script>
+<script src="js/menu.js?v=80"></script>
+<script src="js/stats.js?v=80"></script>
+<script src="js/devices.js?v=80"></script>
+<script src="js/teach.js?v=80"></script>
+<script src="js/start.js?v=80"></script>
 </body>
 </html>
