@@ -1,4 +1,4 @@
-// How sharp the picture can be on this machine. Too slow: draw fewer pixels, then drop the reflections. Knows nothing about the screen: game.js tells it how long each picture took.
+// How sharp the picture can be on this machine. Too slow: draw fewer pixels, then drop the reflections. Knows nothing about the screen: start.js tells it how long each picture took.
 // A step down has to pay for itself, twice in a row, as the speed of a computer goes up and down by chance. If three steps don't help, something else sets the pace and the picture goes back to what it was.
 // Every new hole is a new chance: what made the game slow may be gone, so it tries one step up.
 G.pace = top => {

@@ -1,4 +1,4 @@
-// node test/browser.js [pictures folder] [computer, phone, offline or courses: only that part]
+// node test/browser.js [pictures folder] [computer, phone, offline, courses, online or pages: only that part]
 // Plays the real game in Chrome: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, and the next hole.
 // First: npm ci --prefix test, and npm ci --prefix server. CHROME: the browser to use, if it is not the installed Google Chrome. GPU=1: draw with the graphics card.
 const fs = require('fs'), os = require('os'), path = require('path'), { chromium } = require('playwright-core'), { create } = require('../server/server.js');
@@ -71,10 +71,29 @@ const courses = async (browser, port) => {   // one course at the start, and the
   await p.waitForFunction(() => G.debug.get().R.field.filter(f => f.scores[0] > 0).length === 6); must(await files() === 'carlskrona,ronneby', 'the computer\'s players play the new course too'); await c.close();
 };
 
+const online = async (browser, port) => {    // two friends in one game, and the pages that need the server
+  const small = { viewport:{ width:640, height:400 } }, [a, b] = await Promise.all(['host', 'friend'].map(n => visit(browser, port, n, small)));
+  await a.p.click('#bMulti'); await a.p.click('#bNet'); await a.p.fill('#meN', 'Anna'); await a.p.click('#netFill button >> nth=0'); await a.p.click('#start'); await a.p.click('#course [data-i="2"]'); await a.p.click('#start');
+  await a.p.waitForFunction(() => /\w{4}-\w{4}/.test(document.getElementById('roomCode').textContent)); const code = await a.p.textContent('#roomCode');
+  await b.p.click('#bMulti'); await b.p.click('#bJoin'); await b.p.fill('#meN', 'Bo'); await b.p.fill('#netCode', code); await b.p.click('#start'); await a.p.waitForFunction(() => /Bo/.test(document.getElementById('roomWho').textContent)); must(true, 'a friend joins with the code');
+  await a.pic('room'); await a.p.click('#roomGo'); await Promise.all([a, b].map(q => until(q.p, 'aim'))); must((await state(b.p)).course === 2, 'the host starts, and both stand on the tee');
+  await swing(a.p, .8, () => a.p.keyboard.down('Space'), () => a.p.keyboard.up('Space')); await b.p.waitForFunction(() => { const f = G.debug.get().R.field.find(f => f.name === 'Anna'); return f?.net?.strokes > 0 || G.debug.get().R.net.reels.length > 0; }); must(true, 'the friend is told of the shot');
+  await a.p.reload(); await a.p.waitForFunction(() => typeof G !== 'undefined' && G.debug?.get().R); await run(a.p); await until(a.p, 'aim'); must((await state(a.p)).strokes > 0, 'after a reload the game goes on by itself'); await Promise.all([a, b].map(q => q.c.close()));
+};
+
+const pages = async (browser, port) => {     // every page of the menu opens
+  const { c, p, pic } = await visit(browser, port, 'pages', { viewport:{ width:900, height:600 } }), at = n => p.waitForSelector(`[data-page="${n}"]:not([hidden])`), home = async () => { while (await p.isVisible('#back')) await p.click('#back'); await at('home'); };
+  await p.click('#bClub'); await at('club'); await p.waitForFunction(() => (document.getElementById('houseB').textContent + document.getElementById('houseN').textContent).length > 20); await pic('club'); await home();
+  for (const [k, n] of [[1, 'foes'], [3, 'tour'], [4, 'away']]) { await p.click('#bSolo'); await p.click(`#soloP button >> nth=${k}`); await at(n); await pic(n); await home(); }
+  await p.click('#bMulti'); await p.click('#bHere'); await at('here'); await home(); await p.click('#bMulti'); await p.click('#bMnew'); await at('mnew'); await p.fill('#meN', 'Anna'); await p.click('#start'); await at('month'); await p.waitForFunction(() => /\w{4}/.test(document.getElementById('monthCode').textContent)); await pic('month'); await home();
+  await p.click('#bHelp'); await p.click('#bLink'); await at('devices'); await p.click('#devNew'); await p.waitForFunction(() => /D-\w{4}/.test(document.getElementById('devC').textContent)); await pic('devices'); await home(); must(true, 'every page of the menu opens, and a tour and a device code can be made');
+  await p.click('#bSolo'); await p.click('#soloP button >> nth=4'); await p.click('#start'); await at('round'); await p.click('#start'); await until(p, 'aim'); must((await state(p)).course === 9, 'the away match begins at Möre'); await c.close();
+};
+
 (async () => {
   const s = create({ data }); await new Promise(f => s.server.listen(0, '127.0.0.1', f)); const port = s.server.address().port; let bad = 0;
   const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath:process.env.CHROME } : { channel:'chrome' }), args:process.env.GPU ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  try { for (const r of await Promise.allSettled([computer, phone, offline, courses].filter(f => !ONLY || f.name === ONLY).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
+  try { for (const some of [[computer, phone, offline], [courses, online, pages]]) for (const r of await Promise.allSettled(some.filter(f => !ONLY || f.name === ONLY).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
   for (const e of errors) { bad++; console.log('ERROR IN THE PAGE', e); }
   console.log(bad ? `browser: ${bad} wrong` : 'browser ok'); process.exit(bad ? 1 : 0);
 })();

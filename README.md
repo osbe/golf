@@ -206,7 +206,17 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/replay.js`: which cameras a replay uses, and where they stand
 - `js/scene.js`: land, grass, sea, sky, light and mist, trees, birds, flag and divots
 - `js/golfer.js`: the golfer and the swing
-- `js/game.js`: turns, controls, cameras and scorecard
+- The pages and the round, loaded in this order:
+  - `js/words.js`: how distances and scores are written, the levels and kinds of game, and what the player has chosen. Also `G.play`, with everything that changes during a game and that more than one of these files uses
+  - `js/view.js`: the camera, the map, the panels round the edge and the shape of a shot
+  - `js/tour.js`: tournaments, the Blekinge Tour, the away match and monthly tours
+  - `js/cards.js`: the scorecard
+  - `js/game.js`: turns, the swing, the replay, keys and touches
+  - `js/online.js`: the waiting room, and friends' shots and scores
+  - `js/menu.js`: the menu pages, the first page and the course behind them
+  - `js/stats.js`: your rounds, the clubhouse, and installing the game
+  - `js/devices.js`: the page for linked devices
+  - `js/start.js`: starts the game, finds new versions, and draws every picture
 - `js/sound.js`: makes the sounds of voices, ball and ground, in code. Open `test/sounds.html` to hear every sound
 - `js/clips.js`: recordings of strokes and applause, loaded when the first round begins
 - `js/audio.js`: plays them, and makes the wind, sea and birds
@@ -214,10 +224,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=76`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=77`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=76/?v=77/' index.html
+sed -i 's/?v=77/?v=78/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES`, so add new courses at the end of the list in `tools/courses.js`, and run it. Do that also when a course file has changed. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
