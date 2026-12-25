@@ -72,10 +72,14 @@ Each browser works out its own shots and sends the finished ones, so nothing is 
 - `js/clips.js`: recordings of strokes and applause, loaded when the first round begins
 - `js/audio.js`: plays them, and makes the wind, sea and birds
 - `js/util.js`: shared maths
+- `js/lang.js`: the game in English or Swedish
+- `js/sv.js`: the Swedish texts
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
 Saved rounds know their course by its place in `G.COURSES`, so add new courses at the end of the list in `tools/courses.js`, and run it. Do that also when a course file has changed. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
+
+**Languages.** English stands in the code and in `index.html`, and is the key to the Swedish in `js/sv.js`. Write a text as `tr('Next')` or ``tr`Hole ${n} at ${name}` ``, and add `"Hole {} at {}": "Hål {} på {}"`. `node test/swedish.js` lists texts without Swedish, and Swedish that is no longer used. The language is read when the page loads, so changing it reloads the page. The server answers in English, and the page translates.
 
 **Saved files.** `sw.js` saves each version whole, by its number, and takes the list of files from `index.html` and the style sheets. The start page is always asked for from the server first. On localhost all files are, so you see your changes at once.
 
@@ -120,7 +124,7 @@ Everything that is pushed to `main` goes live by itself, once the tests have pas
 npm ci --prefix server && npm ci --prefix test && node test/browser.js
 ```
 
-This plays the real game in the installed Google Chrome, in a minute or two: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, the next hole, a phone, a start without a connection, an online game between two browsers, every page of the menu, and the lessons. Add a comma-separated list of parts to run only those. Any error in the page fails it. Give it a folder to get pictures. GitHub runs all the tests here on every push, and also starts the finished container (`test/image.sh`).
+This plays the real game in the installed Google Chrome, in a minute or two: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, the next hole, a phone, a start without a connection, an online game between two browsers, every page of the menu, the lessons, and the game in Swedish. Add a comma-separated list of parts to run only those. Any error in the page fails it. Give it a folder to get pictures. GitHub runs all the tests here on every push, and also starts the finished container (`test/image.sh`).
 
 ```bash
 node test/sim.js 3 1

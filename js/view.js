@@ -1,6 +1,6 @@
 // What you see during a round apart from the 3D scene: the camera, the map, the panels round the edge, and the choice of shape for a shot.
 {
-const play = G.play;
+const tr = G.tr, play = G.play;
 const S = G.scene, Go = G.golfer, body = document.body;
 const { clamp, lerp, smooth, dist } = G;
 const { $, D, V, clubs, near, set } = G.words;
@@ -80,24 +80,24 @@ const drawMap = () => {
 // ---- Panels ----
 const reach = () => play.club.touch ? Math.min(play.club.range * G.liePower(play.club, play.surf), dist(play.P.ball, play.hole.pin)) : play.club.putter ? Math.min(play.club.range, dist(play.P.ball, play.hole.pin)) : G.shape(play.club, play.bend, play.high).carry * G.liePower(play.club, play.surf) * (play.P.cpu ? Math.pow(G.RIVALS[play.P.rival || 0].len, 1.4) : 1);
 const hud = () => {
-  $('holeNo').textContent = play.hole.n + 1; $('holeName').textContent = `Hole ${play.hole.n + 1}`; $('holeAt').textContent = play.hole.name; $('holeInfo').textContent = `Par ${play.hole.par}, ${D(play.hole.length)}`;
-  const sp = Math.hypot(play.wind.x, play.wind.z); $('windV').textContent = sp < .3 ? 'Calm' : set.units === 'yd' ? Math.round(sp * 2.237) + ' mph' : sp.toFixed(1) + ' m/s'; $('arrow').style.opacity = sp < .3 ? .25 : 1;
+  $('holeNo').textContent = play.hole.n + 1; $('holeName').textContent = tr`Hole ${play.hole.n + 1}`; $('holeAt').textContent = play.hole.name; $('holeInfo').textContent = tr`Par ${play.hole.par}, ${D(play.hole.length)}`;
+  const sp = Math.hypot(play.wind.x, play.wind.z); $('windV').textContent = sp < .3 ? tr('Calm') : set.units === 'yd' ? Math.round(sp * 2.237) + ' mph' : G.num(sp.toFixed(1)) + ' m/s'; $('arrow').style.opacity = sp < .3 ? .25 : 1;
   if (!play.P) return;
   body.toggleAttribute('data-solo', play.R.players.length === 1); body.toggleAttribute('data-tour', play.R.mode === 3); G.tour.leaders(); body.toggleAttribute('data-calm', sp < .3); body.toggleAttribute('data-small', !!(play.club.putter || play.club.touch));
   $('pName').textContent = play.P.rival == null ? play.P.name : play.P.name.replace(/ \D\S*/, ''); G.game.hudScore();
-  $('pShot').textContent = `Shot ${play.P.strokes + 1}, ${G.SURF[play.surf].label.toLowerCase()}`;
-  const d = dist(play.P.ball, play.hole.pin), up = play.hole.pin.y - play.hole.hAt(play.P.ball.x, play.P.ball.z); $('pinD').textContent = near(d); $('pinH').textContent = Math.abs(up) < .05 ? 'Level' : (set.units === 'yd' ? (play.surf === 'green' ? Math.round(Math.abs(up) * 39.37) + ' in' : Math.round(Math.abs(up) * 3.28) + ' ft') : Math.abs(up).toFixed(Math.abs(up) < 3 ? 2 : 0) + ' m') + (up > 0 ? ' up' : ' down');
-  $('clubN').textContent = play.club.name; const small = play.club.putter || play.club.touch, lie = G.liePower(play.club, play.surf), r = small ? play.club.range * (play.club.touch ? lie : 1) : reach(); $('clubD').textContent = small ? near(r) + ' at full' + (play.club.touch && lie < .99 ? `, ${Math.round(lie * 100)}%` : '') : D(r) + (lie < .99 ? `, ${Math.round(lie * 100)}%` : ' carry');
+  $('pShot').textContent = tr`Shot ${play.P.strokes + 1}, ${tr(G.SURF[play.surf].label).toLowerCase()}`;
+  const d = dist(play.P.ball, play.hole.pin), up = play.hole.pin.y - play.hole.hAt(play.P.ball.x, play.P.ball.z); $('pinD').textContent = near(d); $('pinH').textContent = Math.abs(up) < .05 ? tr('Level|flat') : (set.units === 'yd' ? (play.surf === 'green' ? Math.round(Math.abs(up) * 39.37) + tr(' in|inches') : Math.round(Math.abs(up) * 3.28) + tr(' ft')) : G.num(Math.abs(up).toFixed(Math.abs(up) < 3 ? 2 : 0)) + ' m') + (up > 0 ? tr(' up') : tr(' down'));
+  $('clubN').textContent = tr(play.club.name); const small = play.club.putter || play.club.touch, lie = G.liePower(play.club, play.surf), r = small ? play.club.range * (play.club.touch ? lie : 1) : reach(); $('clubD').textContent = small ? near(r) + tr(' at full') + (play.club.touch && lie < .99 ? `, ${Math.round(lie * 100)}%` : '') : D(r) + (lie < .99 ? `, ${Math.round(lie * 100)}%` : tr(' carry'));
   for (let i = 1; i < 5; i++) $('t' + i).textContent = small ? near(r * i / 4) : D(r * i / 4);
   const pin = play.club.touch ? (play.R.level === 0 ? G.chipPower(play.hole, play.P.ball, play.club, G.heading(play.P.ball, play.hole.pin), play.surf).p : 1) : small ? (d + clamp(up * 11, -d * .5, d) + .3) / r : d / r; $('mPin').hidden = !((play.R.level === 0 || play.R.lesson) && pin < 1.08); $('mPin').style.bottom = pct(pin);
   $('mSnap').hidden = $('tS').hidden = !!play.club.putter || play.R.level === 0; $('mSnap').style.bottom = pct(SN); $('mOver').hidden = small || play.R.level === 0;
-  $('meter').classList.toggle('sand', !!play.club.splash); $('tH').hidden = $('tT').hidden = !play.club.splash || play.R.level === 0; $('tS').textContent = play.club.splash ? 'Clean' : 'Snap';
+  $('meter').classList.toggle('sand', !!play.club.splash); $('tH').hidden = $('tT').hidden = !play.club.splash || play.R.level === 0; $('tS').textContent = play.club.splash ? tr('Clean') : tr('Snap');
 };
 const ease = () => play.club.touch ? 1.6 : 1 - .12 * (Math.abs(play.bend) + Math.abs(play.high));   // chips and splashes forgive more on the snap, shaped shots less
 const SN = G.SNAP, LOW = .36, TALL = 1.12 + LOW, pct = v => (v + LOW) / TALL * 100 + '%';   // LOW: room under zero, enough to show a late snap
 play.dir0 = 0;                       // where this shot started out facing
 const aimHud = () => {
-  const from = play.R.level ? play.dir0 : G.heading(play.P.ball, play.hole.pin), off = Math.atan2(Math.sin(play.dir - from), Math.cos(play.dir - from)), a = Math.abs(off * 57.3); $('aimD').textContent = a < .1 ? play.R.level ? 'Straight' : 'At pin' : a.toFixed(1) + '° ' + (off < 0 ? 'left' : 'right');
+  const from = play.R.level ? play.dir0 : G.heading(play.P.ball, play.hole.pin), off = Math.atan2(Math.sin(play.dir - from), Math.cos(play.dir - from)), a = Math.abs(off * 57.3); $('aimD').textContent = a < .1 ? play.R.level ? tr('Straight') : tr('At pin') : G.num(a.toFixed(1)) + '° ' + (off < 0 ? tr('left|aim') : tr('right|aim'));
   $('arrow').setAttribute('transform', `rotate(${(Math.atan2(play.wind.x, -play.wind.z) - play.dir) * 57.296})`);
   const up = d => { const [x, z] = ahead(play.P.ball, d); return [x, Math.max(play.hole.level(x, z), play.hole.hAt(x, z)) + .03, z]; };
   { const a = up(3.25), b = up(3.55); S.aim.position.set(...up(3.4)); S.aim.rotation.set(Math.atan2(b[1] - a[1], .3), -play.dir, 0, 'YXZ'); }
@@ -110,14 +110,14 @@ const useClub = i => { play.club = clubs[i]; Go.setClub(play.club); setPeg(); hu
 
 // ---- Shape: draw or fade, low or high ----
 play.bend = 0; play.high = 0;             // -1 draw .. 1 fade, -1 low .. 1 high. Straight again for every shot
-const shapeName = (b, h) => [['Low', '', 'High'][h + 1], ['draw', h ? '' : 'Straight', 'fade'][b + 1]].filter(Boolean).join(' ').replace(/^./, c => c.toUpperCase());
+const shapeName = (b, h) => [[tr('Low'), '', tr('High')][h + 1], [tr('draw'), h ? '' : tr('Straight'), tr('fade')][b + 1]].filter(Boolean).join(' ').replace(/^./, c => c.toUpperCase());
 const arc = (b, h) => { const y = 9 - h * 5; return `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29Q${16 - b * 13} ${(29 + y) / 2} 16 ${y}"/><path d="M${16 - 4 - b * 2.5} ${y + 5 - b * 2}L16 ${y}L${16 + 4 - b * 2.5} ${y + 5 + b * 2}"/></svg>`; };
 const phone = matchMedia('(max-width:820px),(max-height:560px)');   // as in the style sheet: there, tools sit behind a button and the aim arrows come out when you start to aim
 const more = on => { $('bMore').setAttribute('aria-expanded', !!on); $('tools').classList.toggle('open', !!on); }, nudge = on => $('aimBox').classList.toggle('open', !!on);
 const shapes = on => { $('shapes').hidden = !on; $('bShape').setAttribute('aria-expanded', !!on); };
 const shapeHud = () => { const no = !!(play.club.touch || play.club.putter); $('bShape').disabled = no; if (no || play.P.cpu) shapes(false); $('shapeN').textContent = no ? 'None' : shapeName(play.bend, play.high); $('shapeI').innerHTML = arc(no ? 0 : play.bend, no ? 0 : play.high); $('bShape').classList.toggle('on', !no && !!(play.bend || play.high)); for (const b of $('shapes').querySelectorAll('button')) b.setAttribute('aria-pressed', +b.dataset.b === play.bend && +b.dataset.h === play.high); };
 const setShape = (b, h) => { if (play.phase !== 'aim' || play.P.cpu || play.club.touch || play.club.putter) return; b = clamp(b, -1, 1); h = clamp(h, -1, 1); if (b === play.bend && h === play.high) return; play.bend = b; play.high = h; G.audio.play('tick'); hud(); aimHud(); shapeHud(); };
-$('shapes').innerHTML = '<i></i><span>Draw</span><span>Straight</span><span>Fade</span>' + [1, 0, -1].map(h => `<span>${['Low', 'Normal', 'High'][h + 1]}</span>` + [-1, 0, 1].map(b => `<button data-b="${b}" data-h="${h}" aria-label="${shapeName(b, h)}">${arc(b, h)}</button>`).join('')).join('');
+$('shapes').innerHTML = `<i></i><span>${tr`Draw`}</span><span>${tr`Straight`}</span><span>${tr`Fade`}</span>` + [1, 0, -1].map(h => `<span>${[tr('Low'), tr('Normal'), tr('High')][h + 1]}</span>` + [-1, 0, 1].map(b => `<button data-b="${b}" data-h="${h}" aria-label="${shapeName(b, h)}">${arc(b, h)}</button>`).join('')).join('');
 const setPeg = () => { const b = play.P.ball, tee = play.surf === 'tee' && !play.P.strokes, y = play.hole.hAt(b.x, b.z), lift = tee ? (play.club.wood ? .035 : .012) : play.surf === 'deep' ? -.006 : 0; S.peg.visible = tee; S.peg.position.set(b.x, y + lift, b.z); S.setBall(b.x, y + lift + G.BALL_R, b.z); };
 const clubStep = d => {               // through the clubs that make sense from here
   if (play.phase !== 'aim' || play.P.cpu) return; const bag = clubs.filter(c => play.surf === 'bunker' ? !c.chip && !c.putter : !c.splash && (play.surf === 'green' || play.surf === 'fringe' || !c.putter && !(c.chip && play.surf === 'tee')));
