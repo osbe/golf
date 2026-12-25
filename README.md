@@ -1,6 +1,6 @@
 # Blekinge Golf
 
-A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, eight real 18-hole courses in Blekinge, and a swing made of backswing, power and snap.
+A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. One to four players, eight real 18-hole courses in Blekinge and one next door in Småland, and a swing made of backswing, power and snap.
 
 - **Nicklastorp**: a model of the real course of Nicklastorp Golfklubb in Karlskrona, Sweden. Par 71, with white, yellow, blue, red and orange tees.
 - **Trummenäs**: a model of the real course of Trummenäs Golfklubb by the sea east of Karlskrona. Par 72, with the same five tees.
@@ -9,6 +9,7 @@ A 3D golf game for the browser, inspired by Leader Board on the Commodore 64. On
 - **Ronneby**: a model of the real course of Ronneby Golfklubb, by the river. Par 70.
 - **Karlshamn, Gamla** and **Karlshamn, Nya**: models of the two real courses of Karlshamns Golfklubb. Both par 72.
 - **Olofström**: a model of the real course of Boa Golfklubb. Par 71.
+- **Möre**: a neighbour in Småland, just north-east of Blekinge: a model of the real course of Möre Golfklubb, along the river Bruatorpsån. Par 72. It is not part of the tours.
 
 ![The tee of the 16th at Carlskrona, with the sea along the right side](docs/carlskrona-16.jpg)
 
@@ -143,6 +144,7 @@ Carlskrona also uses the same sources, with about 21,000 trees. It is the regula
 
 Sölvesborg, Ronneby, the two at Karlshamn and Olofström use the same sources again, with about 12,000, 30,000, 15,000, 15,000 and 5,000 trees. The lengths, pars and stroke indexes come from the clubs' scorecards and course guides, and the lines of play were matched to the guides. Where OpenStreetMap has nothing or is out of date, the shapes were traced by eye from Lantmäteriet's aerial photo, so they are a few metres off. For Olofström that is every green, fairway, bunker and pond. Tees that are not on the map are placed at the card's length on the line of play. As at Carlskrona, the slopes between the contours and on the greens are estimates. Also:
 
+- Möre uses the same sources, with about 10,000 trees. Its card, lines of play and out of bounds come from the club's course guide of 2025, as OpenStreetMap still has an older order of the holes. Bunkers that are grass in the aerial photo are left out. The river's height is set by eye, and the greens are raised a metre, since the guide calls them large and built up. There are four tees, so the orange are the same as the red.
 - Ronneby's card has no lengths from the orange tees, so they are the same as the red.
 - Karlshamn, Nya has the hole order of 2026. The club changes it for 2027.
 - Out of bounds is the club's boundary, or the paved roads where the club's rules say so, on the holes where the guide shows it.
@@ -172,7 +174,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
 - `js/trummenas.js`: the Trummenäs data, built the same way
 - `js/carlskrona.js`: the Carlskrona data, built the same way
-- `js/solvesborg.js`, `js/ronneby.js`, `js/karlshamngamla.js`, `js/karlshamnnya.js` and `js/olofstrom.js`: the data for the other courses, built the same way
+- `js/solvesborg.js`, `js/ronneby.js`, `js/karlshamngamla.js`, `js/karlshamnnya.js`, `js/olofstrom.js` and `js/more.js`: the data for the other courses, built the same way
 - `js/rivals.js`: the computer's six players and what they are good at
 - `js/physics.js`: clubs, ball flight, bounce, roll, and the computer player
 - `js/crowd.js`: the gallery at a tournament: where people stand, and what they do
@@ -193,10 +195,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=65`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=66`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=65/?v=66/' index.html
+sed -i 's/?v=66/?v=67/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -211,7 +213,7 @@ Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so a
 node test/sim.js 3 1
 ```
 
-This prints the club distances and plays every hole three times with the computer player. The last number is the course, from 1 (Nicklastorp) to 8 (Olofström), in the order of the menu. "bad 0" on the last line means that every tee and bunker is where it should be.
+This prints the club distances and plays every hole three times with the computer player. The last number is the course, from 1 (Nicklastorp) to 9 (Möre). "bad 0" on the last line means that every tee and bunker is where it should be.
 
 ```bash
 node test/sound.js

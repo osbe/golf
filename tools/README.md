@@ -26,6 +26,7 @@ A course by the sea can also have `sea.json`: the shore as shapes, which makes t
 | `DROP` | OpenStreetMap shapes to leave out |
 | `RING`, `OOBHOLES`, `EDGE` | the out of bounds line, the holes that use it, and other lines for some holes |
 | `OOBGAP` | leaves out the boundary where it is this close to the line of play |
+| `RAISE` | builds up every green by this much, in metres |
 | `FLOOR` | the lowest height of the ground, for flat land with no contours |
 
 `fetch` can take the names of the parts to download, such as `fetch houses`.

@@ -1,7 +1,7 @@
 // The rest of a tournament's field. They play the real holes with the real physics, out of sight.
 // The same file runs twice: in the page, and as a worker beside it that does the sums so the picture never waits.
 // Without a worker the page does them itself, a few milliseconds at a time.
-if (typeof window === 'undefined') importScripts(...['util', 'course', 'rivals', 'physics', 'nicklastorp', 'trummenas', 'carlskrona', 'solvesborg', 'ronneby', 'karlshamngamla', 'karlshamnnya', 'olofstrom', 'site'].map(f => f + '.js' + self.location.search));
+if (typeof window === 'undefined') importScripts(...['util', 'course', 'rivals', 'physics', 'nicklastorp', 'trummenas', 'carlskrona', 'solvesborg', 'ronneby', 'karlshamngamla', 'karlshamnnya', 'olofstrom', 'more', 'site'].map(f => f + '.js' + self.location.search));
 {
 const inWorker = typeof window === 'undefined', url = inWorker ? '' : document.currentScript.src;
 let made = '', hole = null;
