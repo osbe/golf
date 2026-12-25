@@ -85,7 +85,7 @@ fieldset{border:0;padding:8px;margin:4px 0 0;background:var(--deep);border-radiu
 #pick{display:grid;gap:4px;margin-top:8px}
 .go{display:flex;gap:8px;margin-top:8px;padding:8px 0;position:sticky;bottom:min(-16px,-4vh);background:var(--board);z-index:1}.go button{flex:1;font-size:22px;min-height:52px}
 #start{background:var(--red);color:#fff}#start:hover{background:#d8193a}
-#start small,#resume small{display:block;font:500 14px/1.2 Barlow,sans-serif}.more{display:flex;gap:4px;margin-top:8px}.more button{flex:1;padding:4px;background:none;color:var(--soft);font-size:17px;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}.more button:hover{color:#fff}
+#start small{display:block;font:500 14px/1.2 Barlow,sans-serif}.more{display:flex;gap:6px;margin-top:16px;padding-top:14px;border-top:1px solid #2b6b54}.more button{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 8px;background:var(--deep);color:var(--soft);font-size:18px}.more button[hidden]{display:none}.more svg{width:22px;height:22px;flex:none;fill:none;stroke:#8fcf9f;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.more button:hover{background:#155640;color:#fff}
 dl{margin:6px 0 12px;font-size:15px}dt{font-weight:600}dd{margin:0 0 6px;color:var(--soft)}
 
 dialog{border:0;border-radius:6px;background:var(--board);color:#fff;padding:20px;width:min(760px,calc(100vw - 24px - 2*max(var(--sL),var(--sR))));max-height:min(92vh,calc(100vh - 12px - 2*max(var(--sT),var(--sB))));overflow:auto;box-shadow:0 10px 60px #0009}
@@ -168,7 +168,7 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
   body.wait :is(#deck,#meter){display:none!important}
   body.intro :is(.ph,#pinBox,#wind){display:none!important}body.intro #hint{bottom:24px;right:14px;text-align:center}
   /* clubhouse: the start button is always in reach */
-  .go{position:sticky;bottom:-12px;background:var(--board);padding:8px 0;margin:6px 0 0;z-index:1}.more{margin-top:0}body.menu #menu{padding:12px;align-items:end;justify-items:center}#sky button{padding:4px 2px}#opts{margin-top:10px}
+  .go{position:sticky;bottom:-12px;background:var(--board);padding:8px 0;margin:6px 0 0;z-index:1}body.menu #menu{padding:12px;align-items:end;justify-items:center}#sky button{padding:4px 2px}#opts{margin-top:10px}
 }
 @media(max-height:560px) and (min-width:600px){
   body.menu #menu{align-items:center}#setup{padding:14px 18px}#setup #opts{margin-top:0}#opts button{grid-column:auto/span 3}#top{margin-bottom:8px}#splash strong{font-size:48px}
@@ -205,3 +205,9 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
   #setup #houseL{grid-template-columns:minmax(0,1fr)}.hCourses{grid-column:1;grid-row:3/span 3}.hWeeks,.hNews,#hName{grid-column:2}
 }
 @media(min-width:900px) and (min-height:561px){#book{width:min(980px,100vw - 24px)}#help{width:min(1080px,100vw - 24px)}#help[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6px}#help>:not(.seg){grid-column:1/-1}#help dl{columns:2;column-gap:28px}#help dt{break-after:avoid}#help dd{break-inside:avoid}}
+/* The first page: two large choices that stand still, and rows to go on from, where only the small button does something */
+#goOn h3{margin:18px 0 6px}#goOn ul{gap:0;margin:0}#goOn li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:none;border-radius:0;padding:9px 0}#goOn li[hidden]{display:none}#goOn li:not([hidden])~li{border-top:1px solid #2b6b54}#goOn strong{display:block;font-size:20px;line-height:1.2}#goOn li span{display:block;font-size:14px;line-height:1.3;color:var(--soft)}
+#goOn button{min-width:104px;min-height:46px;padding:4px 14px;background:#155640;color:#fff;font-size:18px}#goOn button:hover{background:#1d6d52}#goOn .main{background:var(--red)}#goOn .main:hover{background:#d8193a}
+#setup[data-at=home] .picks.big{grid-template-columns:repeat(2,minmax(0,1fr))}body.menu #menu:has([data-at=home]){align-items:start}#setup[data-at=home]{margin-top:max(0px,min(22vh,100vh - 600px))}
+@media(max-width:820px) and (min-height:561px){#setup[data-at=home]{margin-top:max(0px,calc(100svh - 560px))}}
+@container (max-width:420px){.more button{flex-direction:column;gap:4px;min-height:62px;font-size:16px}#setup .picks.big button{min-height:104px;padding:10px 12px}#setup .picks.big strong{font-size:25px}#setup .picks.big span{font-size:14px}}
