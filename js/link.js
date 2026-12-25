@@ -1,8 +1,9 @@
 // Linked devices: the round book goes to the server and comes back on the player's other devices. Knows nothing about the screen.
 // Every round is sent whole when it has changed, and what is further on wins, by the same rule here, on the server (server/devices.js) and on the other devices. So it does not matter in which order things arrive.
-// Rounds in a monthly tour that are not finished stay here, as the place in the tour belongs to this browser. Finished ones go along as ordinary tournaments.
+// The places in online games and monthly tours go along too: the key to each, as an item of its own that never changes. The server knows how those games stand, so the key is all another device needs.
+// If two devices joined the same game before they were linked, each keeps its own place. A round in a monthly tour therefore says whose it is, and is an ordinary tournament on a device with another place.
 {
-const KEY = 'golf-link', B = G.book, N = G.net, read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+const KEY = 'golf-link', B = G.book, N = G.net, L = G.league, read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const K = G.link = { changed() {}, took() {}, prefs:null, note:'' };   // took(ids): rounds that came from another device. prefs: { get, put } for the choices that go along. note: what is wrong, if anything
 let me = read();                     // { key, v, since, sent:{ id: at }, pre:{ at, json }, you, devices, recover, last: when it last went well }
 const keep = () => { try { me ? localStorage.setItem(KEY, JSON.stringify(me)) : localStorage.removeItem(KEY); } catch {} };
@@ -12,7 +13,19 @@ const NAME = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'i
 
 // ---- What goes out and what comes in ----
 const MONTHLY = /^mT[A-Z0-9]{8}-/;   // the ids of rounds in monthly tours
-const out = r => { if (MONTHLY.test(r.id)) { if (!r.done) return null; const { league, ...q } = r; return q; } return r.open?.league || r.open?.net ? null : r; };
+const out = r => {
+  if (r.open?.net || r.gone && MONTHLY.test(r.id)) return null; const o = r.open || r; if (!o.league) return r; const me = L.you(o.league.code);   // a monthly round that is deleted goes on where it was, so that is not passed on
+  if (me == null) { if (r.open) return null; const { league, ...q } = r; return q; } const q = { ...o, league:{ ...o.league, me } }; return r.open ? { ...r, open:q } : q;
+};
+const settle = r => { const o = r.open || r; if (!o.league) return true; const me = L.you(o.league.code); if (me === o.league.me) { delete o.league.me; return true; } delete o.league; return !!r.done && me == null; };   // false: a round going on in another place, or any from there when this device has a place too, as its own round has the same id
+// Places. The id has a bit of the key in it, so that a new place in the same game is another item. sent[id]: 1 it is known to all, 2 it is given up, 3 this device has a place of its own there
+const SEAT = /^seat-/, GONE = 2, OWN = 3, seatId = q => `seat-${q.code}-${q.token.slice(0, 8)}`, seats = () => new Map([...N.seats(), ...L.seats()].filter(q => typeof q.token === 'string').map(q => [seatId(q), q]));
+const takeSeat = (id, k, r) => {     // true: a new place
+  if (k === 2) { const q = seats().get(id); me.sent[id] = GONE; if (q) (q.kind === 'tour' ? L : N).forget(q.code); return !!q; }
+  const q = r?.seat; if (!q || me.sent[id] === GONE || typeof q.token !== 'string' || !/^[\w-]{16,64}$/.test(q.token) || !isInt(q.at, 0, 1e14) || !(q.kind === 'tour' ? L.is(q.code) && isInt(q.you, 0, 1e6) : q.kind === 'game' && /^[A-Z0-9]{8}$/.test(q.code)) || seatId(q) !== id) return false;
+  const have = seats().has(id), took = !have && (q.kind === 'tour' ? L : N).seat({ code:q.code, token:q.token, at:q.at, you:q.you }); if (took && !seats().has(id)) return false;   // no room in the browser: it must not look as if it was given up
+  me.sent[id] = have || took ? 1 : OWN; return took;
+};
 const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, list = (a, most, f) => Array.isArray(a) && a.length <= most && a.every(f), text = v => typeof v === 'string' && v.length <= 40, word = v => text(v) && /^[\w-]*$/.test(v);
 const plain = (v, name) => v == null || typeof v === 'boolean' || (typeof v === 'number' ? Number.isFinite(v) : typeof v === 'string' ? name ? v.length <= 40 : /^[\w .:+-]{0,60}$/.test(v) : Array.isArray(v) ? v.every(q => plain(q, name)) : Object.entries(v).every(([k, q]) => /^\w{1,20}$/.test(k) && k !== '__proto__' && plain(q, k === 'name' || k === 'po')));
 const there = c => isInt(c, 0, 99) && !!G.COURSES[c], score = s => s === null || isInt(s, 1, 99), spot = b => b == null || typeof b.x === 'number' && typeof b.z === 'number';
@@ -21,18 +34,22 @@ const sound = r => {                 // is it a round that this version can show
   return there(o.course || 0) && isInt(o.level, 0, 2) && (o.tee == null || isInt(o.tee, 0, G.TEES.length - 1)) && isInt(o.mode || 0, 0, 3) && list(o.holes, 90, h => isInt(h, 0, 17)) && o.holes.length > 0 && (o.won == null || list(o.won, 90, w => isInt(w, -1, 3)))
     && list(o.players, 12, p => p && text(p.name) && isInt(p.id, 0, 99) && list(p.scores, 90, score) && (p.log == null || list(p.log, 90, l => l === null || typeof l === 'object')) && (p.rival == null || isInt(p.rival, 0, G.RIVALS.length - 1)) && spot(p.ball)) && o.players.some(p => !p.extra)
     && (o.mode !== 3 || isInt(o.n, 1, 72) && list(o.field, 12, f => f && text(f.name) && isInt(f.rival, 0, 200) && list(f.scores, 90, score)))
-    && (o.tour == null || word(o.tour.id) && list(o.tour.list, 20, there) && isInt(o.tour.k, 0, o.tour.list.length - 1)) && (o.team == null || o.mode === 3 && isInt(o.team.of, 1, 18) && word(o.team.tour)) && (o.po == null || list(o.po, 40, h => list(h, 12, q => Array.isArray(q) && text(q[0]) && score(q[1]))));
+    && (o.tour == null || word(o.tour.id) && list(o.tour.list, 20, there) && isInt(o.tour.k, 0, o.tour.list.length - 1)) && (o.league == null || L.is(o.league.code) && /^\d{4}-\d\d$/.test(o.league.month) && isInt(o.league.k, 0, 99) && isInt(o.league.me, 0, 1e6)) && (o.team == null || o.mode === 3 && isInt(o.team.of, 1, 18) && word(o.team.tour)) && (o.po == null || list(o.po, 40, h => list(h, 12, q => Array.isArray(q) && text(q[0]) && score(q[1]))));
 };
 const same = () => { if (!K.prefs) return; const json = JSON.stringify(K.prefs.get()); if (json !== me.pre.json) me.pre = { at:Date.now(), json }; };   // the player's choices, as one more item
 const waiting = () => {              // what the server has not got
-  same(); const a = []; for (const r of B.all()) { if (me.sent[r.id] === r.at || !word(r.id)) continue; const q = out(r); if (!q) continue; const [k, f] = B.rank(r), d = JSON.stringify(q); if (d.length < 40000) a.push({ id:r.id, k, f, at:Math.round(r.at), d }); }
-  if (K.prefs && me.sent.prefs !== me.pre.at) a.push({ id:'prefs', k:0, f:0, at:me.pre.at, d:me.pre.json }); return a.sort((a, b) => b.at - a.at);   // the newest first
+  same(); const a = [], places = [], here = seats(); for (const r of B.all()) { if (me.sent[r.id] === r.at || !word(r.id)) continue; const q = out(r); if (!q) continue; const [k, f] = B.rank(r), d = JSON.stringify(q); if (d.length < 40000) a.push({ id:r.id, k, f, at:Math.round(r.at), d }); }
+  if (K.prefs && me.sent.prefs !== me.pre.at) a.push({ id:'prefs', k:0, f:0, at:me.pre.at, d:me.pre.json });
+  for (const [id, q] of here) if (me.sent[id] == null) places.push({ id, k:0, f:0, at:1, d:JSON.stringify({ id, seat:q }) }); for (const id in me.sent) if (SEAT.test(id) && me.sent[id] === 1 && !here.has(id)) places.push({ id, k:2, f:0, at:GONE, d:'{}' });   // one that is no longer here was left, or is over
+  return [...places, ...a.sort((a, b) => b.at - a.at)];   // places first, as rounds may belong to them. Then the newest
 };
 const take = items => {
-  const rounds = []; for (const q of items) { let r; try { r = JSON.parse(q.d); } catch { continue; }
+  const rounds = [], news = []; for (const q of [...items].sort((a, b) => SEAT.test(b.id) - SEAT.test(a.id))) {   // places first, as rounds may belong to them
+    let r; try { r = JSON.parse(q.d); } catch { continue; }
     if (q.id === 'prefs') { if (q.at > me.pre.at) { K.prefs?.put(r); me.pre = { at:q.at, json:JSON.stringify(K.prefs?.get()) }; } if (q.at === me.pre.at) me.sent.prefs = q.at; else delete me.sent.prefs; }
-    else if (q.id === r?.id && !(r.gone && MONTHLY.test(r.id)) && sound(r)) rounds.push(r); }
-  const took = B.take(rounds); for (const r of rounds) { const mine = B.get(r.id); if (mine.at === r.at) me.sent[r.id] = r.at; else delete me.sent[r.id]; } return took;   // ours is further on: send it again
+    else if (SEAT.test(q.id)) { if (takeSeat(q.id, q.k, r)) news.push(q.id); }
+    else if (q.id === r?.id && !(r.gone && MONTHLY.test(r.id)) && sound(r) && settle(r)) rounds.push(r); }
+  const took = B.take(rounds); for (const r of rounds) { const mine = B.get(r.id); if (mine.at === r.at) me.sent[r.id] = r.at; else delete me.sent[r.id]; } return [...news, ...took];   // ours is further on: send it again
 };
 
 // ---- The server ----
@@ -51,7 +68,7 @@ const run = async () => {
     const a = await call('sync', { key, since:me.since, items }); if (me?.key !== key) return; if (a.reset) { me.since = 0; me.sent = {}; continue; }
     if (!a.full) for (const q of items) me.sent[q.id] = q.at; for (const id of take(a.items)) all.add(id); me.since = a.rev; me.last = Date.now(); seen(a); K.note = a.full ? 'There is no more room on the server, so new rounds stay on this device.' : ''; keep(); if (!a.more && (a.full || !waiting().length)) break;
   } } catch (e) { if (me?.key !== key) return; if (e.status === 403) return forget(); K.note = e.status ? e.message : 'No connection. Your devices are updated when it is back.'; }
-  if (all.size) { B.changed(); K.took(all); } if (me && was !== JSON.stringify([me.devices, K.note]) || all.size) K.changed();
+  L.fill(); if (all.size) { B.changed(); K.took(all); } if (me && was !== JSON.stringify([me.devices, K.note]) || all.size) K.changed();
 };
 K.sync = () => { if (!me || !N.on) return Promise.resolve(); if (busy) { again = true; return busy; } clearTimeout(soon); soon = 0; return busy = run().finally(() => { busy = null; if (again) { again = false; K.sync(); } }); };
 B.touched = () => { if (me && N.on && !soon) soon = setTimeout(() => { soon = 0; K.sync(); }, 1000); };   // a stroke or a new round: a moment later, so that a few changes go together

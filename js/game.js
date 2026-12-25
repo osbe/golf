@@ -622,9 +622,9 @@ const monthPage = () => {
   $('monthOld').innerHTML = old.length ? '<h3>Earlier months</h3><ul>' + old.map(k => { const t = L.standings(s, k), top = t.filter(e => e.pos === 1), e = t.find(q => q.p); return `<li><strong>${L.month(k)} ${k.slice(0, 4)}</strong>: ${esc(listed(top.map(q => q.name)))} won with ${points(top[0].points)}${e?.played && !top.includes(e) ? `, you were ${placed(e)}` : ''}</li>`; }).join('') + '</ul>' : '';
 };
 const openMonth = (code, go = turnTo) => { monthOn = code; go('month'); if (N.on) L.get(code).then(() => { if (page === 'month' && !R) draw(); }, e => { if (page !== 'month' || R) return; if (!L.has(code)) { swap('multi'); say('That tour is no longer there.'); } else say(e.message + ' This is how it stood last time.'); }); };
-const playMonth = async k => {       // on with the round if it has begun, here or on the server, or else a new one
-  const code = monthOn; G.audio.start(); if (N.on) await Promise.race([L.get(code).catch(() => {}), new Promise(f => setTimeout(f, 3000))]); if (page !== 'month' || R || monthOn !== code) return;   // the others may have played it since
-  const s = L.find(code); if (!s) return swap('multi'); if (s.month !== L.now()) return draw(); const m = s.months[s.month], holes = days(m.rounds), id = L.id(code, s.month, k), done = s.mine[k] || [], there = B.open().find(r => r.id === id); if (done.length >= holes.length) return draw();
+const playMonth = async (k, from) => {   // on with the round if it has begun, here or on the server, or else a new one. from: the round in the book, when it does not start from the tour's page
+  const code = monthOn, at = page; G.audio.start(); if (N.on) await Promise.race([L.get(code).catch(() => {}), new Promise(f => setTimeout(f, 3000))]); if (page !== at || R || monthOn !== code) return;   // the others may have played it since
+  const s = L.find(code); if (from && (!s || s.month !== L.now())) return resume(from); if (!s) return swap('multi'); if (s.month !== L.now()) return draw(); const m = s.months[s.month], holes = days(m.rounds), id = L.id(code, s.month, k), done = s.mine[k] || [], there = B.open().find(r => r.id === id); if (done.length >= holes.length) { if (page !== 'month') turnTo('month'); return draw(); }
   const now = s.now?.[k]?.i === done.length ? s.now[k] : null, air = now?.air && { id, i:now.i, n:now.n, ...now.air }, local = there?.open;
   if (local && (local.i > done.length || local.i === done.length && (!now || !local.fresh && local.players[0].strokes >= now.n))) return resume(there, air);
   R = { mode:3, won:[], level:m.level, course:m.list[k], tee:m.tee, holes, i:done.length, seed:1 + (s.seed * 31 + k * 1013) % 9999, id, n:holes.length, field:rivals().map(f => ({ ...f, scores:[...(s.cpu[k]?.[f.rival] || [])] })), league:{ code, month:s.month, k }, players:[{ id:0, kit:0, name:s.members.find(p => p.id === s.you)?.name || nameOf(set, 0), cpu:false, scores:[...done], log:done.map(() => null), strokes:now?.n || 0, holed:false, ball:now ? { x:now.ball[0], z:now.ball[1] } : { x:0, z:0 } }] }; given = air || null; begin(!!now);
@@ -690,7 +690,10 @@ $('setup').onsubmit = e => {        // the red button, or Enter in a field
   if (page === 'net' && !named()) return; if (page === path || page === 'foes') turnTo(modeOf(set, path) === 4 ? 'tour' : 'course');
 };
 const playable = r => !G.COURSES[r.open.course || 0].gone, resume = (r, a) => { if (!r || !playable(r)) return; given = a || null; G.audio.start(); R = JSON.parse(JSON.stringify(r.open)); $('book').close(); begin(true); };
-$('resume').onclick = () => resume(B.open().find(playable));
+const goOnWith = r => {               // a round in a monthly tour goes by way of the server, which knows of shots hit on another device
+  const q = r?.open.league; if (!q || !L.has(q.code) || q.month !== L.now() || !playable(r)) return resume(r); $('book').close(); monthOn = q.code; playMonth(q.k, r);
+};
+$('resume').onclick = () => goOnWith(B.open().find(playable));
 const state = r => { const o = r.open, h = o.players.filter(p => !p.cpu), p = h[0] || o.players[0]; if (o.team) return `${TEAM}, hole ${o.holes[o.i] + 1}${o.i ? ', ' + standing(o, p)[0].replace('A/S', 'all square').replace('dn', 'down') : ''}`; if (o.mode === 3) { const e = B.board(o, parOf).find(q => q.p === p); return (o.league ? L.title(o.league.month) + ', ' : o.tour ? TOUR + ', ' : '') + (o.n > 18 ? `round ${Math.min(o.n / 18, Math.floor(o.i / 18) + 1)}, ` : '') + (o.i >= o.n ? 'playoff' : `hole ${o.holes[o.i] + 1}`) + (o.i ? `, ${placed(e)}, ${e.over ? rel(e.over) : 'level par'}` : ''); } return `hole ${o.holes[Math.min(o.i, o.holes.length - 1)] + 1}${o.mode ? ', ' + standing(o, p)[0].replace('A/S', 'all square').replace('dn', 'down') : done(p) ? ', ' + (toPar(p, o) ? rel(toPar(p, o)) : 'level par') : ''}`; };
 
 // ---- Rounds and statistics ----
@@ -723,7 +726,7 @@ $('bInstall').onclick = async () => { const o = offer; if (!o) return; offer = n
 $('bookGo').onclick = () => $('book').close();
 for (const [id, k] of [['bWho', 'who'], ['bCourse', 'course'], ['bLevel', 'level']]) $(id).onchange = e => { pickB[k] = e.target.value; book(); };
 $('bookB').onclick = e => { const b = e.target.closest('button'), id = b?.closest('li')?.dataset.id; if (!id) return; const a = b.dataset.do;
-  if (a === 'go') resume(B.open().find(r => r.id === id)); else if (a === 'card') { shown = shown === id ? null : id; book(); $('bookB').querySelector(`[data-id="${CSS.escape(id)}"] [data-do=card]`)?.focus(); }
+  if (a === 'go') goOnWith(B.open().find(r => r.id === id)); else if (a === 'card') { shown = shown === id ? null : id; book(); $('bookB').querySelector(`[data-id="${CSS.escape(id)}"] [data-do=card]`)?.focus(); }
   else if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Really delete'; b.onblur = () => { b.classList.remove('sure'); b.textContent = 'Delete'; }; } else { B.remove(id); book(); entry(); $('bookGo').focus(); } };
 const entry = () => { const r = B.open().find(playable); $('resume').hidden = !r; const t = B.tour(); $('bTour').hidden = !t || !!t.open; if (t && !t.open) $('tourN').textContent = `Next: ${G.COURSES[t.list[t.k]].name}, ${t.k + 1} of ${t.list.length}. ` + (e => e ? `${e.name} is ${placed(e)} with ${points(e.points)}` : '')(B.standings(t, t.k - 1, parOf).find(e => e.p)); { const c = L.all()[0], s = c && L.find(c); $('bMonth').hidden = !s; if (s) { $('monthT0').textContent = L.title(L.now()); $('monthN').textContent = monthLook(s); } } $('bTour').classList.toggle('main', !r); $('bAway').hidden = !B.invite(); $('bAway').classList.toggle('main', !r && $('bTour').hidden); $('bLast').classList.toggle('main', !r && $('bTour').hidden && $('bAway').hidden); $('resumeN').textContent = r ? `${G.COURSES[r.open.course || 0].name}, ${state(r)}` : ''; };
 B.changed = () => { if (phase === 'menu' && !R && ['home', 'tour'].includes(page) && !document.querySelector('.sure')) draw(); if ($('book').open && !document.querySelector('.sure')) book(); };
@@ -737,7 +740,7 @@ const mix = o => { const l = o?.last, q = picked(l, 1); return { ...picked(o), .
 let wish = null; const wished = () => { Object.assign(set, wish); wish = null; keep(); };   // choices from another device wait until the first page is up
 K.prefs = { get:() => mix({ ...set, ...wish }), put:o => { wish = mix(o); if (phase === 'menu' && !R && page === 'home') draw(); } };
 let moved = '';                     // the round on the screen has gone on somewhere else
-K.took = ids => { if (R && !R.net && !R.league && ids.has(R.id) && cardMode !== 'over') { moved = R.id; handOver(); } };
+K.took = ids => { if (R && !R.net && ids.has(R.id) && cardMode !== 'over') { moved = R.id; handOver(); } };
 const handOver = () => {             // the other device has it now. Here the player goes back to the first page, where Resume takes it back
   if (!moved) return; if (R?.id !== moved) return moved = ''; if (!['intro', 'aim', 'rest', 'card', 'wait'].includes(phase)) return; const r = B.get(moved); moved = ''; menu();
   say(r?.open ? 'This round continues on your other device. Press Resume round to take it back.' : r?.done ? 'This round was finished on your other device.' : 'This round was deleted on your other device.');
@@ -752,7 +755,7 @@ const devPage = () => {
   $('devR').textContent = devRec ? K.nice(devRec) : ''; $('devRN').textContent = devRec ? 'Write this down and keep it safe. It links a new device at any time, and is only shown now.' : q.recover ? 'You have a recovery code. If you make a new one, the old one stops working.' : 'With a recovery code you can link a new device even if all the others are gone.'; $('devRec').hidden = !!devRec; $('devRB').hidden = q.devices.length < 2 && !q.recover && !devRec; if (!$('devRec').classList.contains('sure')) $('devRec').textContent = q.recover ? 'Make a new recovery code' : 'Get a recovery code'; if (!$('devDel').classList.contains('sure')) $('devDel').onblur();
 };
 const devDo = async (b, f) => { say(''); b.disabled = true; try { await f(); } catch (e) { say(e.message); } b.disabled = false; if (page === 'devices' && !R) draw(); };
-K.changed = () => { if (phase === 'menu' && !R && page === 'devices') draw(); };
+K.changed = () => { if (phase === 'menu' && !R && ['devices', 'multi'].includes(page) && !document.querySelector('.sure')) draw(); };
 $('bLink').onclick = () => { $('help').close(); devSay = devRec = ''; turnTo('devices'); };
 $('devNew').onclick = () => devDo($('devNew'), async () => { devSay = ''; await K.begin(); const a = await K.code(); devCode = { code:a.code, end:Date.now() + a.mins * 6e4, n:a.devices.length }; });
 $('devI').oninput = () => $('devNew').hidden = !!$('devI').value;
@@ -789,7 +792,7 @@ N.heard = m => {
   if (m.t === 'cpu') { const f = R.field.find(q => q.rival === m.rival); if (f) f.scores[m.i] = m.score; if (phase === 'card' || phase === 'watch') redraw(); }
 };
 N.lost = () => { if (off) return; off = true; if (R?.net) toast('Connection lost. You can keep playing', 1, 4000); else say('Connection lost. Trying again.'); };
-N.ended = why => { off = false; quitNet(why === 'gone' ? 'That game is no longer there.' : 'The game was opened in another window.'); };
+N.ended = why => { off = false; quitNet(why === 'gone' ? 'That game is no longer there.' : 'The game was opened in another window or on another device.'); };
 $('netMine').onclick = e => { const c = e.target.closest('button')?.dataset.code; if (c) { G.audio.start(); N.open(c); } }; $('roomGo').onclick = () => { G.audio.start(); N.send({ t:'start' }); }; $('roomLeave').onclick = () => { N.close('leave'); mark0(''); swap('multi'); };
 const share = async (b, code) => { const url = location.href.split('#')[0] + '#' + code; try { if (navigator.share && phone.matches) await navigator.share({ title:'Blekinge Golf', url }); else { await navigator.clipboard.writeText(url); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy link', 1500); } } catch (e) { if (e.name !== 'AbortError') prompt('Copy this link', url); } }; $('roomCopy').onclick = () => share($('roomCopy'), N.code); $('monthCopy').onclick = () => share($('monthCopy'), monthOn);
 const link = N.clean(location.hash.slice(1));   // an invitation in the address, or a reload in the middle of a game

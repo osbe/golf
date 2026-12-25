@@ -18,6 +18,7 @@ N.newer = async () => {              // the number of another version on the ser
 N.create = async (name, cfg) => keep(await post('api/games', { name, cfg }));
 N.join = async (code, name) => read()[code] ? code : keep(await post(`api/games/${encodeURIComponent(code)}/join`, { name }));   // already in it: just go back
 N.mine = () => Object.entries(read()).sort((a, b) => b[1].at - a[1].at).map(([code, v]) => ({ code, at:v.at }));
+N.seats = () => Object.entries(read()).map(([code, v]) => ({ kind:'game', code, token:v.token, at:v.at })); N.seat = q => { const all = read(); if (all[q.code]) return false; all[q.code] = { token:q.token, at:q.at }; write(all); return true; };   // the player's places in games, for their other devices, see link.js
 N.forget = code => { const all = read(); delete all[code]; write(all); };
 N.send = m => { if (N.up) ws.send(JSON.stringify(m)); return N.up; };
 const dial = () => {
