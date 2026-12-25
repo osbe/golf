@@ -25,7 +25,9 @@ module.exports = ({ file, now = Date.now }) => {
       const drive = Math.max(0, ...log.map(l => typeof l.d === 'number' && l.d <= 400 ? l.d : 0));
       all.set(id, { id, src:q.src, at, c:q.c, t:isInt(q.t, 0, 9) ? q.t : 1, l:q.l, ...(h.length === 18 && h.every((v, i) => v === i) ? {} : { h }), s, x:sum(log.map(l => isInt(l.x, 0, 20) ? l.x : 0)), n:log.length, ...(drive ? { d:Math.round(drive) } : {}), ...(q.me ? { me:1 } : {}), ...(q.g ? { g:q.g } : {}), ...(q.m ? { m:q.m } : {}) }); touch();
     }
-    while (all.size > MAX) { const n = {}; for (const r of all.values()) n[r.src] = (n[r.src] || 0) + 1; const top = Object.keys(n).reduce((a, b) => n[b] > n[a] ? b : a); for (const r of all.values()) if (r.src === top) { all.delete(r.id); break; } }   // full: the oldest from whoever has the most
+    if (all.size > MAX) {              // full: the oldest from whoever has the most, and a good few at once, as counting them takes time
+      const by = {}; for (const r of all.values()) (by[r.src] ||= []).push(r.id); const lists = Object.values(by).map(ids => ({ ids, k:0 })); while (all.size > MAX * .95) { const top = lists.reduce((a, q) => q.ids.length - q.k > a.ids.length - a.k ? q : a); all.delete(top.ids[top.k++]); }
+    }
   };
   const game = (g, p) => { if (p.scores.length === g.cfg.holes.length) { const src = seat(g, p); add(src, { src, at:g.at, c:g.cfg.course, t:g.cfg.tee, l:g.cfg.level, holes:g.cfg.holes, scores:p.scores, log:p.log, me:1, g:hash('game', g.code) }); } };
   const seat = (g, p) => hash('game', g.code, p.u ?? p.id), member = (g, p) => hash('tour', g.code, p.id), box = id => hash('box', id);
@@ -33,18 +35,19 @@ module.exports = ({ file, now = Date.now }) => {
     const m = g.months[month], s = m?.res[p.id]?.[k]; if (!Array.isArray(s) || s.length < 18) return; const n = s.length - s.length % 18, src = member(g, p); add(hash(src, month, k), { src, at:g.at, c:m.list[k], t:m.tee, l:m.level, holes:Array.from({ length:n }, (_, i) => i % 18), scores:s.slice(0, n), me:1, g:hash('tour', g.code, month, k, p.id), m:month });
   };
   const item = (b, id, q) => {        // a round from linked devices. Online ones and those in monthly tours have been counted already
-    const key = hash('box', b, id); if (q.k === 2) return void [...all.keys()].forEach(i => i.startsWith(key) && (all.delete(i), touch())); if (q.k !== 1 || /^mT[A-Z0-9]{8}-/.test(id)) return;
+    const key = hash('box', b, id); if (q.k === 2) { for (let p = 0; p < 12; p++) for (let k = 0; k < 5; k++) if (all.delete(`${key}.${p}.${k}`)) touch(); return; } if (q.k !== 1 || /^mT[A-Z0-9]{8}-/.test(id)) return;
     let r; try { r = JSON.parse(q.d); } catch { return; } if (!r || r.done !== 1 || r.net || r.league || !Array.isArray(r.players) || r.players.length > 12) return;
     for (const p of r.players) if (p && !p.cpu && isInt(p.id, 0, 11)) add(key + '.' + p.id, { src:box(b), at:r.at, c:r.course, t:r.tee, l:r.level, holes:r.holes, scores:p.scores, log:p.log, me:p.id === 0 });   // only the first player is the owner of the device. The others are friends on the same screen
   };
-  const forget = b => { const src = box(b); for (const r of all.values()) if (r.src === src) all.delete(r.id); delete who[src]; touch(); };   // everything was deleted from the server
+  const forget = b => { const src = box(b); if (who[src]) unname(who[src]); for (const r of all.values()) if (r.src === src) all.delete(r.id); delete who[src]; touch(); };   // everything was deleted from the server, so the name goes too
 
   // ---- Names ----
+  const unname = h => { delete names[h]; names[h] = null; for (const k in who) if (who[k] === h) delete who[k]; const gone = Object.keys(names).filter(k => names[k] === null); for (const k of gone.slice(0, -SOURCES)) delete names[k]; touch(); };   // the newest are last
   const name = (number, n, sources) => {   // sources: what the player has shown a key to. n null: no name any more, and that number is never used again
     if (typeof number !== 'string' || !WHO.test(number)) return false; const h = hash('who', number); if (names[h] === null) return true;
-    if (n === null) { if (h in names) { names[h] = null; for (const k in who) if (who[k] === h) delete who[k]; touch(); } return true; }
+    if (n === null) { if (h in names) unname(h); return true; }
     if (!sources.length && !(h in names)) return true; for (const k of sources) who[k] = h; names[h] = n; touch();
-    if (Object.keys(who).length > SOURCES) { const used = new Set([...all.values()].map(r => r.src)); for (const k in who) if (!used.has(k) && !sources.includes(k)) delete who[k]; const kept = new Set(Object.values(who)); for (const k in names) if (!kept.has(k)) delete names[k]; }
+    if (Object.keys(who).length > SOURCES) { const used = new Set([...all.values()].map(r => r.src)); for (const k in who) if (!used.has(k) && !sources.includes(k)) delete who[k]; const kept = new Set(Object.values(who)); for (const k in names) if (names[k] !== null && !kept.has(k)) delete names[k]; }
     return true;
   };
 
