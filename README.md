@@ -25,7 +25,7 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. You need a browser with WebGL.
 
-To play over the internet, or to try multiplayer in two browser windows, use the server instead (Node 22 or newer). One of the windows has to be private, as a browser can only be one player in each game:
+To play over the internet, or to try multiplayer in two browser windows, use the server instead (Node 22 or newer; the Pi runs 26). One of the windows has to be private, as a browser can only be one player in each game:
 
 ```bash
 cd server && npm install && npm start
@@ -225,6 +225,12 @@ Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so a
 **New versions.** An open game asks the server now and then, and after a lost connection, which version it has. If there is a new one, the page reloads by itself on the first page of the menu, or on the way to the next hole, where the round goes on. It never happens in the middle of a hole. For a while, players with the old and the new version can be in the same online game, so what they send each other and the saved rounds must work with the version before.
 
 ## Test
+
+```bash
+npm ci --prefix server && npm ci --prefix test && node test/browser.js
+```
+
+This plays the real game in the installed Google Chrome, in under a minute: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, the next hole, a phone, and a start without a connection. Any error in the page fails it. Give it a folder to get pictures. GitHub runs all the tests here on every push, and also starts the finished container (`test/image.sh`).
 
 ```bash
 node test/sim.js 3 1

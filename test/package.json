@@ -1,0 +1,6 @@
+{
+  "name": "blekinge-golf-test",
+  "private": true,
+  "description": "What test/browser.js needs. It drives the Chrome that is already installed",
+  "dependencies": { "playwright-core": "1.66.1" }
+}
