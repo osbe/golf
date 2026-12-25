@@ -42,7 +42,7 @@ T.judge = () => {                    // after the stroke. The third try is alway
 };
 T.next = () => {
   const l = play.R.lesson; if (l.ok) { l.tries = 0; if (++l.k === LESSONS.length) { store.set(DONE, 1); l.k--; l.end = true; document.body.dataset.lesson = 'end'; play.phase = 'taught'; show('That is all you need', 'Now play a hole or a whole round. On the Novice level there is no second press.'); $('teachGo').hidden = false; $('teachGo').focus(); return; } }
-  T.place(); turn();
+  T.place(); turn(); T.tick();
 };
 T.tick = () => {
   if (T.on() !== ('lesson' in document.body.dataset)) document.body.toggleAttribute('data-lesson', T.on()); if (!T.on()) return show('', ''); const l = play.R.lesson, p = play.phase; if (l.end) return;
