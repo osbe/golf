@@ -6,7 +6,7 @@ const { $, FOES, MATES, SIDES, TEAM, THERE, TOUR, days, esc, many, parOf, rel, s
 
 // ---- Tournament ----
 const live = new Set(); play.due = []; let played = 0, newsT;    // live: who in the field has finished the hole you are on. due: when the others will
-const place = e => e.out ? '–' : (e.tie ? 'T' : '') + e.pos, nth = n => n + (G.lang === 'sv' ? n % 10 && n % 10 < 3 && (n % 100 < 11 || n % 100 > 12) ? ':a' : ':e' : ['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'), placed = e => e.tie ? tr`tied ${nth(e.pos)}` : nth(e.pos);
+const place = e => e.out ? '–' : (e.tie ? 'T' : '') + e.pos, nth = n => n + (G.lang === 'sv' ? n % 10 && n % 10 < 3 && (n % 100 < 11 || n % 100 > 12) ? ':a' : ':e' : ['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'), spot = n => G.lang === 'sv' && ['', 'etta', 'tvåa', 'trea', 'fyra', 'femma', 'sexa', 'sjua', 'åtta', 'nia', 'tia'][n] || nth(n), placed = e => e.tie ? tr`tied ${spot(e.pos)}` : spot(e.pos);
 const extra = () => play.R.i >= play.R.n && !play.R.net && !play.R.league && !play.R.team;      // a playoff
 const fieldOut = () => {             // send the field out on this hole, and on the next so that nobody has to wait
   live.clear(); played = 0; play.due = []; news(''); if (extra()) return;
@@ -56,14 +56,14 @@ const table = (r, now) => {          // the leaderboard as a table
   return `<div class="scroll"><table class="board"><thead><tr><th></th><th>${tr`Player`}</th>${many ? Array.from({ length:days }, (_, k) => `<th>R${k + 1}</th>`).join('') : ''}${mid ? `${many ? `<th>${tr`Today`}</th>` : ''}<th>${tr`Thru`}</th>` : ''}<th>${tr`Total`}</th></tr></thead><tbody>${all.map(e => `<tr class="${e.p ? 'me' : ''}"><td>${at || e.thru ? place(e) : ''}</td><td>${esc(e.name)}</td>${many ? Array.from({ length:days }, (_, k) => `<td>${sum(e, k)}</td>`).join('') : ''}${mid ? `${many ? `<td class="${e.today < 0 && e.thru > days * 18 ? 'u' : ''}">${e.thru > days * 18 ? rel(e.today) : '–'}</td>` : ''}<td>${(r.net ? e.thru : e.thru - days * 18) || '–'}</td>` : ''}<td class="sum${e.over < 0 ? ' u' : ''}">${rel(e.over)}</td></tr>`).join('')}</tbody></table></div>`
     + (r.po || []).map((h, k) => `<p class="sums">${tr`Playoff hole ${k + 1}: ${h.map(([n, s]) => `${esc(n)} ${esc(s)}`).join(', ')}`}</p>`).join('');
 };
-const champLine = r => { const all = B.board(r, parOf), by = all[1].over - all[0].over; if (r.champ === '-') return tr`${G.online.listed(all.filter(e => e.pos === 1).map(e => e.name))} share the win at ${G.COURSES[r.course].name}`; return tr`${all[0].name} wins ${r.tour || r.league ? tr`at ${G.COURSES[r.course].name}` : tr('the tournament')}` + (by ? tr` by ${by}` : tr(' in a playoff')); };
+const champLine = r => { const all = B.board(r, parOf), by = all[1].over - all[0].over; if (r.champ === '-') return tr`${G.online.listed(all.filter(e => e.pos === 1).map(e => e.name))} share the win at ${G.COURSES[r.course].name}`; return tr`${all[0].name} wins ${r.tour || r.league ? tr`at ${G.COURSES[r.course].name}` : tr('the tournament')}` + (by ? tr` by ${by}|strokes` : tr(' in a playoff')); };
 // The Blekinge Tour: a tournament on every course, from west to east, with points for each. See B.tours
 const inTour = r => B.tours().find(t => t.id === r.tour?.id), points = n => many(n, 'point');
 const tourTable = (t, k) => pointTable(B.standings(t, k, parOf), tr('Won'), 'wins'), pointTable = (rows, n, key) => `<div class="scroll"><table class="board"><thead><tr><th></th><th>${tr`Player`}</th><th>${n}</th><th>${tr`To par`}</th><th>${tr`Points`}</th></tr></thead><tbody>${rows.map(e => `<tr class="${e.p ? 'me' : ''}"><td>${place(e)}</td><td>${esc(e.name)}</td><td>${e[key] || '–'}</td><td class="${e.over < 0 ? 'u' : ''}">${e.out ? '–' : rel(e.over)}</td><td class="sum">${e.points}</td></tr>`).join('')}</tbody></table></div>`;
 const tourAt = (r, look) => { const t = r.tour && inTour(r), k = r.tour?.k - (look ? 1 : 0); return t && t.done.slice(0, k + 1).some(Boolean) ? `<h3>${tr`${TOUR} after ${k + 1} of ${t.list.length}`}</h3>` + tourTable(t, k) + (k === t.list.length - 1 ? teamAt(t) : '') : ''; };
 // The away match: Blekinge against Småland, on the neighbour course. See B.team
-const teamLead = m => m.up ? tr`${SIDES[+(m.up < 0)]} ${Math.abs(m.up)} up` : tr('All square'), teamBy = m => m.left ? `${Math.abs(m.up)} & ${m.left}` : tr`${Math.abs(m.up)} up`;
-const teamEnd = m => m.up ? tr`${SIDES[+(m.up < 0)]} wins ${teamBy(m)}` : tr('Match halved');
+const teamLead = m => m.up ? tr`${SIDES[+(m.up < 0)]} ${Math.abs(m.up)} up` : tr('All square'), teamBy = m => m.left ? tr`${Math.abs(m.up)} & ${m.left}` : tr`${Math.abs(m.up)} up`;
+const teamEnd = m => m.up ? tr`${SIDES[+(m.up < 0)]} wins ${teamBy(m)}|match` : tr('Match halved');
 const teamAt = t => { const r = B.teamOf(t); return r?.done ? `<p class="best">${tr`Away match at ${G.COURSES[r.course].name}: ${teamEnd(B.team(r))}`}</p>` : ''; };
 const teamTable = (r, from = 0, to = r.n) => {   // both sides hole by hole, nine to a table. A side's own line has its best score, yellow where it won the hole
   const m = B.team(r), out = [], cell = (s, i) => { const k = s == null ? '' : G.cards.markOf(s, parOf(r, i)); return k ? `<i class="m ${k}" aria-label="${s}, ${G.cards.MARKS[k].toLowerCase()}">${s}</i>` : s ?? ''; };

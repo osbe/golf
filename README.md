@@ -27,9 +27,13 @@ Online play needs the game's own server, see [How it is built](docs/developing.m
 - [How it is built](docs/developing.md): how the code fits together, tests, releases, hosting and backup
 - [Building a course](tools/README.md) from open data
 
+## Licence
+
+The code is under the [MIT licence](LICENSE). The map data in the course files, three.js, the fonts and the recordings keep their own licences, listed below.
+
 ## Data credits
 
-- Map shapes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The shapes in `js/nicklastorp.js` are derived from it and stay under the ODbL.
+- Map shapes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the [ODbL](https://opendatacommons.org/licenses/odbl/). The shapes in the course files, such as `js/nicklastorp.js`, are derived from it and stay under the ODbL.
 - [Overture Maps Foundation](https://overturemaps.org)
 - Height contours: Topografisk webbkarta © Lantmäteriet, CC BY 4.0, changed into a smooth surface
 - Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved

@@ -34,7 +34,7 @@ const card = mode => {
   const m = play.R.mode === 1 && B.match(play.R), was = sk && hw >= 0 && sk.each[hw] - B.skins({ ...play.R, won:play.R.won.slice(0, -1) }).each[hw];
   $('cardT').textContent = m ? mode === 'over' ? tie ? tr('Match halved') : `${w.name} ${G.game.won(play.R, w).replace('won', 'wins')}` : (mode === 'next' ? (by ? tr`${by} wins the hole. ` : tr('Hole halved. ')) : '') + G.game.lead(play.R) + tr`, ${m.left} to play|left`
     : sk ? mode === 'over' ? (tie ? sk.each[play.R.players.indexOf(w)] ? tr`Tied on ${G.game.skins(-rank(w))}` : tr('Nobody won a skin') : tr`${w.name} wins with ${G.game.skins(-rank(w))}`) + (sk.pot > 1 ? tr`. ${G.game.skins(sk.pot - 1)} left unwon` : '') : mode === 'next' ? by ? tr`${by} takes ${G.game.skins(was)}` : tr`Hole tied. The next is for ${G.game.skins(sk.pot)}` : tr`This hole is for ${G.game.skins(sk.pot)}`
-    : mode === 'over' ? order.length === 1 ? tr`Round complete, ${rel(toPar(w)) === 'E' ? tr('level par') : rel(toPar(w))}` : tie ? tr('All square at the top') : tr`${w.name} wins` : mode === 'next' ? tr`After ${play.R.i} ${play.R.i === 1 ? tr('hole') : tr('holes')}` : tr('Scorecard');
+    : mode === 'over' ? order.length === 1 ? tr`Round complete, ${!toPar(w) ? tr('level par') : rel(toPar(w))}` : tie ? tr('All square at the top') : tr`${w.name} wins` : mode === 'next' ? tr`After ${play.R.i} ${play.R.i === 1 ? tr('hole') : tr('holes')}` : tr('Scorecard');
   $('cardGo').textContent = mode === 'over' ? tr('Back to the menu') : mode === 'next' ? tr`Play hole ${play.R.holes[play.R.i] + 1}` : tr('Back to the game'); if (!$('card').open) $('card').showModal();
 };
 $('card').addEventListener('cancel', e => { if (play.R?.net && $('cardGo').disabled) e.preventDefault(); });

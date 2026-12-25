@@ -27,7 +27,7 @@ for (const m of html.matchAll(/(?:\btr\(|textContent = )'([^']+)'/g)) need(m[1],
 
 // Names and notes that stand in lists, and what the server or the line to it answers
 for (const c of G.CLUBS) need(c.name, 'a club'); for (const k in G.SURF) need(G.SURF[k].label, 'the ground'); for (const t of G.TEES) need(t[1], 'a tee'); for (const r of G.RIVALS) need(r.note, 'a rival');
-for (const w of ['round', 'rounds', 'birdie', 'birdies']) need(w, 'js/stats.js'); used.add('A/S');
+for (const w of ['round', 'rounds', 'birdie', 'birdies']) need(w, 'js/stats.js'); for (const w of ['A/S', 'E', '{} & {}']) used.add(w);
 for (const f of ['js/net.js', 'js/link.js', 'server/server.js', 'server/devices.js', 'server/tours.js', 'server/club.js']) if (fs.existsSync(path.join(__dirname, '..', f))) for (const m of read(f).matchAll(/(?:Error\(|error:|\bnote = |\|\| |[?:] )'([A-Z][^']* [^']*|Android [a-z]+|Device)'/g)) need(m[1], f);
 
 for (const k in SV) { const c = s => (s.match(/\{\}/g) || []).length; if (c(k) !== c(SV[k])) wrong(JSON.stringify(k), 'has other places than', JSON.stringify(SV[k])); if (!used.has(k)) wrong(JSON.stringify(k), 'in sv.js is not used'); }
