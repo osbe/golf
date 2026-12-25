@@ -192,6 +192,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/crowd.js`: the gallery at a tournament: where people stand, and what they do
 - `js/field.js`: the computer's players in a tournament, played beside the game in a web worker
 - `js/book.js`: saved rounds and statistics
+- `js/pace.js`: how sharp the picture can be on this machine
 - `js/net.js`: the connection to the multiplayer server
 - `js/link.js`: linked devices: what to send, and what to take from the others
 - `js/club.js`: the clubhouse: compares everyone's scores with par, and tells the server your name if you want it shown
@@ -212,10 +213,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=74`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=75`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=74/?v=75/' index.html
+sed -i 's/?v=75/?v=76/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -237,6 +238,12 @@ node test/sim.js 3 1
 ```
 
 This prints the club distances and plays every hole three times with the computer player. The last number is the course, from 1 (Nicklastorp) to 9 (Möre). "bad 0" on the last line means that every tee and bunker is where it should be.
+
+```bash
+node test/pace.js
+```
+
+This tries the control of the picture's sharpness on make-believe computers, fast, slow and uneven.
 
 ```bash
 node test/sound.js

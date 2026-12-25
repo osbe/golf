@@ -38,6 +38,7 @@ const computer = async (browser, port) => {
 
   await swing(p, .8, () => p.keyboard.down('Space'), () => p.keyboard.up('Space')); await p.waitForFunction(() => G.debug.get().P.strokes > 0); await until(p, 'aim'); s = await state(p);
   must(s.strokes === 1 && Math.hypot(s.ball.x, s.ball.z) > 20 || s.strokes === 2, 'Space swings, the ball flies and the stroke counts'); await pic('second');
+  must(/ \d+ m$/.test(await p.textContent('#holeInfo')), 'distances are in metres from the start'); await p.click('#bCard'); must(!/regulation|putt/.test(await p.textContent('#cardB')), 'the card leaves out the hole that is being played'); await p.click('#cardGo');
 
   await p.reload(); await ready(p); await run(p); await p.click('#resume'); await until(p, 'aim'); const t = await state(p);
   must(t.course === 4 && t.strokes === s.strokes && Math.hypot(t.ball.x - s.ball.x, t.ball.z - s.ball.z) < .01, 'after a reload, Resume goes on from the same place'); await pic('resumed');
