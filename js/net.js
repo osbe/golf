@@ -18,13 +18,15 @@ N.newer = async () => {              // the number of another version on the ser
 N.create = async (name, cfg) => keep(await post('api/games', { name, cfg }));
 N.join = async (code, name) => read()[code] ? code : keep(await post(`api/games/${encodeURIComponent(code)}/join`, { name }));   // already in it: just go back
 N.mine = () => Object.entries(read()).sort((a, b) => b[1].at - a[1].at).map(([code, v]) => ({ code, at:v.at }));
+N.seats = () => Object.entries(read()).map(([code, v]) => ({ kind:'game', code, token:v.token, at:v.at })); N.seat = q => { const all = read(); if (all[q.code]) return false; all[q.code] = { token:q.token, at:q.at }; write(all); return true; };   // the player's places in games, for their other devices, see link.js
+N.turn = (code, token) => { const all = read(); if (!all[code]) return; all[code].token = token; write(all); };   // the same place with a new key
 N.forget = code => { const all = read(); delete all[code]; write(all); };
 N.send = m => { if (N.up) ws.send(JSON.stringify(m)); return N.up; };
 const dial = () => {
   clearTimeout(wait); wait = 0; const me = read()[N.code]; if (!me) return end('gone'); const url = new URL('ws', location.href.split('#')[0]); url.protocol = url.protocol.replace('http', 'ws'); url.search = '';
   const w = ws = new WebSocket(url); w.onopen = () => w === ws && w.send(JSON.stringify({ t:'hi', code:N.code, token:me.token }));
   w.onmessage = e => { if (w !== ws) return; tries = 0; N.up = true; N.heard(JSON.parse(e.data)); };
-  w.onclose = e => { if (w !== ws) return; ws = null; const was = N.up; N.up = false; if (e.code === 4004) { N.forget(N.code); return end('gone'); } if (e.code === 4009) return end('elsewhere'); if (was) N.lost(); wait = setTimeout(dial, Math.min(15000, 500 * 2 ** tries++)); };
+  w.onclose = e => { if (w !== ws) return; ws = null; const was = N.up; N.up = false; if (e.code === 4004) { N.forget(N.code); return end('gone'); } if (e.code === 4009) return end('elsewhere'); if (e.code === 4010) return end('key'); if (was) N.lost(); wait = setTimeout(dial, Math.min(15000, 500 * 2 ** tries++)); };
 };
 const end = why => { N.code = ''; N.ended(why); };
 N.open = code => { N.close(); N.code = code; tries = 0; dial(); };
