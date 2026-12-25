@@ -88,7 +88,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
       const g = games.get(cleanCode(m[1])); if (!g) { count('miss', ip, HOUR / 6); return reply(res, 404, { error:'There is no game with that code.' }); }
       if (m[2] === 'rekey') {            // a device was removed: its key to this place must stop working. The same question twice is fine, as the first answer may have been lost
         const q = g.players.find(q => tours.same(q.token, b?.token) || tours.same(q.token, b?.next)); if (!q) { count('miss', ip, HOUR / 6); return reply(res, 403, { error:'You are not in that game.' }); } if (!tours.KEY.test(b.next)) return reply(res, 400, { error:'Bad request' });
-        if (q.token !== b.next) { q.token = b.next; touch(g); sockets.get(q)?.close(4010, 'new key'); } return reply(res, 200, { ok:true });
+        if (q.token !== b.next) { q.token = b.next; touch(g); const w = sockets.get(q); if (w) { w.close(4010, 'new key'); setTimeout(() => w.terminate(), 2000).unref(); } } return reply(res, 200, { ok:true });
       }
       if (g.started) return reply(res, 409, { error:'That game has already started.' }); if (g.players.length >= max.players) return reply(res, 409, { error:'That game is full.' });
       const q = join(g, b?.name); everyone(g); return reply(res, 200, { code:g.code, token:q.token });
@@ -133,7 +133,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     let g = null, p = null, n = 0, since = Date.now(); const ip = from(req), late = setTimeout(() => { count('miss', ip, HOUR / 6); ws.terminate(); }, 5000); lines.set(ip, (lines.get(ip) || 0) + 1); ws.alive = true; ws.on('pong', d => { if (ws.due && d.toString() === ws.due) ws.alive = true; }); ws.on('error', () => {});
     const got = (d, binary) => {
       if (Date.now() - since > 1000) { n = 0; since = Date.now(); } if (binary || ++n > max.rate) return ws.close(4008, 'too much'); let m; try { m = JSON.parse(d); } catch { return ws.close(4001, 'bad message'); } if (!m || typeof m !== 'object') return ws.close(4001, 'bad message');
-      if (p) { if (m.t === 'bye') { ws.bye = true; return ws.close(1000); } if (g.players.includes(p) && sockets.get(p) === ws) heard(g, p, m); return; }
+      if (p) { if (m.t === 'bye') { ws.bye = true; return ws.close(1000); } if (g.players.includes(p) && sockets.get(p) === ws && ws.readyState === 1) heard(g, p, m); return; }
       if (m.t !== 'hi' || count('miss', ip, HOUR / 6, 0) >= max.misses) return ws.close(4001, 'no hello');
       g = games.get(cleanCode(m.code)); p = typeof m.token === 'string' && g?.players.find(q => q.token.length === m.token.length && crypto.timingSafeEqual(Buffer.from(q.token), Buffer.from(m.token.replace(/[^\x20-\x7e]/g, '?')))) || null;
       if (!p) { count('miss', ip, HOUR / 6); return ws.close(4004, 'gone'); }

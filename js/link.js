@@ -4,7 +4,7 @@
 // If two devices joined the same game before they were linked, each keeps its own place. When a device is removed, every place gets a new key. A round in a monthly tour therefore says whose it is, and is an ordinary tournament on a device with another place.
 {
 const KEY = 'golf-link', B = G.book, N = G.net, L = G.league, read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
-const K = G.link = { changed() {}, took() {}, prefs:null, note:'' };   // took(ids): rounds that came from another device. prefs: { get, put } for the choices that go along. note: what is wrong, if anything
+const K = G.link = { changed() {}, took() {}, prefs:null, note:'', lost:[] };   // took(ids): rounds that came from another device. prefs: { get, put } for the choices that go along. note: what is wrong, if anything. lost: places whose key was changed by someone else
 let me = read();                     // { key, v, since, sent:{ id: at }, pre:{ at, json }, you, devices, recover, last: when it last went well }
 const keep = () => { try { me ? localStorage.setItem(KEY, JSON.stringify(me)) : localStorage.removeItem(KEY); } catch {} };
 const V = N.v; if (me && me.v !== V) { me.v = V; me.since = 0; keep(); }   // a new version may know rounds that the one before could not read: look at them all again
@@ -28,9 +28,9 @@ const takeSeats = items => {         // what others gave up goes first. A place 
   for (const [id, q] of fresh) { if (!seats().has(id)) (me.other ||= {})[id] = q; me.sent[id] = 1; } return news;
 };
 const settleIn = () => { const news = []; for (const [id, q] of Object.entries(me.other ||= {})) { if (!seats().has(id)) { if (!side(q).seat(q)) continue; if (!seats().has(id)) continue; news.push(id); } delete me.other[id]; } return news; };   // places nobody has here yet. One that the browser has no room for stays where it is
-// A device that is removed knows the keys, so every place gets a new one. me.turn: { id: the new key }, kept until the server has it
+// A device that is removed knows the keys, so every place gets a new one. me.renew: a device was removed, and everything the server has must be fetched before the keys are changed, as it may know places that this one does not. me.turn: { id: the new key }, kept until the server has it
 const newKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, '-').replace(/\//g, '_');
-const turnKeys = async () => { for (const [id, next] of Object.entries(me.turn || {})) { const q = places().get(id), box = me; if (q) try { await N.post(`api/${q.kind}s/${q.code}/rekey`, { token:q.token, next }); if (me !== box) return; if (me.other[id]) { delete me.other[id]; const o = { ...q, token:next }; me.other[seatId(o)] = o; } else side(q).turn(q.code, next); } catch (e) { if (me !== box || e.status !== 403 && e.status !== 404) return; } delete me.turn[id]; keep(); } };
+const turnKeys = async () => { let ok = true; for (const [id, next] of Object.entries(me.turn || {})) { const q = places().get(id), box = me; if (q) try { await N.post(`api/${q.kind}s/${q.code}/rekey`, { token:q.token, next }); if (me !== box) return; if (me.other[id]) { delete me.other[id]; const o = { ...q, token:next }; me.other[seatId(o)] = o; } else side(q).turn(q.code, next); } catch (e) { if (me !== box) return; if (e.status !== 403 && e.status !== 404) { ok = false; continue; } if (e.status === 403) K.lost.push(q); } delete me.turn[id]; keep(); } return ok; };
 const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, list = (a, most, f) => Array.isArray(a) && a.length <= most && a.every(f), text = v => typeof v === 'string' && v.length <= 40, word = v => text(v) && /^[\w-]*$/.test(v);
 const plain = (v, name) => v == null || typeof v === 'boolean' || (typeof v === 'number' ? Number.isFinite(v) : typeof v === 'string' ? name ? v.length <= 40 : /^[\w .:+-]{0,60}$/.test(v) : Array.isArray(v) ? v.every(q => plain(q, name)) : Object.entries(v).every(([k, q]) => /^\w{1,20}$/.test(k) && k !== '__proto__' && plain(q, k === 'name' || k === 'po')));
 const there = c => isInt(c, 0, 99) && !!G.COURSES[c], score = s => s === null || isInt(s, 1, 99), spot = b => b == null || typeof b.x === 'number' && typeof b.z === 'number';
@@ -66,14 +66,15 @@ K.begin = async () => { if (!me) await enter(await call('', { name:NAME() }), Da
 K.use = async code => { if (me) throw new Error('This device is already linked. Unlink it first, and then use the code.'); await enter(await call('use', { code, name:NAME() }), 0); };   // the choices made on the other device count, not the ones here
 K.code = () => mine('code'); K.recover = () => mine('recover'); K.remove = async id => { const self = id === me.you, more = me.devices.length > 1; if (self) await K.sync(); await mine('remove', { device:id }); if (!me) return;
   if (self) { if (more) for (const [q, p] of seats()) if (me.sent[q] === 1) side(p).forget(p.code); return forget(); }   // the places stay on the other devices
-  me.turn = Object.fromEntries([...places().keys()].map(q => [q, newKey()])); keep(); await K.sync(); K.changed(); }; K.erase = async () => { await mine('delete'); forget(); };
+  me.renew = 1; K.lost = []; keep(); if (busy) await busy; await K.sync(); const now = [...places().values()]; K.lost = K.lost.filter(q => !now.some(p => p.code === q.code && p.you === q.you && p.token !== q.token)); K.changed(); }   // not lost if another device of the player changed it
+K.erase = async () => { await mine('delete'); forget(); };
 let busy = null, again = false, soon = 0;
 const run = async () => {
   const key = me.key, all = new Set(); let was = JSON.stringify([me.devices, K.note]);
   try { await turnKeys(); if (me?.key !== key) return; for (let k = 0; k < 40; k++) {
     const items = []; let n = 0; for (const q of waiting()) { n += q.d.length; if (items.length && (n > 90000 || items.length > 90)) break; items.push(q); }
     const a = await call('sync', { key, since:me.since, items }); if (me?.key !== key) return; if (a.reset) { me.since = 0; me.sent = {}; continue; }
-    if (!a.full) for (const q of items) me.sent[q.id] = q.at; for (const id of take(a.items)) all.add(id); me.since = a.rev; me.last = Date.now(); seen(a); K.note = a.full ? 'There is no more room on the server, so new rounds stay on this device.' : ''; keep(); if (!a.more && (a.full || !waiting().length)) break;
+    if (!a.full) for (const q of items) me.sent[q.id] = q.at; for (const id of take(a.items)) all.add(id); me.since = a.rev; me.last = Date.now(); seen(a); K.note = a.full ? 'There is no more room on the server, so new rounds stay on this device.' : ''; keep(); if (!a.more && (a.full || !waiting().length)) { if (!me.renew) break; me.turn = { ...Object.fromEntries([...places().keys()].map(q => [q, newKey()])), ...me.turn }; delete me.renew; keep(); await turnKeys(); if (me?.key !== key) return; }
   } } catch (e) { if (me?.key !== key) return; if (e.status === 403) return forget(); K.note = e.status ? e.message : 'No connection. Your devices are updated when it is back.'; }
   L.fill(); if (all.size) { B.changed(); K.took(all); } if (me && was !== JSON.stringify([me.devices, K.note]) || all.size) K.changed();
 };
