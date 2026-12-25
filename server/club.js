@@ -1,18 +1,19 @@
 // The clubhouse: numbers from every finished round the server has seen, from linked devices, online games and monthly tours. They stay when the games are deleted.
 // Everyone counts, but without a name. A name is only kept for a player who asks for it, together with a random number that the player's devices share, and only its hash is kept here.
-// file: { rounds:[round], who:{ source: hash of a player's number }, names:{ that hash: the name, or null for one that was taken back } }
+// file: { salt: a secret of this server, rounds:[round], who:{ source: hash of a player's number }, names:{ that hash: the name, or null for one that was taken back } }
 // round: { id, src, at, c: course, t: tee, l: level, h: its holes, left out for 1 to 18, s: scores, null for a hole that was picked up, x: penalties, n: holes with notes, d: longest drive, me: 1 for the owner of the device, g: rounds that belong together, m: the month of a tour }
-// src and g are hashes, so nothing here leads back to a game or to a device.
+// id, src and g are hashes made with the salt. The page shows the ids, and without the salt nobody can try codes until one fits.
 // club-off.txt, beside the file: ids of rounds that don't count, one on each line. That is how the owner of the server removes a record.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const DAY = 24 * 3600e3, WEEK = 7 * DAY, MONDAY = 4 * DAY, MAX = 10000, SOURCES = 5000, WEEKS = 12, NEWS = 8, START = Date.UTC(2026, 0, 1), WHO = /^[\w-]{24}$/;   // MONDAY: the first one after 1 January 1970
-const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, hash = (...a) => crypto.createHash('sha256').update(a.join('|')).digest('base64url').slice(0, 16), sum = a => a.reduce((q, v) => q + v, 0);
+const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, sum = a => a.reduce((q, v) => q + v, 0);
 
 module.exports = ({ file, now = Date.now }) => {
-  const off = path.join(path.dirname(file), 'club-off.txt'), all = new Map(); let who = Object.create(null), names = Object.create(null), dirty = false, saved = 0, made = null;
-  try { const f = JSON.parse(fs.readFileSync(file, 'utf8')); for (const r of f.rounds) all.set(r.id, r); Object.assign(who, f.who); Object.assign(names, f.names); } catch (e) { if (e.code !== 'ENOENT') { console.error('Skipped the clubhouse', e.message); try { fs.copyFileSync(file, file + '.bad'); } catch {} } }
+  const off = path.join(path.dirname(file), 'club-off.txt'), all = new Map(); let who = Object.create(null), names = Object.create(null), salt = crypto.randomBytes(32).toString('base64url'), dirty = false, saved = 0, made = null;
+  const hash = (...a) => crypto.createHmac('sha256', salt).update(a.join('|')).digest('base64url').slice(0, 16);
+  try { const f = JSON.parse(fs.readFileSync(file, 'utf8')); if (typeof f.salt !== 'string' || f.salt.length < 40) throw new Error('no salt'); salt = f.salt; for (const r of f.rounds) all.set(r.id, r); Object.assign(who, f.who); Object.assign(names, f.names); } catch (e) { if (e.code !== 'ENOENT') { console.error('Skipped the clubhouse', e.message); try { fs.copyFileSync(file, file + '.bad'); } catch {} } }
   const touch = () => { dirty = true; made = null; };
-  const write = end => { if (!dirty || !end && Date.now() - saved < 30000) return; try { fs.writeFileSync(file + '.tmp', JSON.stringify({ rounds:[...all.values()], who, names }), { mode:0o600 }); fs.renameSync(file + '.tmp', file); dirty = false; saved = Date.now(); } catch (e) { console.error('Could not save', e.message); } };
+  const write = end => { if (!dirty || !end && Date.now() - saved < 30000) return; try { fs.writeFileSync(file + '.tmp', JSON.stringify({ salt, rounds:[...all.values()], who, names }), { mode:0o600 }); fs.renameSync(file + '.tmp', file); dirty = false; saved = Date.now(); } catch (e) { console.error('Could not save', e.message); } };
 
   // ---- Rounds that come in ----
   const add = (key, q) => {           // a finished one, in parts of 18 holes. The same round again changes nothing
