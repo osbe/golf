@@ -225,6 +225,17 @@ Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so a
 
 **New versions.** An open game asks the server now and then, and after a lost connection, which version it has. If there is a new one, the page reloads by itself on the first page of the menu, or on the way to the next hole, where the round goes on. It never happens in the middle of a hole. For a while, players with the old and the new version can be in the same online game, so what they send each other and the saved rounds must work with the version before.
 
+## Backup
+
+Every night at 03:20 the Pi copies everything the server has saved, online games, monthly tours, linked devices and the Clubhouse, to one file on the network disk (`server/backup.sh`, set up in `helm/golf`). The latest 30 are kept. To see how it went, or to make a copy right away:
+
+```bash
+kubectl -n production get cronjob,job
+kubectl -n production create job --from=cronjob/golf-backup golf-backup-now && kubectl -n production logs -f job/golf-backup-now
+```
+
+To restore, stop the server (`kubectl -n production scale deploy/golf --replicas=0`), empty the folder of the volume `golf-games` on the Pi, unpack the copy there with `tar -xzf`, and start it again with `--replicas=1`. The files must belong to user 1000.
+
 ## Test
 
 ```bash

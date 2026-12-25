@@ -7,6 +7,13 @@ tlsSecret: osbe-tls
 storage:
   className: local-path   # on the Pi itself: a slow network disk would stop the server while it saves
   size: 100Mi
+backup:                    # a copy of the saved games every night, on another disk than the games
+  enabled: true
+  schedule: "20 3 * * *"
+  timeZone: Europe/Stockholm
+  keep: 30                 # copies, one a day
+  className: nfs-client    # the network disk
+  size: 1Gi
 resources:
   requests: { cpu: 20m, memory: 64Mi }
   limits: { memory: 256Mi }
