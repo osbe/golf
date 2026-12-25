@@ -155,17 +155,19 @@ To rebuild a course file from the sources, see [tools/README.md](tools/README.md
 
 ## How it works
 
-The ball flies under gravity, drag, spin and wind. Bounce, roll and lost distance depend on the surface: tee, fairway, green, fringe, first cut, rough, heavy rough, woods, path or bunker. Roughly how far a ball runs after landing on flat ground:
+The ball flies under gravity, drag, spin and wind. Bounce, roll and lost distance depend on the surface: tee, fairway, green, fringe, first cut, rough, heavy rough, woods, path or bunker. Roughly how far a ball that is hit pure runs after landing on flat ground:
 
 | Surface | Driver | 7 iron |
 | --- | --- | --- |
-| Path | 44 m | 15 m |
-| Green | 32 m | 6 m |
-| Fairway | 20 m | 6 m |
+| Path | 44 m | 12 m |
+| Green | 21 m | 3 m |
+| Fairway | 20 m | 5 m |
 | First cut | 10 m | 2 m |
 | Rough | 5 m | 2 m |
 | Heavy rough | 2 m | 1 m |
 | Bunker | 0 m | 0 m |
+
+A pure strike with an iron or a wedge off the tee, the fairway or the fringe puts more spin on the ball. On the green a full wedge then hops forward and spins back, about two metres, and more on a green that slopes towards you. Off the snap line, or out of the rough, it doesn't.
 
 The values are in `G.SURF` in `js/course.js`, with path and woods in `js/site.js`.
 
@@ -197,10 +199,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=68`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=69`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=68/?v=69/' index.html
+sed -i 's/?v=69/?v=70/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.

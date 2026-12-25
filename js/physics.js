@@ -77,6 +77,11 @@ G.SNAP = -.18;
 // How much a mistimed snap costs with this club from this lie. 1 is a middle iron from the fairway.
 const TANGLE = { tee:.95, semi:1.06, rough:1.2, deep:1.45, bunker:1.25 };
 G.missCost = (club, surf) => (club.touch ? 1 : club.i === 0 ? 1.15 : club.wood ? 1.08 : G.lerp(1.04, .82, G.clamp((club.i - 3) / (LAST - 3)))) * (club.splash ? 1 : TANGLE[surf] || 1);
+// A pure strike off short grass puts more spin on the ball than the flight shows: bite is that extra, as a share. Most with the wedges, half of that with the lob wedge, which stops dead anyway, none with the woods, and gone when the snap is a little off.
+// SKID: how much of the grip the turf has when such a ball first lands. It hops on, then the spin that is left stops it and pulls it back.
+// BACK: extra slowing in m/s² for a ball that rolls back, so that it does not run off every sloping green.
+const BITE = .5, SKID = .65, BACK = .5, CLEAN = { fairway:1, tee:1, fringe:1, semi:.4 };
+const biteOf = (club, surf, err) => club.touch || club.wood ? 0 : BITE * (CLEAN[surf] || 0) * G.clamp((club.i - 3) / 7) * (club.i === LAST ? .5 : 1) * (1 - G.smooth(0, .12, Math.abs(err)));
 // off: how far from the line the tap came, as a share of the time that makes the worst miss. A hair either side is pure, and from there it grows smoothly.
 G.miss = (off, hair, cost) => Math.sign(off) * G.clamp(Math.max(0, (Math.abs(off) - hair) / (1.17 - hair)) ** 1.2 * cost);
 G.tempo = p => { const dur = .95 - .1 * G.smooth(.7, 1, p) - .3 * G.clamp((p - 1) / .1), v = (p - G.SNAP) / dur; return { dur, v, rate:v / ((1 - G.SNAP) / .85) }; };
@@ -88,7 +93,7 @@ G.launch = ({ x, z, dir, club, power, err = 0, curve = 0, height = 0, len = 1, s
     const d = club.range * power * (1 + wob() * .012), v = pace(d), a = dir + err * .02;
     return Object.assign(s, { mode:'roll', vx:Math.sin(a) * v, vz:-Math.cos(a) * v, vy:0 });
   }
-  if (club.touch) curve = height = 0;
+  if (club.touch) curve = height = 0; s.bite = biteOf(club, surf, err);
   const over = club.touch ? 0 : Math.max(0, power - 1); let k = factor(G.shape(club, curve, height).tab, power * G.liePower(club, surf) * (1 + wob() * lie.var)) * (club.splash ? 1 : 1 - .04 * err * err), low = 0;
   if (club.splash) { k *= Math.sqrt(err < 0 ? 1 + .6 * err : 1 + .4 * err); low = Math.max(0, err) * .4; err *= .25; }   // too early digs in behind the ball: heavy, short. Too late takes no sand: thin, low and long
   err *= 1 + over * 7;
@@ -112,16 +117,17 @@ const bounce = (s, hole, h) => {
   // Grass and sand take forward speed as the ball digs in, more the harder it lands. Spin is untouched, so it can then bite.
   const keep = 1 - S.grab * (.45 + .55 * Math.min(1, -vn / 14));
   s.vx = vn * nx + (s.vx - vn * nx) * keep; s.vy = vn * ny + (s.vy - vn * ny) * keep; s.vz = vn * nz + (s.vz - vn * nz) * keep;
+  const bite = s.bite; if (bite) { s.bite = 0; s.on = [s.vx / hv, s.vz / hv]; s.wx *= 1 + bite; s.wy *= 1 + bite; s.wz *= 1 + bite; }
   // Slip at the contact point, spin included.
   const tx = s.vx - vn * nx - R * (s.wy * nz - s.wz * ny), ty = s.vy - vn * ny - R * (s.wz * nx - s.wx * nz), tz = s.vz - vn * nz - R * (s.wx * ny - s.wy * nx);
-  const slip = Math.hypot(tx, ty, tz) || 1e-6, j = Math.min(2 / 7 * slip, S.mu * (1 + e) * -vn) / slip;
+  const slip = Math.hypot(tx, ty, tz) || 1e-6, j = Math.min(2 / 7 * slip, S.mu * (1 + e) * -vn) / slip * (bite ? G.lerp(1, SKID, bite / BITE) : 1);
   s.vx += -(1 + e) * vn * nx - j * tx; s.vy += -(1 + e) * vn * ny - j * ty; s.vz += -(1 + e) * vn * nz - j * tz;
   const q = 5 / (2 * R) * j;        // friction also turns the spin
   s.wx += q * (ny * tz - nz * ty); s.wy += q * (nz * tx - nx * tz); s.wz += q * (nx * ty - ny * tx);
   say(s, 'bounce', -vn);
   const out = s.vx * nx + s.vy * ny + s.vz * nz;
   if (out < .55) {                  // it stays down: the spin that is left turns into roll, or takes speed away
-    const f = 2 / 7 * Math.max(0, 1 - 3.5 * j); s.vx -= f * tx; s.vz -= f * tz; s.mode = 'roll'; s.vy = 0;
+    const f = 2 / 7 * Math.max(0, 1 - 3.5 * j); s.vx -= f * tx; s.vz -= f * tz; s.mode = 'roll'; s.vy = 0; s.back = !!s.on && s.vx * s.on[0] + s.vz * s.on[1] < 0;
   }
 };
 
@@ -137,7 +143,7 @@ G.step = (s, dt, hole, wind, rnd, easy) => {
       bounce(s, hole, h);
     }
     if (s.y - pin.y < 2.2 && Math.hypot(s.x - pin.x, s.z - pin.z) < .035 && !s.hitPin) {
-      s.hitPin = 1; say(s, 'pin'); s.vx *= -.18; s.vz *= -.18; s.vy *= .4;
+      s.hitPin = 1; say(s, 'pin'); s.vx *= -.18; s.vz *= -.18; s.vy *= .4; s.bite = 0; s.wx *= .2; s.wy *= .2; s.wz *= .2;   // the stick takes the spin too
     }
     if (Math.hypot(s.x - pin.x, s.z - pin.z) < G.CUP_R && s.y - pin.y < R * 1.3 && Math.hypot(s.vx, s.vz) < 2.2) { s.mode = 'cup'; say(s, 'cup'); return; }
     for (const t of hole.treesAt(s.x, s.z)) {
@@ -150,10 +156,10 @@ G.step = (s, dt, hole, wind, rnd, easy) => {
       }
     }
   } else if (s.mode === 'roll') {
-    const [gx, gz] = hole.grad(s.x, s.z), S = G.SURF[hole.surf(s.x, s.z)], v = Math.hypot(s.vx, s.vz), pull = g * 5 / 7 * Math.hypot(gx, gz);
-    if (v < .035 && pull <= S.roll * 1.05) { s.mode = 'rest'; return; }
+    const [gx, gz] = hole.grad(s.x, s.z), S = G.SURF[hole.surf(s.x, s.z)], v = Math.hypot(s.vx, s.vz), pull = g * 5 / 7 * Math.hypot(gx, gz), slow = s.back ? BACK : 0;
+    if (v < .035 && pull <= (S.roll + slow) * 1.05) { s.mode = 'rest'; return; }
     s.vx -= g * 5 / 7 * gx * dt; s.vz -= g * 5 / 7 * gz * dt;
-    if (v > 1e-4) { const f = Math.max(0, 1 - slowing(S, v) / v * dt); s.vx *= f; s.vz *= f; }
+    if (v > 1e-4) { const f = Math.max(0, 1 - (slowing(S, v) + slow) / v * dt); s.vx *= f; s.vz *= f; }
     s.x += s.vx * dt; s.z += s.vz * dt;
     const h = hole.hAt(s.x, s.z), lv = hole.level(s.x, s.z); s.y = h + R;
     if (h > lv + .1) s.dry = { x:s.x, z:s.z };
