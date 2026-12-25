@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on nine 18-hole courses: detailed models of real courses in Blekinge, Sweden, from Sölvesborg to Karlskrona, and Möre in Småland. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
-<link rel="stylesheet" href="css/fonts.css?v=66">
-<link rel="stylesheet" href="css/style.css?v=66">
+<link rel="stylesheet" href="css/fonts.css?v=67">
+<link rel="stylesheet" href="css/style.css?v=67">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -91,13 +91,13 @@
     <label id="me" hidden>Your name<input id="meN" maxlength="14" autocomplete="nickname"></label>
 
     <section data-page="home">
-      <div class="picks"><button type="button" id="resume" class="main" hidden><strong>Resume round</strong><span id="resumeN"></span></button><button type="button" id="bTour" hidden><strong>Blekinge Tour</strong><span id="tourN"></span></button><button type="button" id="bMonth" hidden><strong id="monthT0"></strong><span id="monthN"></span></button><button type="button" id="bLast" hidden><strong>Play again</strong><span id="lastN"></span></button></div>
+      <div class="picks"><button type="button" id="resume" class="main" hidden><strong>Resume round</strong><span id="resumeN"></span></button><button type="button" id="bTour" hidden><strong>Blekinge Tour</strong><span id="tourN"></span></button><button type="button" id="bAway" hidden><strong>Away match at Möre</strong><span>Your tour is done, and Småland has challenged Blekinge. One round, with the level and tees of the tour</span></button><button type="button" id="bMonth" hidden><strong id="monthT0"></strong><span id="monthN"></span></button><button type="button" id="bLast" hidden><strong>Play again</strong><span id="lastN"></span></button></div>
       <div class="picks big"><button type="button" id="bSolo"><strong>Single player</strong><span>On your own or against the computer</span></button><button type="button" id="bMulti"><strong>Multiplayer</strong><span>With friends, here or online</span></button></div>
       <div class="more"><button type="button" id="bBook">Rounds and statistics</button><button type="button" id="bHelp">Controls and settings</button></div>
     </section>
 
     <section data-page="solo" hidden>
-      <div class="picks" id="soloP"><button type="button"><strong>On your own</strong><span>Just you and the course</span></button><button type="button"><strong>Against the computer</strong><span>One to three opponents. You pick them</span></button><button type="button"><strong>Tournament</strong><span>Against all six, over one, two or four rounds</span></button><button type="button"><strong>Blekinge Tour</strong><span>A tournament on all eight courses, four rounds on each</span></button></div>
+      <div class="picks" id="soloP"><button type="button"><strong>On your own</strong><span>Just you and the course</span></button><button type="button"><strong>Against the computer</strong><span>One to three opponents. You pick them</span></button><button type="button"><strong>Tournament</strong><span>Against all six, over one, two or four rounds</span></button><button type="button"><strong>Blekinge Tour</strong><span>A tournament on all eight courses, four rounds on each</span></button><button type="button"><strong>Away match</strong><span>Blekinge against Småland, three on each side, at Möre</span></button></div>
     </section>
 
     <section data-page="foes" hidden><p class="note">Pick one, two or three.</p><div id="foe" class="picks two" role="group" aria-label="Opponents"></div><h3>Game</h3><div class="seg" id="foeMode" role="group" aria-label="Game"></div><p class="note" id="foeModeNote"></p></section>
@@ -121,6 +121,9 @@
     <section data-page="join" hidden><label>Code<input id="netCode" maxlength="12" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false"></label></section>
 
     <section data-page="tour" hidden><div id="tourB"></div><button type="button" id="tourEnd" hidden>End this tour</button></section>
+
+    <section data-page="away" hidden><p class="note">One round of 18 holes at Möre, across the border in Småland. Everyone plays their own ball. On each hole the best score on each side counts, and the lower one wins the hole. The match ends when one side leads by more holes than are left.</p>
+      <h3>For Blekinge</h3><ul><li>You</li><li>Alva Lind</li><li>Milo Sand</li></ul><h3>For Småland</h3><ul><li>Bruno Storm</li><li>Iris Holm</li><li>Otto Vinge</li></ul></section>
 
     <section data-page="course" hidden><div class="picks" id="course" role="group" aria-label="Course"></div></section>
 
@@ -155,7 +158,7 @@
       <dt>Club</dt><dd>Up and down arrows. Distances shown are carry from your lie. Near the green, a chip lands early and rolls to the pin, and its distance counts the roll. In a greenside bunker you get a splash: a big swing for a short, high shot. Snap too early and it is heavy and falls short, too late and it is thin and flies long.</dd>
       <dt>Shape</dt><dd>The Shape button, or A and D to bend the ball left (draw) or right (fade), W and S to hit it higher or lower. A bent shot starts beside your line and comes back to it, so aim where you want it to land. Shaped shots are harder to time.</dd>
       <dt>Replay</dt><dd>The Replay button, or P, shows the last shot again. Great shots are replayed by themselves, which you can turn off above.</dd>
-      <dt>Games</dt><dd>In match play and skins a player who can no longer win or halve a hole picks up, and gets no score for it. In a tournament the computer's players play the same holes while you do, and C shows the leaderboard. The Blekinge Tour is a tournament on every course, with points for each.</dd>
+      <dt>Games</dt><dd>In the away match the best score on each side counts, and the lower one wins the hole. In match play and skins a player who can no longer win or halve a hole picks up, and gets no score for it. In a tournament the computer's players play the same holes while you do, and C shows the leaderboard. The Blekinge Tour is a tournament on every course, with points for each.</dd>
       <dt>Multiplayer</dt><dd>Everyone plays the same holes at the same time, each at their own pace, and waits for the others at the card after each hole. The fewest strokes win. In a monthly tour each plays alone, at any time, and only the results are shared. If you lose the connection, keep playing: your scores are sent when it is back.</dd>
       <dt>Keys</dt><dd>G slope, P replay, V map, C card, M sound</dd></dl>
   <p id="credits">The courses are modelled on the real ones of Nicklastorp Golfklubb, Trummenäs Golfklubb, Carlskrona Golfklubb, Sölvesborgs Golfklubb, Ronneby Golfklubb, Karlshamns Golfklubb, Boa Golfklubb in Olofström and Möre Golfklubb in Småland, not made by or with the clubs. Map shapes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Ground heights from contours © Lantmäteriet (CC BY 4.0), and Copernicus DEM GLO-30 (© DLR and Airbus, provided by the EU and ESA) and Mapzen Terrain Tiles. Trees from the Meta and WRI canopy height map (CC BY 4.0).</p>
@@ -163,30 +166,30 @@
 <p id="fail" hidden></p>
 
 <script src="js/three.js?v=149"></script>
-<script src="js/util.js?v=66"></script>
-<script src="js/course.js?v=66"></script>
-<script src="js/rivals.js?v=66"></script>
-<script src="js/physics.js?v=66"></script>
-<script src="js/nicklastorp.js?v=66"></script>
-<script src="js/trummenas.js?v=66"></script>
-<script src="js/carlskrona.js?v=66"></script>
-<script src="js/solvesborg.js?v=66"></script>
-<script src="js/ronneby.js?v=66"></script>
-<script src="js/karlshamngamla.js?v=66"></script>
-<script src="js/karlshamnnya.js?v=66"></script>
-<script src="js/olofstrom.js?v=66"></script>
-<script src="js/more.js?v=66"></script>
-<script src="js/site.js?v=66"></script>
-<script src="js/replay.js?v=66"></script>
-<script src="js/scene.js?v=66"></script>
-<script src="js/crowd.js?v=66"></script>
-<script src="js/golfer.js?v=66"></script>
-<script src="js/sound.js?v=66"></script>
-<script src="js/audio.js?v=66"></script>
-<script src="js/field.js?v=66"></script>
-<script src="js/book.js?v=66"></script>
-<script src="js/net.js?v=66"></script>
-<script src="js/league.js?v=66"></script>
-<script src="js/game.js?v=66"></script>
+<script src="js/util.js?v=67"></script>
+<script src="js/course.js?v=67"></script>
+<script src="js/rivals.js?v=67"></script>
+<script src="js/physics.js?v=67"></script>
+<script src="js/nicklastorp.js?v=67"></script>
+<script src="js/trummenas.js?v=67"></script>
+<script src="js/carlskrona.js?v=67"></script>
+<script src="js/solvesborg.js?v=67"></script>
+<script src="js/ronneby.js?v=67"></script>
+<script src="js/karlshamngamla.js?v=67"></script>
+<script src="js/karlshamnnya.js?v=67"></script>
+<script src="js/olofstrom.js?v=67"></script>
+<script src="js/more.js?v=67"></script>
+<script src="js/site.js?v=67"></script>
+<script src="js/replay.js?v=67"></script>
+<script src="js/scene.js?v=67"></script>
+<script src="js/crowd.js?v=67"></script>
+<script src="js/golfer.js?v=67"></script>
+<script src="js/sound.js?v=67"></script>
+<script src="js/audio.js?v=67"></script>
+<script src="js/field.js?v=67"></script>
+<script src="js/book.js?v=67"></script>
+<script src="js/net.js?v=67"></script>
+<script src="js/league.js?v=67"></script>
+<script src="js/game.js?v=67"></script>
 </body>
 </html>
