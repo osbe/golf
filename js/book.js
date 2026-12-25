@@ -4,7 +4,7 @@
 const KEY = 'islands-rounds', now = () => Date.now();
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const clean = v => JSON.parse(JSON.stringify(v, (k, x) => k === 'plan' ? undefined : x));
-const all = read(KEY) || {}, B = G.book = { changed() {} };     // id -> { id, at, open: the whole round | done: 1, ... | gone: 1 }
+const all = read(KEY) || {}, B = G.book = { changed() {}, touched() {} };     // id -> { id, at, open: the whole round | done: 1, ... | gone: 1 }
 
 // ---- The copy in the database ----
 let col = null, wait = 0, busy = false; const dirty = new Set();
@@ -13,7 +13,10 @@ const flush = async () => {
   try { for (const id of [...dirty]) { dirty.delete(id); try { await col.doc(id).set(clean(all[id])); } catch (e) { dirty.add(id); throw e; } } } catch { if (!wait) wait = setTimeout(flush, 30000); }
   busy = false; if (dirty.size && !wait) wait = setTimeout(flush, 1000);
 };
-const newer = (a, b) => !b || (a.gone || a.done ? 1 : 0) - (b.gone || b.done ? 1 : 0) > 0 || !(b.gone || b.done) === !(a.gone || a.done) && a.at > b.at;   // an ended round never opens again
+// Which copy of a round counts when there are two: a deleted one, then a finished one, then the one that has come furthest, and last the latest. An ended round never opens again
+const far = o => (o.players || []).reduce((a, p) => a + p.scores.length * 40 + (o.fresh || p.holed ? 0 : p.strokes || 0), 0);
+B.rank = r => [r.gone ? 2 : r.done ? 1 : 0, r.open ? far(r.open) : 0, r.at];
+const newer = (a, b) => { if (!b) return true; const p = B.rank(a), q = B.rank(b), k = p.findIndex((v, i) => v !== q[i]); return k >= 0 && p[k] > q[k]; };
 const merge = snap => {
   let news = false; const there = {};
   for (const d of snap.docs) { const r = there[d.id] = d.data(); if (r && r.id === d.id && newer(r, all[d.id])) { all[d.id] = clean(r); news = true; } }
@@ -23,11 +26,13 @@ const merge = snap => {
 B.connect = async () => { try { const [db, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]), id = db && user && await user.id(); if (!id) return; col = db.collection('data/users/' + id); col.onSnapshot(merge, () => {}); } catch {} };
 
 // ---- Rounds ----
-const put = (r, soon) => { all[r.id] = r; write(KEY, all); dirty.add(r.id); if (col) { if (soon) flush(); else wait ||= setTimeout(flush, 5000); } };
+const put = (r, soon) => { all[r.id] = r; write(KEY, all); B.touched(); dirty.add(r.id); if (col) { if (soon) flush(); else wait ||= setTimeout(flush, 5000); } };
 B.id = () => now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
-B.save = (R, hit) => { if (R.net) return; R.id ||= B.id(); if (all[R.id]?.done || !R.players.some(p => p.strokes || p.scores.length) && !hit) return; put({ id:R.id, at:now(), open:clean(R) }); };
+B.save = (R, hit) => { if (R.net) return; R.id ||= B.id(); const was = all[R.id]; if (was?.done || was?.gone && !R.league || was?.open && far(was.open) > far(R) || !R.players.some(p => p.strokes || p.scores.length) && !hit) return; put({ id:R.id, at:now(), open:clean(R) }); };
 B.finish = R => { R.id ||= B.id(); put({ id:R.id, at:now(), done:1, course:R.course || 0, tee:R.tee, level:R.level, mode:R.mode || 0, won:[...(R.won || [])], holes:R.holes.slice(0, R.n), players:R.players.filter(p => !p.extra).map(p => ({ id:p.id, name:p.name, cpu:!!p.cpu, scores:p.scores.slice(0, R.n), log:clean((p.log || []).slice(0, R.n)) })),
   ...(R.mode === 3 ? { ...(R.tour ? { tour:clean(R.tour) } : {}), ...(R.league ? { league:clean(R.league) } : {}), ...(R.team ? { team:clean(R.team) } : {}), n:R.n, i:R.n, champ:R.champ, po:clean(R.po || []), ...(R.net ? { net:R.net.fill ? 2 : 1 } : {}), field:R.field.map(f => ({ name:f.name, rival:f.rival, ...(f.net ? { net:1 } : {}), ...(f.foe ? { foe:1 } : {}), scores:[...f.scores] })) } : {}) }, 1); };
+B.all = () => Object.values(all); B.get = id => all[id];
+B.take = list => { const took = list.filter(r => newer(r, all[r.id])); for (const r of took) { all[r.id] = r; dirty.add(r.id); } if (took.length) { write(KEY, all); if (col && !wait) wait = setTimeout(flush, 500); } return took.map(r => r.id); };   // rounds from another device. Gives the ids of those that were news
 B.remove = id => put({ id, at:now(), gone:1 }, 1);
 const list = f => Object.values(all).filter(r => f(r) && !r.gone).sort((a, b) => b.at - a.at);
 B.open = () => list(r => r.open?.players); B.done = () => list(r => r.done);

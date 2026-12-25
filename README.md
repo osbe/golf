@@ -97,6 +97,10 @@ A gallery follows the tournament from behind ropes by the tee, along the fairway
 
 The first try at a round counts: it can be stopped and resumed, but not played again. It can also be played without a connection, once the tour has been opened that month, and the result is sent later. Results from the month before are taken for three days. The server hears of every stroke as the ball is hit, so deleting the round changes nothing: it goes on from the same stroke, or with the same shot. But each browser tells its own scores, and the server can't check that they are true, so play with people you trust. There are no accounts: your place in the tour belongs to the browser you joined from. A tour nobody opens for 100 days is deleted.
 
+**Your devices.** Begin a round on the computer and go on with it on the phone, or the other way round. Under Controls and settings, choose Link your devices and then Link a device: it shows a QR code, and a short code to write by hand, that works once and for ten minutes. After that your rounds, statistics, Blekinge Tours and choices are the same on all of them, up to ten. Stop after any shot, open the game on the other device and press Resume round. The device you play on takes over, and the other one goes back to the first page. Without a connection you play on as usual, and if a round was played on two devices in the meantime, the copy that has come furthest counts. Online games and monthly tours that are going on still belong to the browser you joined from.
+
+There are no accounts. The server keeps the rounds, the names in them and a name for each device, such as iPhone, and only linked devices can get them. A recovery code links a new device if you lose the others. If you remove or unlink a device, the recovery code and any code on the screen stop working too, in case that device knew them. You can also delete everything from the server. The devices keep their own copies. What nobody has used for a year is deleted, or after two weeks if only one device was ever linked, and after one week if the server is full.
+
 If you lose the connection in an online game, keep playing: your scores are sent when it is back. A shot counts from the moment the ball is hit, so closing the page doesn't take it back. Close the page, and you can go back in from the list under Multiplayer. The others don't wait for a player who is away, and can play on after 45 seconds without one who is slow. Online games only show when the game comes from the multiplayer server, so not in the Claude artifact. There, Multiplayer goes straight to playing on one device.
 
 **Computer players.** They choose their own shots, make their own mistakes, and are about equally good over a round. The level you pick decides how steady they all are.
@@ -185,9 +189,12 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/field.js`: the computer's players in a tournament, played beside the game in a web worker
 - `js/book.js`: saved rounds and statistics
 - `js/net.js`: the connection to the multiplayer server
+- `js/link.js`: linked devices: what to send, and what to take from the others
+- `js/qr.js`: draws the QR code for linking a device
 - `js/league.js`: monthly tours: what to send, what the server said last, and who leads
 - `server/server.js`: the multiplayer server. It serves the game, creates and joins games, passes scores on and saves the games, each in a file, for 14 days after the last stroke
 - `server/tours.js`: the monthly tours on the server, each in a file
+- `server/devices.js`: the rounds of linked devices, in one file for each player, and the codes that link them
 - `js/replay.js`: which cameras a replay uses, and where they stand
 - `js/scene.js`: land, grass, sea, sky, light and mist, trees, birds, flag and divots
 - `js/golfer.js`: the golfer and the swing
@@ -199,10 +206,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=69`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=70`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=69/?v=70/' index.html
+sed -i 's/?v=70/?v=71/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -254,6 +261,12 @@ node test/month.js
 ```
 
 This plays a monthly tour against the server, over a change of month and with a lost connection.
+
+```bash
+node test/link.js
+```
+
+This links pretend devices through a real server, moves rounds between them, and tries wrong codes and bad data.
 
 ## Hosting
 

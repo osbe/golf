@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on nine 18-hole courses: detailed models of real courses in Blekinge, Sweden, from Sölvesborg to Karlskrona, and Möre in Småland. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
-<link rel="stylesheet" href="css/fonts.css?v=69">
-<link rel="stylesheet" href="css/style.css?v=69">
+<link rel="stylesheet" href="css/fonts.css?v=70">
+<link rel="stylesheet" href="css/style.css?v=70">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -125,6 +125,12 @@
     <section data-page="away" hidden><p class="note">One round of 18 holes at Möre, across the border in Småland. Everyone plays their own ball. On each hole the best score on each side counts, and the lower one wins the hole. The match ends when one side leads by more holes than are left.</p>
       <h3>For Blekinge</h3><ul><li>You</li><li>Alva Lind</li><li>Milo Sand</li></ul><h3>For Småland</h3><ul><li>Bruno Storm</li><li>Iris Holm</li><li>Otto Vinge</li></ul></section>
 
+    <section data-page="devices" hidden><p class="note" id="devN" role="status"></p>
+      <div id="devShow" hidden><div id="devQ"></div><div><p class="note">Scan this with the other device. Or open the game there, go to Controls and settings, Link your devices, and write this code:</p><strong id="devC"></strong><p class="note">It works once, for ten minutes.</p></div></div>
+      <button type="button" id="devNew">Link a device</button>
+      <div id="devIn"><h3>Have a code from another device?</h3><label>Code<input id="devI" maxlength="24" placeholder="D-ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button type="button" id="devUse">Link this device</button></div>
+      <div id="devOn"><h3>Linked devices</h3><ul id="devL"></ul><div id="devRB"><h3>If you lose them all</h3><p class="note" id="devRN"></p><strong id="devR"></strong><button type="button" id="devRec"></button></div><button type="button" id="devDel"></button></div></section>
+
     <section data-page="course" hidden><div class="picks" id="course" role="group" aria-label="Course"></div></section>
 
     <section data-page="round" hidden>
@@ -151,6 +157,7 @@
 <dialog id="help" aria-labelledby="helpT"><h2 id="helpT" tabindex="-1" autofocus>Controls and settings</h2>
   <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="again"></div><div class="seg" id="qual"></div>
   <div id="install" hidden><button type="button" id="bInstall">Install as an app</button><p id="installT" hidden>To install it as an app, press Share in Safari and then Add to Home Screen.</p></div>
+  <div id="linkB" hidden><button type="button" id="bLink">Link your devices</button><p class="note">Go on with a round on your phone that you began on your computer, and the other way round.</p></div>
   <p id="offline" class="note" hidden>The game is saved on this device, so you can also play without a connection.</p>
   <dl><dt>Swing</dt><dd>Hold Space or the Swing button. Let go at the power you want. Tap again as the marker crosses the snap line: early hooks, late slices. A short backswing comes down slowly and is easy to time. Swinging past full, into the red, adds up to 10% but comes down fast, and a bad snap costs more. The closer to the line, the straighter the ball. A miss costs more with a long club or from long grass than with a wedge from the fairway. A quick tap also works in place of holding: tap to start, tap for power, tap for snap. Putts have no snap.</dd>
       <dt>Aim</dt><dd>Left and right arrows, or drag the view. The arrow on the grass shows the direction, not where the ball lands.</dd>
@@ -160,36 +167,39 @@
       <dt>Replay</dt><dd>The Replay button, or P, shows the last shot again. Great shots are replayed by themselves, which you can turn off above.</dd>
       <dt>Games</dt><dd>In the away match the best score on each side counts, and the lower one wins the hole. In match play and skins a player who can no longer win or halve a hole picks up, and gets no score for it. In a tournament the computer's players play the same holes while you do, and C shows the leaderboard. The Blekinge Tour is a tournament on every course, with points for each.</dd>
       <dt>Multiplayer</dt><dd>Everyone plays the same holes at the same time, each at their own pace, and waits for the others at the card after each hole. The fewest strokes win. In a monthly tour each plays alone, at any time, and only the results are shared. If you lose the connection, keep playing: your scores are sent when it is back.</dd>
+      <dt>Your devices</dt><dd>Link them once, and your rounds, statistics and tours follow you. Stop after any shot, open the game on the other device, and press Resume round. The device you play on takes over. Online games and monthly tours still belong to the browser you joined them from.</dd>
       <dt>Keys</dt><dd>G slope, P replay, V map, C card, M sound</dd></dl>
   <p id="credits">The courses are modelled on the real ones of Nicklastorp Golfklubb, Trummenäs Golfklubb, Carlskrona Golfklubb, Sölvesborgs Golfklubb, Ronneby Golfklubb, Karlshamns Golfklubb, Boa Golfklubb in Olofström and Möre Golfklubb in Småland, not made by or with the clubs. Map shapes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Ground heights from contours © Lantmäteriet (CC BY 4.0), and Copernicus DEM GLO-30 (© DLR and Airbus, provided by the EU and ESA) and Mapzen Terrain Tiles. Trees from the Meta and WRI canopy height map (CC BY 4.0).</p>
 <button id="helpGo">Back to the clubhouse</button></dialog>
 <p id="fail" hidden></p>
 
 <script src="js/three.js?v=149"></script>
-<script src="js/util.js?v=69"></script>
-<script src="js/course.js?v=69"></script>
-<script src="js/rivals.js?v=69"></script>
-<script src="js/physics.js?v=69"></script>
-<script src="js/nicklastorp.js?v=69"></script>
-<script src="js/trummenas.js?v=69"></script>
-<script src="js/carlskrona.js?v=69"></script>
-<script src="js/solvesborg.js?v=69"></script>
-<script src="js/ronneby.js?v=69"></script>
-<script src="js/karlshamngamla.js?v=69"></script>
-<script src="js/karlshamnnya.js?v=69"></script>
-<script src="js/olofstrom.js?v=69"></script>
-<script src="js/more.js?v=69"></script>
-<script src="js/site.js?v=69"></script>
-<script src="js/replay.js?v=69"></script>
-<script src="js/scene.js?v=69"></script>
-<script src="js/crowd.js?v=69"></script>
-<script src="js/golfer.js?v=69"></script>
-<script src="js/sound.js?v=69"></script>
-<script src="js/audio.js?v=69"></script>
-<script src="js/field.js?v=69"></script>
-<script src="js/book.js?v=69"></script>
-<script src="js/net.js?v=69"></script>
-<script src="js/league.js?v=69"></script>
-<script src="js/game.js?v=69"></script>
+<script src="js/util.js?v=70"></script>
+<script src="js/course.js?v=70"></script>
+<script src="js/rivals.js?v=70"></script>
+<script src="js/physics.js?v=70"></script>
+<script src="js/nicklastorp.js?v=70"></script>
+<script src="js/trummenas.js?v=70"></script>
+<script src="js/carlskrona.js?v=70"></script>
+<script src="js/solvesborg.js?v=70"></script>
+<script src="js/ronneby.js?v=70"></script>
+<script src="js/karlshamngamla.js?v=70"></script>
+<script src="js/karlshamnnya.js?v=70"></script>
+<script src="js/olofstrom.js?v=70"></script>
+<script src="js/more.js?v=70"></script>
+<script src="js/site.js?v=70"></script>
+<script src="js/replay.js?v=70"></script>
+<script src="js/scene.js?v=70"></script>
+<script src="js/crowd.js?v=70"></script>
+<script src="js/golfer.js?v=70"></script>
+<script src="js/sound.js?v=70"></script>
+<script src="js/audio.js?v=70"></script>
+<script src="js/field.js?v=70"></script>
+<script src="js/book.js?v=70"></script>
+<script src="js/net.js?v=70"></script>
+<script src="js/league.js?v=70"></script>
+<script src="js/qr.js?v=70"></script>
+<script src="js/link.js?v=70"></script>
+<script src="js/game.js?v=70"></script>
 </body>
 </html>
