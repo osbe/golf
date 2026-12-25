@@ -1,7 +1,7 @@
 // The rest of a tournament's field. They play the real holes with the real physics, out of sight.
 // The same file runs twice: in the page, and as a worker beside it that does the sums so the picture never waits.
 // Without a worker the page does them itself, a few milliseconds at a time.
-if (typeof window === 'undefined') importScripts(...['util', 'course', 'rivals', 'physics', 'nicklastorp', 'trummenas', 'carlskrona', 'solvesborg', 'ronneby', 'karlshamngamla', 'karlshamnnya', 'olofstrom', 'more', 'site'].map(f => f + '.js' + self.location.search));
+if (typeof window === 'undefined') importScripts(...['util', 'course', 'rivals', 'physics', 'courses', 'site'].map(f => f + '.js' + self.location.search));
 {
 const inWorker = typeof window === 'undefined', url = inWorker ? '' : document.currentScript.src;
 let made = '', hole = null;
@@ -17,7 +17,7 @@ const play = function* (j) {
   }
   return k;
 };
-if (inWorker) onmessage = e => { const g = play(e.data); let r; while (!(r = g.next()).done); postMessage({ ...e.data, score:r.value }); };
+if (inWorker) onmessage = e => { const c = G.COURSES[e.data.course]; if (!G.has(e.data.course)) importScripts(c.file + '.js' + self.location.search); const g = play(e.data); let r; while (!(r = g.next()).done); postMessage({ ...e.data, score:r.value }); };
 else {
   let w = null, own = false, cur = null; const jobs = [], F = G.field = { busy:() => false, done() {} };
   const slice = () => { if (!F.busy()) { const t = performance.now(); while ((cur || jobs.length) && performance.now() - t < 5) { cur ||= { j:jobs[0], g:play(jobs[0]) }; const r = cur.g.next(); if (r.done) { const j = cur.j; cur = null; jobs.shift(); F.done({ ...j, score:r.value }); } } } if (jobs.length) setTimeout(slice, 12); else own = false; };

@@ -1,0 +1,99 @@
+// node test/browser.js [pictures folder] [computer, phone, offline, courses, online or pages: only that part]
+// Plays the real game in Chrome: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, and the next hole.
+// First: npm ci --prefix test, and npm ci --prefix server. CHROME: the browser to use, if it is not the installed Google Chrome. GPU=1: draw with the graphics card.
+const fs = require('fs'), os = require('os'), path = require('path'), { chromium } = require('playwright-core'), { create } = require('../server/server.js');
+const [, , PICS, ONLY] = process.argv, data = fs.mkdtempSync(path.join(os.tmpdir(), 'golf-browser-')), errors = [], began = Date.now();
+const say = (...a) => console.log(((Date.now() - began) / 1000).toFixed(0).padStart(3) + ' s', ...a);
+const must = (ok, what) => { if (!ok) throw new Error('Not so: ' + what); say('ok:', what); };
+const state = p => p.evaluate(() => { const { phase, R, P, hole, surf } = G.debug.get(); return { phase, hole:hole?.n, i:R?.i, course:R?.course, strokes:P?.strokes, scores:R?.players[0].scores, ball:P?.ball, surf }; });
+const until = (p, ...names) => p.waitForFunction(n => n.includes(G.debug.get().phase), names);
+const ready = p => p.waitForFunction(() => typeof G !== 'undefined' && G.debug?.get().phase === 'menu' && !document.getElementById('menu').inert && document.getElementById('splash').classList.contains('gone'));
+
+// Without a graphics card a picture takes up to a second, so the game's own loop would crawl. Here its clock goes on in the same small steps, with pictures a fifth of the time at most.
+const run = p => p.evaluate(() => {
+  const S = G.scene, draw = S.render, gl = S.r.getContext(), dot = new Uint8Array(4); let next = 0; S.render = (...a) => { const t = performance.now(); if (t < next) return; draw(...a); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); next = performance.now() + Math.max(500, (performance.now() - t) * 4); };   // reading a dot back waits until the picture is done
+  G.debug.manual = true; window.holdFor = 0; const go = () => { const { phase, t } = G.debug.get(); if (!['menu', 'load', 'card'].includes(phase) && !(phase === 'back' && t >= window.holdFor)) G.debug.tick(1 / 60, phase === 'back' ? 1 : 4); setTimeout(go, 10); }; go();
+});
+// Holds the key or the button for sec seconds of the game's clock, which stands still at the top until it is let go. So the power is the same on a slow machine.
+const swing = async (p, sec, press, release) => { await p.evaluate(s => { window.holdFor = s; }, sec); await press(); await p.waitForFunction(s => { const g = G.debug.get(); return g.phase === 'back' && g.t >= s; }, sec); await release(); };
+
+// Every run gets the same chance, so that it plays the same shots.
+const visit = async (browser, port, name, view) => {
+  const c = await browser.newContext(view), p = await c.newPage(); p.setDefaultTimeout(80000);
+  p.on('pageerror', e => errors.push(`${name}: ${e.message}`)); p.on('console', m => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
+  await p.addInitScript(() => { let n = 7; Math.random = () => (n = n * 16807 % 2147483647) / 2147483647; localStorage['islands-settings'] ||= JSON.stringify({ qual:0, sound:0, level:1, course:3 }); }); await p.goto(`http://localhost:${port}/`); await ready(p); await run(p);
+  return { c, p, pic:async k => { if (PICS) { fs.mkdirSync(PICS, { recursive:true }); await p.screenshot({ path:path.join(PICS, `${name}-${k}.png`) }); } } };
+};
+const teeOff = async (p, course) => {
+  await p.click('#bSolo'); await p.click('#soloP button >> nth=0'); await p.click(`#course [data-i="${course}"]`); await p.click('#start');
+  await until(p, 'intro', 'aim'); await until(p, 'aim');
+};
+const putt = p => p.evaluate(() => {   // half a metre from the hole, on the green
+  const { hole } = G.debug.get(), { x, z } = hole.pin; for (let a = 0; a < 6.3; a += .5) { const q = [x + Math.sin(a) * .5, z + Math.cos(a) * .5]; if (hole.surf(...q) === 'green') return G.debug.put(...q); }
+});
+
+const computer = async (browser, port) => {
+  const { c, p, pic } = await visit(browser, port, 'computer', { viewport:{ width:900, height:600 } }); await pic('menu');
+  await teeOff(p, 4); let s = await state(p); must(s.course === 4 && s.hole === 0 && s.strokes === 0 && s.surf === 'tee', 'the round begins on the first tee of the chosen course'); await pic('tee');
+
+  await swing(p, .8, () => p.keyboard.down('Space'), () => p.keyboard.up('Space')); await p.waitForFunction(() => G.debug.get().P.strokes > 0); await until(p, 'aim'); s = await state(p);
+  must(s.strokes === 1 && Math.hypot(s.ball.x, s.ball.z) > 20 || s.strokes === 2, 'Space swings, the ball flies and the stroke counts'); await pic('second');
+  must(/ \d+ m$/.test(await p.textContent('#holeInfo')), 'distances are in metres from the start'); await p.click('#bCard'); must(!/regulation|putt/.test(await p.textContent('#cardB')), 'the card leaves out the hole that is being played'); await p.click('#cardGo');
+
+  await p.reload(); await ready(p); await run(p); await p.click('#resume'); await until(p, 'aim'); const t = await state(p);
+  must(t.course === 4 && t.strokes === s.strokes && Math.hypot(t.ball.x - s.ball.x, t.ball.z - s.ball.z) < .01, 'after a reload, Resume goes on from the same place'); await pic('resumed');
+
+  await putt(p); await until(p, 'aim'); s = await state(p); await swing(p, .5, () => p.keyboard.down('Space'), () => p.keyboard.up('Space')); await p.waitForFunction(() => G.debug.get().R.players[0].scores.length === 1 || G.debug.get().phase === 'aim' && G.debug.get().P.strokes > 1);
+  must((await state(p)).scores[0] === s.strokes + 1, 'a short putt drops, and the score is right'); await p.waitForSelector('#card[open]'); await pic('card');
+  await p.click('#cardGo'); await until(p, 'intro', 'aim'); s = await state(p); must(s.i === 1 && s.hole === 1, 'the card leads on to the second hole'); await c.close();
+};
+
+const phone = async (browser, port) => {
+  const { c, p, pic } = await visit(browser, port, 'phone', { viewport:{ width:390, height:760 }, hasTouch:true, isMobile:true }); await pic('menu'); must(await p.evaluate(() => { const m = document.getElementById('menu'); return m.scrollHeight <= m.clientHeight && m.scrollWidth <= m.clientWidth; }), 'the first page fits on a phone');
+  for (const [open, id] of [['#bBook', '#book'], ['#bHelp', '#help']]) { await p.tap(open); must(await p.locator(id).evaluate(e => e.open), id + ' opens'); await p.keyboard.press('Escape'); }
+  await p.tap('#bClub'); await p.waitForSelector('[data-page="club"]:not([hidden])'); await p.tap('#back'); await p.waitForSelector('[data-page="home"]:not([hidden])');
+  await teeOff(p, 8); await pic('tee'); const box = await p.locator('#swing').boundingBox(); await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await swing(p, .6, () => p.mouse.down(), () => p.mouse.up()); await p.waitForFunction(() => G.debug.get().P.strokes > 0); must(true, 'the Swing button swings'); await c.close();
+};
+
+const offline = async (browser, port) => {
+  const { c, p } = await visit(browser, port, 'offline', { viewport:{ width:640, height:400 } }); await p.waitForFunction(() => navigator.serviceWorker.controller); const had = errors.length;
+  await c.setOffline(true); await p.reload(); await ready(p); await run(p); await teeOff(p, 7); must((await state(p)).course === 7, 'without a connection the game starts, also on a course that was not opened before');
+  errors.splice(had); await c.close();   // a page that can't reach the server says so in the console
+};
+
+const courses = async (browser, port) => {   // one course at the start, and the others when they are needed
+  const { c, p, pic } = await visit(browser, port, 'courses', { viewport:{ width:640, height:400 }, serviceWorkers:'block' }), files = () => p.evaluate(() => [...new Set(performance.getEntriesByType('resource').map(r => r.name.match(/js\/([a-z]+)\.js/)?.[1]))].filter(f => G.LIST.some(c => c.file === f)).join());
+  must(await files() === 'carlskrona', 'only the chosen course is fetched at the start'); const had = errors.length;
+  const pick = async kind => { await p.click('#bSolo'); await p.click(`#soloP button >> nth=${kind}`); await p.click('#course [data-i="5"]'); await p.click('#start'); };
+  await p.route('**/js/ronneby.js*', r => r.abort()); await pick(0); await p.waitForFunction(() => /Ronneby could not be loaded/.test(document.getElementById('netE').innerText)); await pic('failed');
+  must((await state(p)).phase === 'menu' && !await p.evaluate(() => G.debug.get().R) && await p.isHidden('#fail'), 'a course that can\'t be fetched leads back to the menu, with a reason'); errors.splice(had);
+  await p.unroute('**/js/ronneby.js*'); await pick(2); await until(p, 'aim'); must((await state(p)).course === 5, 'and it can be tried again');
+  await p.waitForFunction(() => G.debug.get().R.field.filter(f => f.scores[0] > 0).length === 6); must(await files() === 'carlskrona,ronneby', 'the computer\'s players play the new course too'); await c.close();
+};
+
+const online = async (browser, port) => {    // two friends in one game, and the pages that need the server
+  const small = { viewport:{ width:640, height:400 } }, [a, b] = await Promise.all(['host', 'friend'].map(n => visit(browser, port, n, small)));
+  await a.p.click('#bMulti'); await a.p.click('#bNet'); await a.p.fill('#meN', 'Anna'); await a.p.click('#netFill button >> nth=0'); await a.p.click('#start'); await a.p.click('#course [data-i="2"]'); await a.p.click('#start');
+  await a.p.waitForFunction(() => /\w{4}-\w{4}/.test(document.getElementById('roomCode').textContent)); const code = await a.p.textContent('#roomCode');
+  await b.p.click('#bMulti'); await b.p.click('#bJoin'); await b.p.fill('#meN', 'Bo'); await b.p.fill('#netCode', code); await b.p.click('#start'); await a.p.waitForFunction(() => /Bo/.test(document.getElementById('roomWho').textContent)); must(true, 'a friend joins with the code');
+  await a.pic('room'); await a.p.click('#roomGo'); await Promise.all([a, b].map(q => until(q.p, 'aim'))); must((await state(b.p)).course === 2, 'the host starts, and both stand on the tee');
+  await swing(a.p, .8, () => a.p.keyboard.down('Space'), () => a.p.keyboard.up('Space')); await b.p.waitForFunction(() => { const f = G.debug.get().R.field.find(f => f.name === 'Anna'); return f?.net?.strokes > 0 || G.debug.get().R.net.reels.length > 0; }); must(true, 'the friend is told of the shot');
+  await a.p.reload(); await a.p.waitForFunction(() => typeof G !== 'undefined' && G.debug?.get().R); await run(a.p); await until(a.p, 'aim'); must((await state(a.p)).strokes > 0, 'after a reload the game goes on by itself'); await Promise.all([a, b].map(q => q.c.close()));
+};
+
+const pages = async (browser, port) => {     // every page of the menu opens
+  const { c, p, pic } = await visit(browser, port, 'pages', { viewport:{ width:900, height:600 } }), at = n => p.waitForSelector(`[data-page="${n}"]:not([hidden])`), home = async () => { while (await p.isVisible('#back')) await p.click('#back'); await at('home'); };
+  await p.click('#bClub'); await at('club'); await p.waitForFunction(() => (document.getElementById('houseB').textContent + document.getElementById('houseN').textContent).length > 20); await pic('club'); await home();
+  for (const [k, n] of [[1, 'foes'], [3, 'tour'], [4, 'away']]) { await p.click('#bSolo'); await p.click(`#soloP button >> nth=${k}`); await at(n); await pic(n); await home(); }
+  await p.click('#bMulti'); await p.click('#bHere'); await at('here'); await home(); await p.click('#bMulti'); await p.click('#bMnew'); await at('mnew'); await p.fill('#meN', 'Anna'); await p.click('#start'); await at('month'); await p.waitForFunction(() => /\w{4}/.test(document.getElementById('monthCode').textContent)); await pic('month'); await home();
+  await p.click('#bHelp'); await p.click('#bLink'); await at('devices'); await p.click('#devNew'); await p.waitForFunction(() => /D-\w{4}/.test(document.getElementById('devC').textContent)); await pic('devices'); await home(); must(true, 'every page of the menu opens, and a tour and a device code can be made');
+  await p.click('#bSolo'); await p.click('#soloP button >> nth=4'); await p.click('#start'); await at('round'); await p.click('#start'); await until(p, 'aim'); must((await state(p)).course === 9, 'the away match begins at Möre'); await c.close();
+};
+
+(async () => {
+  const s = create({ data }); await new Promise(f => s.server.listen(0, '127.0.0.1', f)); const port = s.server.address().port; let bad = 0;
+  const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath:process.env.CHROME } : { channel:'chrome' }), args:process.env.GPU ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  try { for (const some of [[computer, phone, offline], [courses, online, pages]]) for (const r of await Promise.allSettled(some.filter(f => !ONLY || f.name === ONLY).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
+  for (const e of errors) { bad++; console.log('ERROR IN THE PAGE', e); }
+  console.log(bad ? `browser: ${bad} wrong` : 'browser ok'); process.exit(bad ? 1 : 0);
+})();

@@ -48,7 +48,7 @@ const add = (n, o) => { const b = ac.createBuffer(o.length, o[0].length, ac.samp
 const lead = b => { const d = b.getChannelData(0); let m = 0, i = 0; for (const v of d) m = Math.max(m, Math.abs(v)); while (i < d.length && Math.abs(d[i]) < m * .12) i++; return Math.max(0, i / b.sampleRate - .002); };
 let clips = 0;                      // 1 while they load, 2 when they are there
 const fetchClips = () => {
-  if (clips) return; clips = 1; const e = document.createElement('script'); e.src = 'js/clips.js' + (VER ? '?' + VER : ''); if (A.from) e.src = A.from + 'js/clips.js'; e.onerror = () => { clips = 0; e.remove(); };   // tried again at the next start
+  if (clips) return; clips = 1; const e = document.createElement('script'); e.src = 'js/clips.js' + (VER ? '?' + VER : ''); if (A.from) e.src = A.from + 'js/clips.js'; e.dataset.later = 1; e.onerror = () => { clips = 0; e.remove(); };   // tried again at the next start
   e.onload = async () => { for (const n in CLIPS) for (const c of G.clips[n]) { try { const b = await ac.decodeAudioData(Uint8Array.from(atob(c), q => q.charCodeAt(0)).buffer); b.skip = /few|some|many/.test(n) ? 0 : lead(b); (bank[n] ||= []).push(b); } catch {} } G.clips = null; clips = 2; }; document.head.append(e);
 };
 const stock = async () => {          // in short turns, so that the picture never waits

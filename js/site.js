@@ -115,6 +115,14 @@ G.SiteHole = class extends G.Hole {
 G.COURSES = [
   // Saved rounds know their course by its place in this list, so a course that is taken out leaves its name and pars here.
   { name:'Eighteen Islands', gone:true, holes:[4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 4, 5].map(par => ({ par })) },
-  ...[['Nicklastorp', G.NICK, 3], ['Trummenäs', G.TRUMMENAS, 5], ['Carlskrona', G.CARLSKRONA, 14], ['Sölvesborg', G.SOLVESBORG, 17], ['Ronneby', G.RONNEBY, 17], ['Karlshamn, Gamla', G.KARLSHAMN_GAMLA, 15], ['Karlshamn, Nya', G.KARLSHAMN_NYA, 5], ['Olofström', G.OLOFSTROM, 15], ['Möre', G.MORE, 17]].map(([name, site, menu]) => ({ name, holes:site.holes, menu, make:(n, s, tee, wait) => new G.SiteHole(n, s, { tee, site, name, wait }) })),
+  ...G.LIST.map(c => ({ ...c, make:(n, s, tee, wait) => new G.SiteHole(n, s, { tee, site:G[c.site], name:c.name, wait }) })),
 ];
+// A course is fetched when it is needed: to be played, or to stand behind the menu. Afterwards sw.js saves them all.
+G.has = i => !G.COURSES[i].file || !!G[G.COURSES[i].site];
+const VER = typeof document === 'undefined' ? '' : (document.currentScript?.src.split('?')[1] || '');
+const get = c => new Promise((ok, no) => { const e = document.createElement('script'); e.dataset.later = 1; e.src = `js/${c.file}.js` + (VER && '?' + VER); e.onload = () => { e.remove(); G[c.site] ? ok() : no(); }; e.onerror = () => { e.remove(); no(); }; document.head.append(e); });
+G.need = i => {                      // twice, as a phone can lose its connection for a moment
+  const c = G.COURSES[i]; if (G.has(i)) return Promise.resolve();
+  return c.coming ||= get(c).catch(() => new Promise(f => setTimeout(f, 1500)).then(() => get(c))).catch(() => { throw Object.assign(new Error('The course could not be loaded'), { course:i }); }).finally(() => { c.coming = null; });
+};
 }

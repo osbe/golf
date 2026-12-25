@@ -128,26 +128,28 @@ function landMaterial() {
       vec3 rgb(float r,float g,float b){ return pow(vec3(r,g,b)/255.,vec3(2.2)); }`)
     .replace('#include <map_fragment>', `
       vec2 uv=(vW.xz-uOrg)/uSize; vec4 d=(texture2D(uMask,uv)-.5)*16.; float dist=length(cameraPosition-vW);
-      vec4 a=texture2D(uNoise,vW.xz*.0117),b=clamp((texture2D(uNoise,vW.xz*.093)+texture2D(uNoise,mat2(.8,.6,-.6,.8)*vW.xz*.0571+.37)-1.)*.72+.5,0.,1.),c=texture2D(uNoise,vW.xz*.71+b.xy*.2),e=texture2D(uNoise,vW.xz*3.1);
-      float near=exp(-dist*.05), fine=mix(.5,e.a,near), mid=mix(.5,c.b,exp(-dist*.014));
-      float w=clamp(fwidth(d.x),.03,1.5), wob=(c.g-.5)*.5;
-      vec3 rough=mix(rgb(62.,88.,38.),rgb(96.,108.,52.),a.g*.75+b.r*.35-.1)*(.72+.3*mid+.3*fine);
-      vec3 deepc=mix(rgb(74.,88.,42.),rgb(128.,122.,72.),b.g*.8+a.b*.3-.15)*(.62+.45*mid+.3*fine);
-      vec3 col=mix(rough,deepc,smoothstep(7.6,8.,d.x+(b.b-.5)*3.)*smoothstep(7.4,8.,d.y+(b.r-.5)*3.));
+      vec4 a=texture2D(uNoise,vW.xz*.0117),b=clamp((texture2D(uNoise,vW.xz*.093)+texture2D(uNoise,mat2(.8,.6,-.6,.8)*vW.xz*.0571+.37)-1.)*.72+.5,0.,1.),c=texture2D(uNoise,vW.xz*.71+b.xy*.2),e=texture2D(uNoise,vW.xz*1.25);
+      float tuft=texture2D(uNoise,mat2(.6,.8,-.8,.6)*vW.xz*.31).a-.5, blade=(e.a-.5)*exp(-dist*.02);   // grass by the tuft, about 10 cm, and by the blade, 2 to 3 cm. Further off they blend into one colour by themselves
+      float fine=.5+blade, mid=mix(.5,c.b,exp(-dist*.014));
+      float w=clamp(fwidth(d.x),.03,1.5), wob=tuft*.9+blade*.5, leaf=1.+tuft*1.1+blade*1.3;
+      vec3 rough=mix(rgb(62.,88.,38.),rgb(96.,108.,52.),a.g*.75+b.r*.35-.1)*(.87+.3*(mid-.5)+.15)*leaf;
+      vec3 deepc=mix(rgb(74.,88.,42.),rgb(128.,122.,72.),b.g*.8+a.b*.3-.15)*(.77+.45*(mid-.5)+.225)*(1.+tuft*1.5+blade*1.5);
+      vec3 col=mix(rough,deepc,smoothstep(6.6,8.,d.x+(b.b-.5)*3.+tuft*2.4)*smoothstep(6.4,8.,d.y+(b.r-.5)*3.+tuft*2.4));
       float gust=texture2D(uNoise,vW.xz*.013-uWind*uTime*.022).g-.5; col*=1.+gust*.55*min(1.,length(uWind))*exp(-dist*.004);   // wind running through the long grass
       gRough=1.; gSand=0.;
-      vec3 semi=mix(rgb(72.,106.,44.),rgb(88.,118.,50.),b.g)*(.8+.2*mid+.2*fine);
-      float k=smoothstep(w,-w,d.x-2.6+wob); col=mix(col,semi,k); gRough=mix(gRough,.45,k);
+      vec3 semi=mix(rgb(72.,106.,44.),rgb(88.,118.,50.),b.g)*(.9+.2*mid)*(1.+tuft*.6+blade*.8);
+      col*=1.-.22*smoothstep(1.1,0.,d.x-2.6)*exp(-dist*.012);   // the longer grass shades its own edge
+      float ws=w+.10, k=smoothstep(ws,-ws,d.x-2.6+wob); col=mix(col,semi,k); gRough=mix(gRough,.45,k);
       // mown fairway: light and dark stripes along the hole, where the mower went up and came back
-      float mow=(texture2D(uMow,uv).r-.5)*2.+(c.g-.5)*.12, mf=fwidth(mow)*.7+.10, band=mix(.5,smoothstep(-mf,mf,mow),exp(-dist*.0016));
-      vec3 cutA=rgb(76.,118.,48.), cutB=rgb(98.,138.,58.), grain=vec3((.86+.1*mid+.18*fine)*(.93+.14*b.g));
+      float mow=(texture2D(uMow,uv).r-.5)*2.+(tuft*.5+blade*.5)*.35, mf=fwidth(mow)*.7+.10, band=mix(.5,smoothstep(-mf,mf,mow),exp(-dist*.0016));
+      vec3 cutA=rgb(76.,118.,48.), cutB=rgb(98.,138.,58.), grain=vec3((.95+.1*(mid-.5))*(.93+.14*b.g)*(1.+tuft*.32+blade*.62));
       vec3 fair=mix(cutA,cutB,band*.72+a.r*.28)*grain, plain=mix(cutA,cutB,.36+a.r*.28)*grain;
       k=smoothstep(w,-w,d.x); col=mix(col,fair,k); gRough=mix(gRough,.16,k);
       k=smoothstep(.1,-.1,d.a); col=mix(col,plain,k); gRough=mix(gRough,.16,k);   // tees and fringe: one even cut
       vec2 cut=vec2(dot(vW.xz,uCut),dot(vW.xz,vec2(-uCut.y,uCut.x))), fw=fwidth(cut)*.18+.04;
       k=smoothstep(w,-w,d.y-2.); col=mix(col,plain*.96,k); gRough=mix(gRough,.16,k);
       float gs=mix(.5,smoothstep(-fw.x*2.,fw.x*2.,sin(cut.x*2.2)),exp(-dist*.006));
-      vec3 grn=mix(rgb(88.,136.,62.),rgb(102.,150.,70.),gs*.7+a.g*.3)*(.93+.05*mid+.09*fine);
+      vec3 grn=mix(rgb(88.,136.,62.),rgb(102.,150.,70.),gs*.7+a.g*.3)*(.955+.05*mid)*(1.+blade*.3);
       k=smoothstep(w,-w,d.y); col=mix(col,grn,k); gRough=mix(gRough,.03,k);
       float gw=1.-k;
       vec3 sand=mix(rgb(196.,176.,132.),rgb(214.,197.,155.),b.r*.6+fine*.4)*(.95+.08*mid);
@@ -164,7 +166,7 @@ function landMaterial() {
       diffuseColor.rgb=col;`)
     .replace('#include <normal_fragment_maps>', `
       { float amp=exp(-dist*.035); vec2 o=vec2(.012,0.); float n0=texture2D(uNoise,vW.xz*.71).b; vec2 gd=vec2(texture2D(uNoise,vW.xz*.71+o).b-n0,texture2D(uNoise,vW.xz*.71+o.yx).b-n0);
-        float f0=e.a; vec2 gf=vec2(texture2D(uNoise,vW.xz*3.1+o).a-f0,texture2D(uNoise,vW.xz*3.1+o.yx).a-f0);
+        float f0=e.a; vec2 gf=vec2(texture2D(uNoise,vW.xz*1.25+o).a-f0,texture2D(uNoise,vW.xz*1.25+o.yx).a-f0);
         vec2 rake=vec2(0.,cos(vW.z*42.+b.r*14.))*.14*gSand*exp(-dist*.09);
         vec2 t=(gd*2.2+gf*1.3)*(gRough+gSand*.5)*amp+rake; normal=normalize(normal-(viewMatrix*vec4(t.x,0.,t.y,0.)).xyz); }`);
   };

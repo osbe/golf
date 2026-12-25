@@ -10,6 +10,7 @@ const fill = async () => {           // the files are the ones that the page and
   const all = new Set([new URL('js/clips.js?v=' + V, HOME).href]), add = (u, from) => { const x = new URL(u, from); if (x.origin === location.origin && !x.hash) all.add(x.href); };
   for (const m of html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)) add(m[1], HOME);
   for (const u of [...all]) if (/\.css\b/.test(u)) for (const m of (await (await text(u)).text()).matchAll(/url\(([^)#]+)\)/g)) if (!m[1].startsWith('data:')) add(m[1].replace(/["']/g, ''), u);
+  for (const u of [...all]) if (/\/courses\.js\b/.test(u)) for (const m of (await (await text(u)).text()).matchAll(/"file":"([a-z]+)"/g)) add(`js/${m[1]}.js?v=${V}`, HOME);   // the courses, which the page fetches when they are needed
   const c = await caches.open(NAME); await c.addAll([...all]); await c.put(HOME, page);   // the page last: it is only used once all the rest is there
 };
 addEventListener('install', e => e.waitUntil(fill().then(() => skipWaiting(), async x => { await caches.delete(NAME); throw x; })));

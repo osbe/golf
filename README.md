@@ -25,7 +25,7 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. You need a browser with WebGL.
 
-To play over the internet, or to try multiplayer in two browser windows, use the server instead (Node 22 or newer). One of the windows has to be private, as a browser can only be one player in each game:
+To play over the internet, or to try multiplayer in two browser windows, use the server instead (Node 22 or newer; the Pi runs 26). One of the windows has to be private, as a browser can only be one player in each game:
 
 ```bash
 cd server && npm install && npm start
@@ -182,7 +182,8 @@ The values are in `G.SURF` in `js/course.js`, with path and woods in `js/site.js
 A ball in the water costs one stroke and is dropped where it last crossed land.
 
 - `js/course.js`: what every hole shares: surfaces, the grid of heights and where the flag goes
-- `js/site.js`: how a hole is cut from a real site, and the list of courses
+- `js/site.js`: how a hole is cut from a real site, the list of courses, and `G.need`, which fetches a course when it is needed
+- `js/courses.js`: every course in short (name, pars, index and lengths), for the menus and the scorecard. Built by `node tools/courses.js`
 - `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
 - `js/trummenas.js`: the Trummenäs data, built the same way
 - `js/carlskrona.js`: the Carlskrona data, built the same way
@@ -192,6 +193,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/crowd.js`: the gallery at a tournament: where people stand, and what they do
 - `js/field.js`: the computer's players in a tournament, played beside the game in a web worker
 - `js/book.js`: saved rounds and statistics
+- `js/pace.js`: how sharp the picture can be on this machine
 - `js/net.js`: the connection to the multiplayer server
 - `js/link.js`: linked devices: what to send, and what to take from the others
 - `js/club.js`: the clubhouse: compares everyone's scores with par, and tells the server your name if you want it shown
@@ -204,7 +206,17 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/replay.js`: which cameras a replay uses, and where they stand
 - `js/scene.js`: land, grass, sea, sky, light and mist, trees, birds, flag and divots
 - `js/golfer.js`: the golfer and the swing
-- `js/game.js`: turns, controls, cameras and scorecard
+- The pages and the round, loaded in this order:
+  - `js/words.js`: how distances and scores are written, the levels and kinds of game, and what the player has chosen. Also `G.play`, with everything that changes during a game and that more than one of these files uses
+  - `js/view.js`: the camera, the map, the panels round the edge and the shape of a shot
+  - `js/tour.js`: tournaments, the Blekinge Tour, the away match and monthly tours
+  - `js/cards.js`: the scorecard
+  - `js/game.js`: turns, the swing, the replay, keys and touches
+  - `js/online.js`: the waiting room, and friends' shots and scores
+  - `js/menu.js`: the menu pages, the first page and the course behind them
+  - `js/stats.js`: your rounds, the clubhouse, and installing the game
+  - `js/devices.js`: the page for linked devices
+  - `js/start.js`: starts the game, finds new versions, and draws every picture
 - `js/sound.js`: makes the sounds of voices, ball and ground, in code. Open `test/sounds.html` to hear every sound
 - `js/clips.js`: recordings of strokes and applause, loaded when the first round begins
 - `js/audio.js`: plays them, and makes the wind, sea and birds
@@ -212,25 +224,48 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=74`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=78`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=74/?v=75/' index.html
+sed -i 's/?v=78/?v=79/' index.html
 ```
 
-Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
+Saved rounds know their course by its place in `G.COURSES`, so add new courses at the end of the list in `tools/courses.js`, and run it. Do that also when a course file has changed. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
 
 **Saved files.** `sw.js` saves each version whole, by its number, and takes the list of files from `index.html` and the style sheets. The start page is always asked for from the server first. On localhost all files are, so you see your changes at once.
 
 **New versions.** An open game asks the server now and then, and after a lost connection, which version it has. If there is a new one, the page reloads by itself on the first page of the menu, or on the way to the next hole, where the round goes on. It never happens in the middle of a hole. For a while, players with the old and the new version can be in the same online game, so what they send each other and the saved rounds must work with the version before.
 
+## Backup
+
+Every night at 03:20 the Pi copies everything the server has saved, online games, monthly tours, linked devices and the Clubhouse, to one file on the network disk (`server/backup.sh`, set up in `helm/golf`). The latest 30 are kept. To see how it went, or to make a copy right away:
+
+```bash
+kubectl -n production get cronjob,job
+kubectl -n production create job --from=cronjob/golf-backup golf-backup-now && kubectl -n production logs -f job/golf-backup-now
+```
+
+To restore, stop the server (`kubectl -n production scale deploy/golf --replicas=0`), empty the folder of the volume `golf-games` on the Pi, unpack the copy there with `tar -xzf`, and start it again with `--replicas=1`. The files must belong to user 1000.
+
 ## Test
+
+```bash
+npm ci --prefix server && npm ci --prefix test && node test/browser.js
+```
+
+This plays the real game in the installed Google Chrome, in under a minute: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, the next hole, a phone, and a start without a connection. Any error in the page fails it. Give it a folder to get pictures. GitHub runs all the tests here on every push, and also starts the finished container (`test/image.sh`).
 
 ```bash
 node test/sim.js 3 1
 ```
 
 This prints the club distances and plays every hole three times with the computer player. The last number is the course, from 1 (Nicklastorp) to 9 (Möre). "bad 0" on the last line means that every tee and bunker is where it should be.
+
+```bash
+node test/pace.js
+```
+
+This tries the control of the picture's sharpness on make-believe computers, fast, slow and uneven.
 
 ```bash
 node test/sound.js
