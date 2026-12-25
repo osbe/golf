@@ -27,7 +27,7 @@ const put = (r, soon) => { all[r.id] = r; write(KEY, all); dirty.add(r.id); if (
 B.id = () => now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 B.save = (R, hit) => { if (R.net) return; R.id ||= B.id(); if (all[R.id]?.done || !R.players.some(p => p.strokes || p.scores.length) && !hit) return; put({ id:R.id, at:now(), open:clean(R) }); };
 B.finish = R => { R.id ||= B.id(); put({ id:R.id, at:now(), done:1, course:R.course || 0, tee:R.tee, level:R.level, mode:R.mode || 0, won:[...(R.won || [])], holes:R.holes.slice(0, R.n), players:R.players.filter(p => !p.extra).map(p => ({ id:p.id, name:p.name, cpu:!!p.cpu, scores:p.scores.slice(0, R.n), log:clean((p.log || []).slice(0, R.n)) })),
-  ...(R.mode === 3 ? { ...(R.tour ? { tour:clean(R.tour) } : {}), ...(R.league ? { league:clean(R.league) } : {}), n:R.n, i:R.n, champ:R.champ, po:clean(R.po || []), ...(R.net ? { net:R.net.fill ? 2 : 1 } : {}), field:R.field.map(f => ({ name:f.name, rival:f.rival, ...(f.net ? { net:1 } : {}), scores:[...f.scores] })) } : {}) }, 1); };
+  ...(R.mode === 3 ? { ...(R.tour ? { tour:clean(R.tour) } : {}), ...(R.league ? { league:clean(R.league) } : {}), ...(R.team ? { team:clean(R.team) } : {}), n:R.n, i:R.n, champ:R.champ, po:clean(R.po || []), ...(R.net ? { net:R.net.fill ? 2 : 1 } : {}), field:R.field.map(f => ({ name:f.name, rival:f.rival, ...(f.net ? { net:1 } : {}), ...(f.foe ? { foe:1 } : {}), scores:[...f.scores] })) } : {}) }, 1); };
 B.remove = id => put({ id, at:now(), gone:1 }, 1);
 const list = f => Object.values(all).filter(r => f(r) && !r.gone).sort((a, b) => b.at - a.at);
 B.open = () => list(r => r.open?.players); B.done = () => list(r => r.done);
@@ -65,6 +65,15 @@ B.standings = (t, upto, par) => {    // after the tournaments up to and with thi
   const rows = Object.values(by).sort((a, b) => b.points - a.points || a.over - b.over || b.p - a.p), level = (a, b) => a && b && a.points === b.points && a.over === b.over;
   rows.forEach((e, i) => { e.pos = level(e, rows[i - 1]) ? rows[i - 1].pos : i + 1; e.tie = !!(level(e, rows[i - 1]) || level(e, rows[i + 1])); }); return rows;
 };
+
+// The away match: a tournament round with team: { of: its holes, tour: the tour it follows, or '' }. The people and the rest of the field are one side, those marked foe the other.
+// On every hole the best score of each side counts. won: for each hole played 0 for the first side, 1 for the other, -1 for a halved one. An ended match has n cut to the holes that were played.
+B.team = r => {
+  const side = foe => [...foe ? [] : r.players, ...r.field.filter(f => !!f.foe === foe)], best = [false, true].map(f => Array.from({ length:Math.min(r.i, r.n) }, (_, i) => Math.min(...side(f).map(p => p.scores[i] ?? 99))));
+  const won = best[0].map((s, i) => s < best[1][i] ? 0 : s > best[1][i] ? 1 : -1), up = won.reduce((a, w) => a + (w === 0) - (w === 1), 0), left = r.team.of - won.length; return { sides:[side(false), side(true)], best, won, up, left, over:!left || Math.abs(up) > left };
+};
+B.teamOf = t => { const all = [...B.done(), ...B.open()].filter(r => (r.open || r).team?.tour === t.id); return all.find(r => r.done) || all[0] || null; };   // the away match that followed a tour
+B.invite = () => { const t = B.tours()[0]; return t?.over && t.done.at(-1) && !B.teamOf(t) ? t : null; };   // a finished tour, the latest, with no away match yet
 
 // ---- Numbers ----
 // Each hole's log: p strokes from the green, f 1 or 0 for the fairway from the tee (par 4 and 5), g 1 on the green in par less two, x penalties, d length of the drive in metres.

@@ -19,4 +19,14 @@ B.remove('e0'); t = B.tour(); assert.equal(t.k, 2, 'a deleted round is not playe
 B.finish(event(2, [3, 0, 1, 2, 3, 4, 5, 6])); assert.equal(B.tour(), null); assert(B.tours()[0].over, 'over after the last');
 const other = event(0, [0, 1, 2, 3, 4, 5, 6, 7], { id:'x0' }); other.tour.id = 't2'; B.finish(other); const next = { ...event(1, [0, 1, 2, 3, 4, 5, 6, 7]), id:'x1', i:3 }; next.tour.id = 't2'; B.save(next);
 t = B.tour(); assert.equal(t.id, 't2'); assert.equal(t.open.id, 'x1'); B.endTour(t); assert.equal(B.tour(), null, 'ended'); assert(B.done().some(r => r.id === 'x0'), 'what was finished stays'); assert(!B.open().length); assert(B.tours().find(q => q.id === 't2').ended);
+
+// The away match: best score on each side, for the people and the field that is not marked foe against those who are
+for (const id of ['e1', 'e2', 'x0']) B.remove(id); assert.equal(B.invite(), null, 'no tour, no invitation');
+const full = [0, 1, 2].map(k => { const e = event(k, [0, 1, 2, 3, 4, 5, 6, 7], { id:'y' + k }); e.tour.id = 't3'; return e; }); B.finish(full[0]); B.finish(full[1]); assert.equal(B.invite(), null, 'not before the last course'); B.finish(full[2]);
+assert.equal(B.invite()?.id, 't3', 'invited after the last');
+const teams = (me, foe, i, o) => ({ id:'m1', mode:3, course:9, tee:1, level:0, n:18, i, holes:Array.from({ length:18 }, (_, k) => k), won:[], team:{ of:18, tour:'t3' }, players:[{ id:0, name:'P0', scores:me, log:[] }], field:[{ rival:0, name:'Mate', scores:me.map(() => 5) }, { rival:1, name:'Foe', foe:true, scores:foe }], ...o });
+let m = B.team(teams([4, 6, 3, 5], [5, 4, 3, 5], 3)); assert.deepEqual([m.won, m.up, m.left, m.over], [[0, 1, -1], 0, 15, false], 'only the holes that are played count, and a mate saves a bad one');
+m = B.team(teams([3, 9], [4, 5], 2)); assert.deepEqual([m.won, m.up], [[0, -1], 1], 'a mate halves the hole');
+m = B.team(teams(Array(10).fill(3), Array(11).fill(4), 9)); assert.deepEqual([m.up, m.left, m.over], [9, 9, false], 'nine up with nine left can still be halved'); const end = teams(Array(10).fill(3), Array(11).fill(4), 10); assert(B.team(end).over);
+B.save({ ...end, i:9 }); assert.equal(B.invite(), null, 'begun'); B.finish({ ...end, n:10, holes:end.holes.slice(0, 10), champ:'-' }); const kept = B.teamOf({ id:'t3' }); assert(kept.done); m = B.team(kept); assert.deepEqual([m.up, m.left, m.over], [10, 8, true], 'the same when it comes back from the book'); assert.equal(B.tours()[0].id, 't3'); assert.equal(B.tour(), null, 'the match is not part of the tour');
 console.log('tour ok');

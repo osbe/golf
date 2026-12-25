@@ -85,6 +85,8 @@ Any player can be a person or one of the computer's six players. Play 18 holes, 
 
 **Blekinge Tour.** A four-round tournament on each of the eight courses, from Sölvesborg in the west to Trummenäs in the east: 32 rounds in all, for one to four people and the six computer players. Each tournament gives points: 100, 70, 50, 40, 32, 26, 20, 15, 10 and 5 for the first ten places, and tied places share theirs. The most points after the last course wins, and level on points the lowest total does. Between the tournaments the start menu shows what is next and how you stand. One tour can go on at a time, with the same players, level and tees all the way. If you end it early, its finished tournaments stay in your statistics.
 
+**Away match.** Blekinge against Småland, one round of 18 holes at Möre. You, Alva and Milo play for Blekinge, against Bruno, Iris and Otto. Everyone plays their own ball, the best score on each side counts on every hole, and the lower one wins it. The match ends when the lead is larger than the holes left, and it can be halved. When a Blekinge Tour is finished, an invitation is on the start menu, for everyone who played the tour: the computer players fill Blekinge's side up to three, and four people meet four. It changes nothing in the tour, but the result is shown with it. You can also start one at any time under Single player.
+
 A gallery follows the tournament from behind ropes by the tee, along the fairway and round the green, and it grows towards the last hole. They clap for good shots, cheer when a birdie drops and groan when a short putt stays out. If your ball ends up among them, they step aside.
 
 ![The gallery opens a lane for a shot to the green](docs/gallery.jpg)
@@ -195,10 +197,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=66`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=67`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=66/?v=67/' index.html
+sed -i 's/?v=67/?v=68/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
