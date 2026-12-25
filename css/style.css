@@ -18,6 +18,7 @@ body.menu #hud,body.intro #deck,body.intro #meter,body.intro #tools,body.intro #
 #hud section span{display:block;font-size:14px;line-height:1.25;color:var(--soft)}
 #hud section strong{display:block;font-size:20px;line-height:1.1}
 #plaque{left:14px;top:14px;display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px}
+#plaque div{display:grid;grid-template-columns:auto auto;gap:0 9px;align-items:baseline;padding-left:8px}#hud #holeInfo{color:#fff;font-size:17px}#holeAt{grid-column:1/3;font-size:15px;color:#bcd3c6}#plaque b{display:none!important}/* the number stands in a tile only where there is no room for the word */
 #plaque b,#who b{background:var(--tile);color:var(--ink);border-radius:2px;min-width:44px;height:44px;display:grid;place-items:center;font-size:32px;font-weight:700;line-height:1;padding:0 6px}
 #who{left:14px;top:76px;display:grid;grid-template-columns:1fr auto;column-gap:14px;align-items:center;padding:6px 6px 6px 12px;min-width:170px}
 #who b{grid-area:1/2/3/3}#who b.under{color:var(--red)}#who b.txt{font-size:22px;white-space:nowrap}
@@ -138,7 +139,7 @@ h3{margin:18px 0 6px;font:600 22px/1.2 'Barlow Condensed',sans-serif}
   /* top left: one small plate for the hole and the score */
   #plaque,#who{left:10px;width:158px;min-width:0;height:36px;padding:3px 8px 3px 3px;gap:8px;display:flex;align-items:center}
   #plaque{top:10px;border-radius:4px 4px 0 0!important}#who{top:46px;border-radius:0 0 4px 4px!important}
-  #plaque b,#who b{min-width:32px;height:30px;font-size:20px;padding:0 4px;order:-1}#holeName{display:none!important}
+  #plaque b{display:grid!important}#plaque b,#who b{min-width:32px;height:30px;font-size:20px;padding:0 4px;order:-1}#holeName,#holeAt{display:none!important}#plaque div{display:block;padding:0;min-width:0}
   #hud #holeInfo,#hud #pShot{font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#who b.txt{font-size:17px;flex:none}#hud #who strong{font-size:15px;white-space:nowrap;flex:none;max-width:76px;overflow:hidden;text-overflow:ellipsis}
   #board{display:none}[data-tour] #who:has(#pPos:not([hidden])){display:flex}#pPos{font-size:18px;order:-1;flex:none}#news{left:10px;top:90px;transform:none;max-width:calc(100vw - 80px);text-align:left;font-size:15px}[data-tour] :is(#who,#plaque){width:208px}
   [data-solo] #pName{display:none!important}body:not([data-solo]) :is(#who,#plaque){width:208px}

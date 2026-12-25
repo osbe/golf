@@ -27,7 +27,7 @@ const begin = resume => {
     play.moving = null; play.wind = windFor(play.hole.n); scape(); if (G.start.pace.hole()) G.start.sharp();
     if (!resume || play.R.fresh) for (const p of play.R.players) Object.assign(p, { ball:{ x:0, z:0 }, strokes:0, holed:!!p.out });
     play.P = play.R.players.find(p => !p.out); play.club = clubs[0]; if (play.R.net) { play.R.net.at = play.R.i; play.R.net.reels = play.R.net.reels.filter(q => q.i >= play.R.i); } if (play.R.mode === 3) fieldOut(); play.dir = G.suggest(play.hole, { x:0, z:0 }).dir; G.crowd.lane(0, 0, play.dir); play.surf = 'tee'; Go.dress(play.P.kit); Go.fresh(play.P.kit); Go.setClub(play.club); Go.place(0, 0, play.dir, play.hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); play.R.fresh = false; save();
-    play.t = 0; play.phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${play.hole.n + 1}, ${play.hole.name}` + (play.R.mode === 1 && play.R.i ? `. ${lead(play.R)}` : play.R.mode === 2 && B.skins(play.R).pot > 1 ? `. For ${skins(B.skins(play.R).pot)}` : play.R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) { turn(); goOn(); } film(0); S.render(0, play.wind); uncover();
+    play.t = 0; play.phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${play.hole.n + 1} at ${play.hole.name}` + (play.R.mode === 1 && play.R.i ? `. ${lead(play.R)}` : play.R.mode === 2 && B.skins(play.R).pot > 1 ? `. For ${skins(B.skins(play.R).pot)}` : play.R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) { turn(); goOn(); } film(0); S.render(0, play.wind); uncover();
   }, 60);
 };
 // What you see while a hole loads: which one it is, and a ball on its way to the flag.
