@@ -419,8 +419,8 @@ const hit = () => {
   if (counts()) { const a = { d:dir, c:club.i, p:power, e:err, b:bend, h:high, s:sd, x:P.ball.x, z:P.ball.z }; store.set(AIR, { id:R.id, i:R.i, n:P.strokes, ...a }); if (!P.strokes && !P.scores.length) save(true); if (R.net) tellMe(a); if (R.league) L.note(R, { i:R.i, n:P.strokes, ball:[P.ball.x, P.ball.z], air:a }); }
   startShot(); st = G.launch({ ...P.ball, dir, club, power, err, curve:bend, height:high, len:P.cpu ? G.RIVALS[P.rival || 0].len : 1, surf, hole, rnd }); st.y = S.ball.position.y; st.chip = club.touch; st.drive = surf === 'tee' && hole.par > 3; st.plan = reach() * power; phase = 'flight'; t = sw.done ? t : 0; acc = 0; cam.b0 = cam.p.clone(); cam.l0 = cam.l.clone(); cam.go = 0; S.path = [{ x:st.x, y:st.y, z:st.z }]; S.aim.visible = S.pline.visible = false; S.peg.visible = false; S.showGrid = false;
   if (!club.putter) feel('swing', Math.abs(err) < .07 ? 0 : err); st.off = surf === 'tee' && (Math.abs(err) < .1 ? .75 : .35); S.focus = V(st.x, st.y, st.z); strikeNoise(power, err); shot.f = [st.x, st.y, st.z]; shot.small = !!(st.putt || st.chip || st.plan < 22);
-  if (R.level && !P.cpu && !club.putter) {   // only good strokes get a badge. The meter shows the others: how far off the line, and which way
-    if (!err) toast(club.splash ? 'Clean splash' : power > 1 && !club.touch ? 'Crushed it!' : 'Pure' + (bend || high ? ' ' + shapeName(bend, high).toLowerCase() + (bend ? '' : ' shot') : ''), 0, 1300); else $('toast').className = '';
+  if (R.level && !P.cpu && !club.putter) {   // the meter shows how the stroke was: a glow when it is pure, or how far off the line, and which way
+    $('toast').className = '';
     const m = $('meter'), g = $('mGap').style, at = sw.at ?? SN; m.classList.toggle('pure', !err); m.classList.toggle('early', err < 0); m.classList.toggle('late', err > 0);
     g.bottom = pct(Math.min(at, SN)); g.height = Math.abs(at - SN) / TALL * 100 + '%'; m.style.setProperty('--miss', `hsl(${lerp(48, 4, clamp(Math.abs(err) / .4))} 95% 58%)`); if (err && !club.splash) $('tS').textContent = err < 0 ? 'Early' : 'Late';
   }
@@ -473,7 +473,7 @@ $('bAgain').onclick = $('bTv').onclick = e => { e.currentTarget.blur(); replay()
 const next = () => { if (phase !== 'rest') return; phase = 'go'; turn(); };
 const events = () => { for (const e of st.ev.splice(0)) { shot.ev.push({ ...e, q:st.t }); if (!shot.land && (e.type === 'bounce' || e.type === 'splash' || e.type === 'leaves')) shot.land = st.t;
   if (e.type === 'bounce' && st.drive) { st.drive = false; carry = { x:e.x, y:e.y, z:e.z, t:0 }; $('carryD').textContent = D(Math.hypot(e.x - st.x0, e.z - st.z0)); }
-  if (e.type === 'pin') toast('Off the flagstick!'); if (e.type === 'lip') toast('Lipped out'); noise(e); if (e.type === 'splash') fans('oh', .9); } };
+  noise(e); if (e.type === 'splash') fans('oh', .9); } };
 const noise = e => { const a = G.audio, s = hole.surf(e.x, e.z);
   if (e.type === 'bounce') { if (s === 'bunker') { a.play('sand', .5); S.burst(e, 'sand', .7); } else if (s === 'path') { if (e.v > .4) a.play('knock', clamp(e.v / 12)); } else if (s === 'rough' || s === 'deep' || s === 'woods') { if (e.v > .7) a.play('thud', clamp(e.v / 14)); } else if (e.v > .7) a.play('bounce', clamp(e.v / 18)); }
   else if (e.type === 'splash') { a.play('splash'); S.burst(e, 'water', 1.6); S.ball.visible = false; } else if (e.type === 'leaves') a.play('leaves'); else if (e.type === 'wood') a.play('trunk'); else if (e.type === 'pin') { a.play('pin'); } else if (e.type === 'cup') { a.play('cup'); S.ball.visible = false; } };
