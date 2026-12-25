@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        run: ['net.js', 'shot.js', 'sound.js', 'tour.js', 'month.js', 'link.js', 'club.js', 'backup.js', 'green.js', 'pace.js', 'sim.js 1 1', 'sim.js 1 2', 'sim.js 1 3', 'sim.js 1 4', 'sim.js 1 5', 'sim.js 1 6', 'sim.js 1 7', 'sim.js 1 8', 'sim.js 1 9']
+        run: ['net.js', 'shot.js', 'sound.js', 'tour.js', 'month.js', 'link.js', 'club.js', 'backup.js', 'courses.js', 'green.js', 'pace.js', 'sim.js 1 1', 'sim.js 1 2', 'sim.js 1 3', 'sim.js 1 4', 'sim.js 1 5', 'sim.js 1 6', 'sim.js 1 7', 'sim.js 1 8', 'sim.js 1 9']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        part: [computer, phone, offline]
+        part: [computer, phone, offline, courses]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0

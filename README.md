@@ -182,7 +182,8 @@ The values are in `G.SURF` in `js/course.js`, with path and woods in `js/site.js
 A ball in the water costs one stroke and is dropped where it last crossed land.
 
 - `js/course.js`: what every hole shares: surfaces, the grid of heights and where the flag goes
-- `js/site.js`: how a hole is cut from a real site, and the list of courses
+- `js/site.js`: how a hole is cut from a real site, the list of courses, and `G.need`, which fetches a course when it is needed
+- `js/courses.js`: every course in short (name, pars, index and lengths), for the menus and the scorecard. Built by `node tools/courses.js`
 - `js/nicklastorp.js`: the Nicklastorp data, built by the scripts in `tools`
 - `js/trummenas.js`: the Trummenäs data, built the same way
 - `js/carlskrona.js`: the Carlskrona data, built the same way
@@ -213,13 +214,13 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=75`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=76`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=75/?v=76/' index.html
+sed -i 's/?v=76/?v=77/' index.html
 ```
 
-Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
+Saved rounds know their course by its place in `G.COURSES`, so add new courses at the end of the list in `tools/courses.js`, and run it. Do that also when a course file has changed. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
 
 **Saved files.** `sw.js` saves each version whole, by its number, and takes the list of files from `index.html` and the style sheets. The start page is always asked for from the server first. On localhost all files are, so you see your changes at once.
 

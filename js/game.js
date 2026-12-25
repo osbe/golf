@@ -9,6 +9,7 @@ const EVENTS = [1, 2, 4], many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const ROUNDS = [['18 holes', 0, 18], ['Front 9', 0, 9], ['Back 9', 9, 18], ['One hole', 0, 1]];
 const set = Object.assign({ names:['Player 1', 'Player 2', 'Player 3', 'Player 4'], kinds:['human', 'human', 'off', 'off'], solo:0, foes:[0], foeMode:0, last:null, level:0, mode:0, course:1, tee:1, round:0, days:0, one:0, sky:0, units:'m', sound:1, again:1, qual:matchMedia('(pointer:coarse)').matches ? 1 : 2 }, store.get('islands-settings'));
 if (!G.COURSES[set.course] || G.COURSES[set.course].gone) set.course = 1;
+G.need(set.course).catch(() => {});   // start fetching at once. start() waits for it, and says so if it fails
 const course = () => G.COURSES[(R ? R.course : set.course) || 0];
 let R = null, hole = null, phase = 'menu', P = null, st = null, clubs = G.CLUBS, club, dir = 0, wind = { x:0, z:0 }, surf = 'tee', t = 0, sw = null, held = false, acc = 0, base = null, lastHole = -1;
 
@@ -17,7 +18,7 @@ const D = m => set.units === 'yd' ? Math.round(m * G.YD) + ' yd' : Math.round(m)
 const near = m => m > 27 ? D(m) : set.units === 'yd' ? (m * 3.2808 < 10 ? (m * 3.2808).toFixed(1) : Math.round(m * 3.2808)) + ' ft' : m.toFixed(1) + ' m';
 const rel = n => n ? (n > 0 ? '+' : '−') + Math.abs(n) : 'E';
 const done = p => p.scores.filter(s => s != null).length, parOf = (r, i) => G.COURSES[r.course || 0].holes[r.holes[i]].par;
-const farOf = (r, n) => G.COURSES[r.course || 0].holes[n].tees?.[G.TEES[r.tee ?? 1]?.[0]]?.[2] || 0;   // metres from the tee, if the course has them
+const farOf = (r, n) => G.COURSES[r.course || 0].holes[n].far?.[r.tee ?? 1] || 0;   // metres from the tee, if the course has them
 const toPar = (p, r = R) => p.scores.reduce((a, s, i) => s == null ? a : a + s - parOf(r, i), 0);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), B = G.book;
 let toastT; const toast = (m, red, ms = 2300) => { const e = $('toast'); e.textContent = m; e.className = 'on' + (red ? ' red' : ''); clearTimeout(toastT); toastT = setTimeout(() => e.className = '', ms); };
@@ -156,7 +157,8 @@ const begin = resume => {
   halt(); unwind(() => mark0(N.code));
   body.className = 'intro'; phase = 'load'; P = null; hud0(); const n = R.holes[R.i], work = moving = loading(n); cover(n);
   setTimeout(async () => {
-    if (moving !== work) return; shot = reel = null; $('bAgain').hidden = $('bTv').hidden = true;
+    if (moving !== work) return; if (!G.has(R.course || 0)) { $('hlP').textContent = 'Getting the course'; try { await G.need(R.course || 0); } catch { if (moving === work) { const c = G.COURSES[R.course || 0].name; menu(); say(`${c} could not be loaded. Check the connection and try again.`); } return; } if (moving !== work) return; }
+    shot = reel = null; $('bAgain').hidden = $('bTv').hidden = true;
     for (let r; ;) { const t0 = performance.now(); do { r = work.next(); if (r.value) $('hlRun').style.setProperty('--at', r.value); } while (!r.done && performance.now() - t0 < 10); if (r.done) break; await rest(); if (moving !== work) return; }   // stopped: the player went back to the menu
     moving = null; wind = windFor(hole.n); scape(); if (pace.hole()) sharp();
     if (!resume || R.fresh) for (const p of R.players) Object.assign(p, { ball:{ x:0, z:0 }, strokes:0, holed:!!p.out });
@@ -659,9 +661,11 @@ const start0 = w => { path = w; if (w === 'here') rows(); turnTo(w); };
 
 // The course behind the menu. It loads in short turns while the player goes on, and can be stopped halfway.
 let moving = null;
-const halt = () => { uncover(); if (moving) { moving.return(); moving = null; lastHole = -1; } };   // return: the scene tidies up after itself
+let asked = 0;                      // counts what the scene was last told to do, so that a course that arrives late is not shown
+const halt = () => { asked++; uncover(); if (moving) { moving.return(); moving = null; lastHole = -1; } };   // return: the scene tidies up after itself
 const moveTo = async () => {
-  halt(); const n = G.COURSES[set.course].menu; if (lastHole === n + 100 * set.course) return; const work = moving = loading(n);
+  halt(); const n = G.COURSES[set.course].menu; if (lastHole === n + 100 * set.course) return; if (!G.has(set.course)) { const mine = asked; try { await G.need(set.course); } catch { return; } if (mine !== asked || phase !== 'menu') return; }   // the old view stays until the new one is here, or for good without a connection
+  const work = moving = loading(n);
   for (;;) { const t0 = performance.now(); do if (work.next().done) { moving = null; return; } while (performance.now() - t0 < 8); await rest(); if (moving !== work) return; }
 };
 $('back').onclick = goBack; $('bSolo').onclick = () => start0('solo'); $('bMulti').onclick = () => N.on || N.off ? turnTo('multi') : start0('here'); $('bHere').onclick = () => start0('here'); $('bNet').onclick = () => start0('net'); $('bJoin').onclick = () => { $('netCode').value = ''; turnTo('join'); };
@@ -874,8 +878,8 @@ const turns = new MessageChannel(), rest = () => new Promise(f => { turns.port1.
 const inTurns = async (work, from, to) => { for (;;) { const t0 = performance.now(); do { const r = work.next(); if (r.done) return splash.to(to); if (r.value) splash.to(from + (to - from) * r.value); } while (performance.now() - t0 < 10); await rest(); } };
 const start = async () => {
   try {
-    S.quality = set.qual; S.init(view); await rest(); await inTurns(Go.growing(), .25, .32); S.resize(); await inTurns(loading(G.COURSES[set.course].menu), .32, .97);
-  } catch (e) { $('menu').inert = false; $('fail').hidden = false; splash.end(); $('fail').textContent = 'This game needs WebGL graphics, which this browser did not provide.'; console.error(e); return; }
+    S.quality = set.qual; S.init(view); await rest(); await inTurns(Go.growing(), .25, .32); S.resize(); await G.need(set.course); await inTurns(loading(G.COURSES[set.course].menu), .32, .97);
+  } catch (e) { $('menu').inert = false; $('fail').hidden = false; splash.end(); $('fail').textContent = e?.course ? 'The course could not be loaded. Check the connection and reload.' : 'This game needs WebGL graphics, which this browser did not provide.'; console.error(e); return; }
   if (!set.sound) G.audio.toggle(); addEventListener('resize', S.resize); menu(); film(0); S.render(0, wind); await rest(); splash.done(); $('menu').inert = false; requestAnimationFrame(loop); B.connect(); const b = brought, there = b?.id && B.open().find(r => r.id === b.id && playable(r)); if (there) { brought = null; splash.end(); R = JSON.parse(JSON.stringify(there.open)); begin(); }   // on with the round after an update, from the tee
   keepFiles(); await findNet(b?.code);
   const hot = window.claude?.hot; hot?.snapshot?.(() => ({ playing:phase !== 'menu' })); const back = d => { if (d?.playing && B.open().some(playable)) { splash.end(); $('resume').click(); } }; hot?.ready ? hot.ready(back) : back(hot?.data);

@@ -14,6 +14,7 @@ python tools/course.py trummenas fetch
 
 ```bash
 python tools/course.py trummenas build
+node tools/courses.js
 ```
 
 A course by the sea can also have `sea.json`: the shore as shapes, which makes the sea a water hazard. Carlskrona has one. With `RIVER` set to a height, it is a river instead, as at Ronneby.

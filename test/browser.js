@@ -1,4 +1,4 @@
-// node test/browser.js [pictures folder] [computer, phone or offline: only that part]
+// node test/browser.js [pictures folder] [computer, phone, offline or courses: only that part]
 // Plays the real game in Chrome: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, and the next hole.
 // First: npm ci --prefix test, and npm ci --prefix server. CHROME: the browser to use, if it is not the installed Google Chrome. GPU=1: draw with the graphics card.
 const fs = require('fs'), os = require('os'), path = require('path'), { chromium } = require('playwright-core'), { create } = require('../server/server.js');
@@ -61,10 +61,20 @@ const offline = async (browser, port) => {
   errors.splice(had); await c.close();   // a page that can't reach the server says so in the console
 };
 
+const courses = async (browser, port) => {   // one course at the start, and the others when they are needed
+  const { c, p, pic } = await visit(browser, port, 'courses', { viewport:{ width:640, height:400 }, serviceWorkers:'block' }), files = () => p.evaluate(() => [...new Set(performance.getEntriesByType('resource').map(r => r.name.match(/js\/([a-z]+)\.js/)?.[1]))].filter(f => G.LIST.some(c => c.file === f)).join());
+  must(await files() === 'carlskrona', 'only the chosen course is fetched at the start'); const had = errors.length;
+  const pick = async kind => { await p.click('#bSolo'); await p.click(`#soloP button >> nth=${kind}`); await p.click('#course [data-i="5"]'); await p.click('#start'); };
+  await p.route('**/js/ronneby.js*', r => r.abort()); await pick(0); await p.waitForFunction(() => /Ronneby could not be loaded/.test(document.getElementById('netE').innerText)); await pic('failed');
+  must((await state(p)).phase === 'menu' && !await p.evaluate(() => G.debug.get().R) && await p.isHidden('#fail'), 'a course that can\'t be fetched leads back to the menu, with a reason'); errors.splice(had);
+  await p.unroute('**/js/ronneby.js*'); await pick(2); await until(p, 'aim'); must((await state(p)).course === 5, 'and it can be tried again');
+  await p.waitForFunction(() => G.debug.get().R.field.filter(f => f.scores[0] > 0).length === 6); must(await files() === 'carlskrona,ronneby', 'the computer\'s players play the new course too'); await c.close();
+};
+
 (async () => {
   const s = create({ data }); await new Promise(f => s.server.listen(0, '127.0.0.1', f)); const port = s.server.address().port; let bad = 0;
   const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath:process.env.CHROME } : { channel:'chrome' }), args:process.env.GPU ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  try { for (const r of await Promise.allSettled([computer, phone, offline].filter(f => !ONLY || f.name === ONLY).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
+  try { for (const r of await Promise.allSettled([computer, phone, offline, courses].filter(f => !ONLY || f.name === ONLY).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
   for (const e of errors) { bad++; console.log('ERROR IN THE PAGE', e); }
   console.log(bad ? `browser: ${bad} wrong` : 'browser ok'); process.exit(bad ? 1 : 0);
 })();
