@@ -22,7 +22,7 @@ play.R = null; play.hole = null; play.phase = 'menu'; play.P = null; play.st = n
 // ---- Words and numbers ----
 const D = m => set.units === 'yd' ? Math.round(m * G.YD) + tr(' yd') : Math.round(m) + ' m';
 const near = m => m > 27 ? D(m) : set.units === 'yd' ? (m * 3.2808 < 10 ? G.num((m * 3.2808).toFixed(1)) : Math.round(m * 3.2808)) + tr(' ft') : G.num(m.toFixed(1)) + ' m';
-const rel = n => n ? (n > 0 ? '+' : '−') + Math.abs(n) : 'E';
+const rel = n => n ? (n > 0 ? '+' : '−') + Math.abs(n) : tr('E');
 const done = p => p.scores.filter(s => s != null).length, parOf = (r, i) => G.COURSES[r.course || 0].holes[r.holes[i]].par;
 const farOf = (r, n) => G.COURSES[r.course || 0].holes[n].far?.[r.tee ?? 1] || 0;   // metres from the tee, if the course has them
 const toPar = (p, r = play.R) => p.scores.reduce((a, s, i) => s == null ? a : a + s - parOf(r, i), 0);

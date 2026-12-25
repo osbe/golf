@@ -87,7 +87,7 @@ const standing = (r, p) => {         // where a player stands, for the plate: [t
 };
 const lead = r => { const m = B.match(r); return m.up ? tr`${r.players[m.up > 0 ? 0 : 1].name} ${Math.abs(m.up)} up` : tr('All square'); };
 const won = (r, p) => {              // how a finished match or skins game went for a player
-  const me = r.players.indexOf(p); if (r.mode === 2) return skins(B.skins(r).each[me]); const m = B.match(r), u = m.up * (me ? -1 : 1), by = m.left ? `${Math.abs(u)} & ${m.left}` : tr`${Math.abs(u)} up`; return u ? (u > 0 ? tr('won ') : tr('lost ')) + by : tr('halved');
+  const me = r.players.indexOf(p); if (r.mode === 2) return skins(B.skins(r).each[me]); const m = B.match(r), u = m.up * (me ? -1 : 1), by = m.left ? tr`${Math.abs(u)} & ${m.left}` : tr`${Math.abs(u)} up`; return u ? (u > 0 ? tr('won|by') + ' ' : tr('lost|by') + ' ') + by : tr('halved');
 };
 const catchUp = () => {              // match play and skins: whoever can no longer win or halve the hole picks up
   const low = Math.min(...play.R.players.map(p => p.holed ? p.scores[play.R.i] ?? 99 : 99)); for (const p of play.R.players) if (!p.holed && p.strokes >= low) { p.holed = true; p.scores[play.R.i] = null; p.last = low + 1; if (p.log) p.log[play.R.i] = null; if (p === play.P) toast(tr`${p.name} can't catch ${low} and picks up`, 1, 2600); }
