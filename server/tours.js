@@ -6,7 +6,7 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const DAY = 24 * 3600e3, LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', RIVALS = 6, KEEP = 24, ID = /^T[A-Z0-9]{8}$/;
 const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, scores = (a, n) => Array.isArray(a) && a.length <= n && a.every(s => isInt(s, 1, 30));
-const same = (a, b) => typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b.replace(/[^\x20-\x7e]/g, '?')));
+const KEY = /^[\w-]{24}$/, same = (a, b) => typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b.replace(/[^\x20-\x7e]/g, '?')));
 const fmt = new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Stockholm', year:'numeric', month:'2-digit' }), monthOf = t => { const p = Object.fromEntries(fmt.formatToParts(t).map(q => [q.type, q.value])); return p.year + '-' + p.month; };
 const before = m => { const [y, k] = m.split('-').map(Number); return k > 1 ? `${y}-${String(k - 1).padStart(2, '0')}` : `${y - 1}-12`; };
 const cleanCfg = c => c && isInt(c.level, 0, 2) && isInt(c.tee, 0, 9) && (c.rounds === 1 || c.rounds === 4) && Array.isArray(c.list) && isInt(c.list.length, 1, 20) && c.list.every(i => isInt(i, 0, 99)) && new Set(c.list).size === c.list.length ? { level:c.level, tee:c.tee, rounds:c.rounds, list:[...c.list] } : null;
@@ -57,11 +57,12 @@ module.exports = ({ dir, max, cleanName, now = Date.now }) => {
     if (guard.blocked()) throw new No(429, 'Too many wrong codes. Try again in ten minutes.'); if (guard.busy()) throw new No(429, 'Too many questions. Try again later.');
     const g = ID.test(code) && all.get(code); if (!g) { guard.miss(); throw new No(404, 'There is no tour with that code.'); }
     if (what === 'join') { if (g.members.length >= max.members) throw new No(409, 'That tour is full.'); return enter(g, b?.name); }
-    const me = g.members.find(p => same(p.token, b?.token)); if (!me) { guard.miss(); throw new No(403, 'You are not in that tour.'); }
+    const me = g.members.find(p => same(p.token, b?.token) || what === 'rekey' && same(p.token, b?.next)); if (!me) { guard.miss(); throw new No(403, 'You are not in that tour.'); }
+    if (what === 'rekey') { if (!KEY.test(b.next)) throw new No(400, 'Bad request'); if (me.token !== b.next) { me.token = b.next; touch(g); } return { ok:true }; }   // a device was removed: its key must stop working. The same question twice is fine
     if (what === 'leave') { if (!played(g, me.id)) g.members.splice(g.members.indexOf(me), 1); else me.token = crypto.randomBytes(18).toString('base64url'); touch(g); if (!g.members.length) drop(g); return { ok:true }; }   // results stay on the board
     if (what === 'result') { const r = result(g, me, b); if (b.brief) return r; } else if (now() - g.at > DAY) touch(g); return state(g, me);
   };
   const sweep = () => { for (const g of all.values()) if (now() - g.at > (g.members.length < 2 && !g.members.some(p => played(g, p.id)) ? 14 : 100) * DAY) drop(g); };
-  return { all, ask, write, sweep, No };
+  return { all, ask, write, sweep, No, same, KEY };
 };
 module.exports.cleanAir = cleanAir;

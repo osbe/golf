@@ -34,6 +34,7 @@ L.create = async (name, cfg) => enter(await call('', '', { name, cfg }));
 L.join = async (code, name) => L.has(code) ? code : enter(await call(code, 'join', { name }));
 L.you = code => { const q = read()[code]; return q?.state?.you ?? q?.you ?? null; };   // the player's number in the tour
 L.seats = () => Object.entries(read()).map(([code, q]) => ({ kind:'tour', code, token:q.token, at:q.at, you:L.you(code) })); L.seat = q => { const all = read(); if (all[q.code]) return false; all[q.code] = { token:q.token, at:q.at, you:q.you }; write(all); return true; };   // places in tours, for the player's other devices, see link.js
+L.turn = (code, token) => edit(code, q => { q.token = token; delete q.skip; });   // the same place with a new key. What was turned down with the old one is sent again
 L.fill = async () => { let news = false; for (const [code, q] of Object.entries(read())) if (!q.state) try { heard(code, await call(code, '', { token:q.token })); news = true; } catch (e) { if (e.status === 403 || e.status === 404) L.forget(code); else break; } if (news) L.changed(); };   // a place that came from another device: how does the tour stand?
 L.forget = code => { const all = read(); delete all[code]; write(all); };
 L.leave = async code => { try { await call(code, 'leave', { token:token(code) }); } catch (e) { if (e.status !== 403 && e.status !== 404) throw e; } L.forget(code); };
