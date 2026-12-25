@@ -18,6 +18,9 @@ const cleanConfig = c => {          // what the host chose, or null
 };
 const cleanLog = l => { if (!l || typeof l !== 'object') return null; const o = {}; for (const k of 'pfgxd') if (isNum(l[k], 1e4)) o[k] = l[k]; return o; };
 
+// The address a limit counts for. A home gets a whole /64 of IPv6 addresses, so those are one
+const network = ip => { if (!ip.includes(':')) return ip; const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip); if (v4) return v4[1]; const [a, b] = ip.split('%')[0].toLowerCase().split('::'), l = a ? a.split(':') : [], r = b ? b.split(':') : []; return (b === undefined ? l : [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r]).slice(0, 4).map(h => h.replace(/^0+(?=.)/, '')).join(':'); };
+
 const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname, 'data'), base = '', origin = '', proxy = false, limit = {}, grace = 20000, now } = {}) => {
   const max = { ...LIMIT, ...limit }, games = new Map(), sockets = new Map(), makers = new WeakMap();   // sockets: player -> the open connection. makers: game -> the address it came from, never saved
   fs.mkdirSync(data, { recursive:true });
@@ -37,7 +40,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
   // ---- Limits ----
   const counts = new Map();
   const count = (kind, ip, span, add = 1) => { const k = kind + ip, now = Date.now(); let c = counts.get(k); if (!c || c.end < now) counts.set(k, c = { n:0, end:now + span }); return c.n += add; };
-  const from = req => proxy && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress;
+  const from = req => network(proxy && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress || '');
 
   // ---- Telling the players ----
   const tell = (p, m) => { const s = sockets.get(p); if (s?.readyState !== 1) return; if (s.bufferedAmount > max.full) return s.terminate(); if (m.t === 'shot' && s.bufferedAmount > max.slow) return; s.send(JSON.stringify(m)); };
@@ -140,7 +143,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
   const stop = () => new Promise(done => { timers.forEach(clearInterval); write(); tours.write(); devices.write(true); for (const ws of wss.clients) ws.terminate(); server.close(done); server.closeAllConnections(); });
   return { server, games, tours, devices, stop };
 };
-module.exports = { create };
+module.exports = { create, network };
 
 if (require.main === module) {
   const e = process.env, port = +e.PORT || 8000, s = create({ data:e.DATA || undefined, base:(e.BASE || '').replace(/\/+$/, ''), origin:(e.ORIGIN || '').replace(/\/+$/, ''), proxy:e.PROXY === '1' });
