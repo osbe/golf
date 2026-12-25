@@ -8,7 +8,7 @@ FROM node:26-alpine
 ENV NODE_ENV=production PORT=8000 DATA=/data
 WORKDIR /app
 COPY --from=deps /app/server/node_modules server/node_modules
-COPY server/server.js server/tours.js server/devices.js server/package.json server/
+COPY server/server.js server/tours.js server/devices.js server/club.js server/package.json server/
 COPY index.html app.webmanifest sw.js ./
 COPY icons icons
 COPY fonts fonts

@@ -99,7 +99,11 @@ The first try at a round counts: it can be stopped and resumed, but not played a
 
 **Your devices.** Begin a round on the computer and go on with it on the phone, or the other way round. Under Controls and settings, choose Link your devices and then Link a device: it shows a QR code, and a short code to write by hand, that works once and for ten minutes. After that your rounds, statistics, Blekinge Tours and choices are the same on all of them, up to ten. Stop after any shot, open the game on the other device and press Resume round. The device you play on takes over, and the other one goes back to the first page. Without a connection you play on as usual, and if a round was played on two devices in the meantime, the copy that has come furthest counts. Your places in online games and monthly tours follow you too, and are found under Multiplayer. A shot counts from the moment the ball is hit, also if you go on with another device. If two devices had joined the same game or tour before they were linked, each keeps its own place there.
 
-There are no accounts. The server keeps the rounds, the names in them and a name for each device, such as iPhone, and only linked devices can get them. A recovery code links a new device if you lose the others. If you remove or unlink a device, the recovery code and any code on the screen stop working too, in case that device knew them. You can also delete everything from the server. The devices keep their own copies of the rounds. A device that is removed can no longer play in your online games and monthly tours, as the keys to your places are changed. What nobody has used for a year is deleted, or after two weeks if only one device was ever linked, and after one week if the server is full.
+There are no accounts. The server keeps the rounds, the names in them and a name for each device, such as iPhone, and only linked devices can get them. The clubhouse counts them, without your name unless you choose to show it. A recovery code links a new device if you lose the others. If you remove or unlink a device, the recovery code and any code on the screen stop working too, in case that device knew them. You can also delete everything from the server. The devices keep their own copies of the rounds. A device that is removed can no longer play in your online games and monthly tours, as the keys to your places are changed. What nobody has used for a year is deleted, or after two weeks if only one device was ever linked, and after one week if the server is full.
+
+**Clubhouse.** A page in the menu with numbers from everyone who plays on the same server: rounds each week, birdies and holes in one, the record, the average and the hardest holes on each course, and the latest results. It counts finished online games, monthly tours, and rounds from linked devices. Rounds on a device that is not linked never reach the server. Every 18 holes count as a round. A hole's average shows when it has been played five times, and a record takes all 18 holes. The numbers stay when old games are deleted. If you delete a round, or everything from the server, those rounds no longer count. Deleting everything also takes your name away from the clubhouse.
+
+Anyone with the address can see the page, so everyone is "A player" there until they choose Show my name. The name then shows with their records and their results in online games and tours. Choose Hidden to take it away again. Friends who play on the same screen are never named. Each browser tells its own scores, so a record can be made up. To remove one, find its id in `api/club` and write it on a line of its own in `club-off.txt` in the data folder. It is gone within a minute.
 
 If you lose the connection in an online game, keep playing: your scores are sent when it is back. A shot counts from the moment the ball is hit, so closing the page doesn't take it back. Close the page, and you can go back in from the list under Multiplayer. The others don't wait for a player who is away, and can play on after 45 seconds without one who is slow. Online games only show when the game comes from the multiplayer server, so not in the Claude artifact. There, Multiplayer goes straight to playing on one device.
 
@@ -190,10 +194,12 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/book.js`: saved rounds and statistics
 - `js/net.js`: the connection to the multiplayer server
 - `js/link.js`: linked devices: what to send, and what to take from the others
+- `js/club.js`: the clubhouse: compares everyone's scores with par, and tells the server your name if you want it shown
 - `js/qr.js`: draws the QR code for linking a device
 - `js/league.js`: monthly tours: what to send, what the server said last, and who leads
 - `server/server.js`: the multiplayer server. It serves the game, creates and joins games, passes scores on and saves the games, each in a file, for 14 days after the last stroke
 - `server/tours.js`: the monthly tours on the server, each in a file
+- `server/club.js`: the numbers for the clubhouse, in one file
 - `server/devices.js`: the rounds of linked devices, in one file for each player, and the codes that link them
 - `js/replay.js`: which cameras a replay uses, and where they stand
 - `js/scene.js`: land, grass, sea, sky, light and mist, trees, birds, flag and divots
@@ -206,10 +212,10 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
-`index.html` loads these files with a version number, such as `js/game.js?v=71`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
+`index.html` loads these files with a version number, such as `js/game.js?v=72`. Raise it everywhere in `index.html` when you change any of them, so that no browser mixes old and new files:
 
 ```bash
-sed -i 's/?v=71/?v=72/' index.html
+sed -i 's/?v=72/?v=73/' index.html
 ```
 
 Saved rounds know their course by its place in `G.COURSES` in `js/site.js`, so add new courses at the end. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
@@ -267,6 +273,12 @@ node test/link.js
 ```
 
 This links pretend devices through a real server, moves rounds between them, and tries wrong codes and bad data.
+
+```bash
+node test/club.js
+```
+
+This checks what the clubhouse counts, and that names only show when they should.
 
 ## Hosting
 

@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on nine 18-hole courses: detailed models of real courses in Blekinge, Sweden, from Sölvesborg to Karlskrona, and Möre in Småland. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
-<link rel="stylesheet" href="css/fonts.css?v=71">
-<link rel="stylesheet" href="css/style.css?v=71">
+<link rel="stylesheet" href="css/fonts.css?v=72">
+<link rel="stylesheet" href="css/style.css?v=72">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -93,7 +93,7 @@
     <section data-page="home">
       <div class="picks"><button type="button" id="resume" class="main" hidden><strong>Resume round</strong><span id="resumeN"></span></button><button type="button" id="bTour" hidden><strong>Blekinge Tour</strong><span id="tourN"></span></button><button type="button" id="bAway" hidden><strong>Away match at Möre</strong><span>Your tour is done, and Småland has challenged Blekinge. One round, with the level and tees of the tour</span></button><button type="button" id="bMonth" hidden><strong id="monthT0"></strong><span id="monthN"></span></button><button type="button" id="bLast" hidden><strong>Play again</strong><span id="lastN"></span></button></div>
       <div class="picks big"><button type="button" id="bSolo"><strong>Single player</strong><span>On your own or against the computer</span></button><button type="button" id="bMulti"><strong>Multiplayer</strong><span>With friends, here or online</span></button></div>
-      <div class="more"><button type="button" id="bBook">Rounds and statistics</button><button type="button" id="bHelp">Controls and settings</button></div>
+      <div class="more"><button type="button" id="bBook">Rounds and statistics</button><button type="button" id="bClub" hidden>Clubhouse</button><button type="button" id="bHelp">Controls and settings</button></div>
     </section>
 
     <section data-page="solo" hidden>
@@ -125,6 +125,9 @@
     <section data-page="away" hidden><p class="note">One round of 18 holes at Möre, across the border in Småland. Everyone plays their own ball. On each hole the best score on each side counts, and the lower one wins the hole. The match ends when one side leads by more holes than are left.</p>
       <h3>For Blekinge</h3><ul><li>You</li><li>Alva Lind</li><li>Milo Sand</li></ul><h3>For Småland</h3><ul><li>Bruno Storm</li><li>Iris Holm</li><li>Otto Vinge</li></ul></section>
 
+    <section data-page="club" hidden><p class="note" id="houseN" role="status"></p><div id="houseB"></div>
+      <h3>Your name</h3><div class="seg" id="houseW" role="group" aria-label="Your name in the clubhouse"></div><p class="note" id="houseWN"></p></section>
+
     <section data-page="devices" hidden><p class="note" id="devN" role="status"></p>
       <div id="devShow" hidden><div id="devQ"></div><div><p class="note">Scan this with the other device. Or open the game there, go to Controls and settings, Link your devices, and write this code:</p><strong id="devC"></strong><p class="note">It works once, for ten minutes.</p></div></div>
       <button type="button" id="devNew">Link a device</button>
@@ -153,7 +156,7 @@
 <dialog id="card"><h2 id="cardT">Scorecard</h2><div id="cardB"></div><button id="cardTv" hidden></button><button id="cardGo" autofocus>Continue</button></dialog>
 <dialog id="book" aria-labelledby="bookT"><h2 id="bookT" tabindex="-1" autofocus>Rounds and statistics</h2><div id="bookB">
   <div id="bPick"><label>Player<select id="bWho"></select></label><label>Course<select id="bCourse"></select></label><label>Level<select id="bLevel"></select></label></div>
-  <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div><button id="bookGo">Back to the clubhouse</button></dialog>
+  <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div><button id="bookGo">Back to the menu</button></dialog>
 <dialog id="help" aria-labelledby="helpT"><h2 id="helpT" tabindex="-1" autofocus>Controls and settings</h2>
   <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="again"></div><div class="seg" id="qual"></div>
   <div id="install" hidden><button type="button" id="bInstall">Install as an app</button><p id="installT" hidden>To install it as an app, press Share in Safari and then Add to Home Screen.</p></div>
@@ -168,38 +171,40 @@
       <dt>Games</dt><dd>In the away match the best score on each side counts, and the lower one wins the hole. In match play and skins a player who can no longer win or halve a hole picks up, and gets no score for it. In a tournament the computer's players play the same holes while you do, and C shows the leaderboard. The Blekinge Tour is a tournament on every course, with points for each.</dd>
       <dt>Multiplayer</dt><dd>Everyone plays the same holes at the same time, each at their own pace, and waits for the others at the card after each hole. The fewest strokes win. In a monthly tour each plays alone, at any time, and only the results are shared. If you lose the connection, keep playing: your scores are sent when it is back.</dd>
       <dt>Your devices</dt><dd>Link them once, and your rounds, statistics and tours follow you. Stop after any shot, open the game on the other device, and press Resume round. The device you play on takes over. Your places in online games and monthly tours follow you too: you find them under Multiplayer.</dd>
+      <dt>Clubhouse</dt><dd>Numbers from everyone who plays here: records, the hardest holes, and the latest results. It counts online games, monthly tours, and rounds from linked devices. Nobody sees your name there unless you choose to show it.</dd>
       <dt>Keys</dt><dd>G slope, P replay, V map, C card, M sound</dd></dl>
   <p id="credits">The courses are modelled on the real ones of Nicklastorp Golfklubb, Trummenäs Golfklubb, Carlskrona Golfklubb, Sölvesborgs Golfklubb, Ronneby Golfklubb, Karlshamns Golfklubb, Boa Golfklubb in Olofström and Möre Golfklubb in Småland, not made by or with the clubs. Map shapes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Ground heights from contours © Lantmäteriet (CC BY 4.0), and Copernicus DEM GLO-30 (© DLR and Airbus, provided by the EU and ESA) and Mapzen Terrain Tiles. Trees from the Meta and WRI canopy height map (CC BY 4.0).</p>
-<button id="helpGo">Back to the clubhouse</button></dialog>
+<button id="helpGo">Back to the menu</button></dialog>
 <p id="fail" hidden></p>
 
 <script src="js/three.js?v=149"></script>
-<script src="js/util.js?v=71"></script>
-<script src="js/course.js?v=71"></script>
-<script src="js/rivals.js?v=71"></script>
-<script src="js/physics.js?v=71"></script>
-<script src="js/nicklastorp.js?v=71"></script>
-<script src="js/trummenas.js?v=71"></script>
-<script src="js/carlskrona.js?v=71"></script>
-<script src="js/solvesborg.js?v=71"></script>
-<script src="js/ronneby.js?v=71"></script>
-<script src="js/karlshamngamla.js?v=71"></script>
-<script src="js/karlshamnnya.js?v=71"></script>
-<script src="js/olofstrom.js?v=71"></script>
-<script src="js/more.js?v=71"></script>
-<script src="js/site.js?v=71"></script>
-<script src="js/replay.js?v=71"></script>
-<script src="js/scene.js?v=71"></script>
-<script src="js/crowd.js?v=71"></script>
-<script src="js/golfer.js?v=71"></script>
-<script src="js/sound.js?v=71"></script>
-<script src="js/audio.js?v=71"></script>
-<script src="js/field.js?v=71"></script>
-<script src="js/book.js?v=71"></script>
-<script src="js/net.js?v=71"></script>
-<script src="js/league.js?v=71"></script>
-<script src="js/qr.js?v=71"></script>
-<script src="js/link.js?v=71"></script>
-<script src="js/game.js?v=71"></script>
+<script src="js/util.js?v=72"></script>
+<script src="js/course.js?v=72"></script>
+<script src="js/rivals.js?v=72"></script>
+<script src="js/physics.js?v=72"></script>
+<script src="js/nicklastorp.js?v=72"></script>
+<script src="js/trummenas.js?v=72"></script>
+<script src="js/carlskrona.js?v=72"></script>
+<script src="js/solvesborg.js?v=72"></script>
+<script src="js/ronneby.js?v=72"></script>
+<script src="js/karlshamngamla.js?v=72"></script>
+<script src="js/karlshamnnya.js?v=72"></script>
+<script src="js/olofstrom.js?v=72"></script>
+<script src="js/more.js?v=72"></script>
+<script src="js/site.js?v=72"></script>
+<script src="js/replay.js?v=72"></script>
+<script src="js/scene.js?v=72"></script>
+<script src="js/crowd.js?v=72"></script>
+<script src="js/golfer.js?v=72"></script>
+<script src="js/sound.js?v=72"></script>
+<script src="js/audio.js?v=72"></script>
+<script src="js/field.js?v=72"></script>
+<script src="js/book.js?v=72"></script>
+<script src="js/net.js?v=72"></script>
+<script src="js/league.js?v=72"></script>
+<script src="js/qr.js?v=72"></script>
+<script src="js/link.js?v=72"></script>
+<script src="js/club.js?v=72"></script>
+<script src="js/game.js?v=72"></script>
 </body>
 </html>
