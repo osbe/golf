@@ -1,4 +1,4 @@
-// node test/browser.js [pictures folder] [computer, phone, offline, courses, online or pages: only that part]
+// node test/browser.js [pictures folder] [computer, phone, offline, courses, online, pages or lessons: only those parts, with commas between]
 // Plays the real game in Chrome: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, and the next hole.
 // First: npm ci --prefix test, and npm ci --prefix server. CHROME: the browser to use, if it is not the installed Google Chrome. GPU=1: draw with the graphics card.
 const fs = require('fs'), os = require('os'), path = require('path'), { chromium } = require('playwright-core'), { create } = require('../server/server.js');
@@ -71,6 +71,17 @@ const courses = async (browser, port) => {   // one course at the start, and the
   await p.waitForFunction(() => G.debug.get().R.field.filter(f => f.scores[0] > 0).length === 6); must(await files() === 'carlskrona,ronneby', 'the computer\'s players play the new course too'); await c.close();
 };
 
+const lessons = async (browser, port) => {   // someone new: three lessons, each repeated until it is done, and nothing saved
+  const { c, p, pic } = await visit(browser, port, 'lessons', { viewport:{ width:390, height:760 }, hasTouch:true, isMobile:true }), text = () => p.textContent('#teach'), says = r => p.waitForFunction(q => new RegExp(q).test(document.getElementById('teach').textContent), r);
+  const go = async (sec, tap) => { await p.evaluate(on => { const f = () => { const { phase, t } = G.debug.get(); if (on && phase === 'down' && t >= G.play.sw.dur) return G.debug.press(); if (phase !== 'flight') setTimeout(f, 1); }; f(); }, tap); await swing(p, sec, () => p.evaluate(() => G.debug.press()), () => p.evaluate(() => G.debug.release())); await until(p, 'rest'); };
+  const mark = () => p.evaluate(() => { const v = (parseFloat(document.getElementById('mPin').style.bottom) / 100 * 1.48 - .36), k = v < 1 ? v ** (1 / 1.35) : v; return k * (G.play.club.putter || G.play.club.touch ? 1.5 : 1.25); });
+  await pic('menu'); await p.click('#bTeach'); await until(p, 'aim'); must(/1 of 3/.test(await text()) && await p.isVisible('#mPin'), 'a new player is offered lessons, and the first begins'); await pic('swing');
+  await go(1, false); must(/second press.*Try again/.test(await text()), 'without the second press the lesson says what was missing'); await pic('missed'); await until(p, 'aim'); await go(1.2, true); await until(p, 'aim'); must(/2 of 3/.test(await text()), 'a good swing leads on to the chip'); await pic('chip');
+  await go(await mark(), true); await pic('chipped'); await until(p, 'aim'); if (/2 of 3/.test(await text())) { await go(await mark(), true); await until(p, 'aim'); } must(/3 of 3/.test(await text()), 'letting go at the mark puts the chip on the green'); await pic('putt');
+  await go(await mark(), false); await until(p, 'aim', 'taught'); if ((await state(p)).phase === 'aim') { await go(await mark(), false); } await until(p, 'taught'); await pic('end'); await p.click('#teachGo'); await until(p, 'menu');
+  must(await p.isHidden('#rowN') && await p.isHidden('#rowR') && !await p.evaluate(() => G.book.open().length), 'afterwards the menu is back, and nothing is saved as a round'); await c.close();
+};
+
 const online = async (browser, port) => {    // two friends in one game, and the pages that need the server
   const small = { viewport:{ width:640, height:400 } }, [a, b] = await Promise.all(['host', 'friend'].map(n => visit(browser, port, n, small)));
   await a.p.click('#bMulti'); await a.p.click('#bNet'); await a.p.fill('#meN', 'Anna'); await a.p.click('#netFill button >> nth=0'); await a.p.click('#start'); await a.p.click('#course [data-i="2"]'); await a.p.click('#start');
@@ -93,7 +104,7 @@ const pages = async (browser, port) => {     // every page of the menu opens
 (async () => {
   const s = create({ data }); await new Promise(f => s.server.listen(0, '127.0.0.1', f)); const port = s.server.address().port; let bad = 0;
   const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath:process.env.CHROME } : { channel:'chrome' }), args:process.env.GPU ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  try { for (const some of [[computer, phone, offline], [courses, online, pages]]) for (const r of await Promise.allSettled(some.filter(f => !ONLY || f.name === ONLY).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
+  try { for (const some of [[computer, phone, offline], [courses, online, pages], [lessons]]) for (const r of await Promise.allSettled(some.filter(f => !ONLY || ONLY.split(',').includes(f.name)).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
   for (const e of errors) { bad++; console.log('ERROR IN THE PAGE', e); }
   console.log(bad ? `browser: ${bad} wrong` : 'browser ok'); process.exit(bad ? 1 : 0);
 })();

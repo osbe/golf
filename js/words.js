@@ -28,7 +28,7 @@ const farOf = (r, n) => G.COURSES[r.course || 0].holes[n].far?.[r.tee ?? 1] || 0
 const toPar = (p, r = play.R) => p.scores.reduce((a, s, i) => s == null ? a : a + s - parOf(r, i), 0);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); 
 let toastT; const toast = (m, red, ms = 2300) => { const e = $('toast'); e.textContent = m; e.className = 'on' + (red ? ' red' : ''); clearTimeout(toastT); toastT = setTimeout(() => e.className = '', ms); };
-const save = hit => B.save(play.R, hit); 
+const save = hit => { if (!play.R.lesson) B.save(play.R, hit); }; 
 
 // ---- What has been chosen ---- s: the settings, w: the path
 const modeOf = (s, w) => w === 'solo' ? [0, s.foeMode, 3, 4, 5][s.solo] : w === 'here' ? s.mode : 0, kindsOf = (s, w) => w === 'solo' ? ['human', ...(s.solo === 1 ? s.foes.map(f => 'cpu' + f) : [])] : w === 'here' ? s.kinds : ['human'];

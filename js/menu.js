@@ -148,14 +148,14 @@ const state = r => { const o = r.open, h = o.players.filter(p => !p.cpu), p = h[
 
 // ---- The first page ----
 // The first page: what to play stands still at the top. Below it are at most three ways to go on, the most useful first, each with a small button of its own, so that a stray press starts nothing.
-const ROWS = ['rowR', 'rowT', 'rowA', 'rowM', 'rowL']; let handAt = -1e4, rowsAt = -1e4, calmT = 0; const shownRows = () => ROWS.map(i => $(i).hidden).join();   // handAt: when a finger or the mouse last moved on the menu. rowsAt: when the rows last changed by themselves
+const ROWS = ['rowN', 'rowR', 'rowT', 'rowA', 'rowM', 'rowL']; let handAt = -1e4, rowsAt = -1e4, calmT = 0; const shownRows = () => ROWS.map(i => $(i).hidden).join();   // handAt: when a finger or the mouse last moved on the menu. rowsAt: when the rows last changed by themselves
 const entry = () => {
   const text = (t, n, a, b) => { $(t).textContent = a; $(n).textContent = b; }, r = B.open().find(playable), t = B.tour(), c = L.all()[0], s = c && L.find(c), l = set.last, inv = B.invite(), cap = v => v[0].toUpperCase() + v.slice(1);
   if (r) text('resumeT', 'resumeN', G.COURSES[r.open.course || 0].name, `${cap(state(r))}, ${LEVELS[r.open.level][0].toLowerCase()}`);
   if (t && !t.open) { const e = B.standings(t, t.k - 1, parOf).find(e => e.p); text('tourT', 'tourN', TOUR, `Next: ${G.COURSES[t.list[t.k]].name}, ${t.k + 1} of ${t.list.length}` + (e ? `. ${e.name} is ${placed(e)} with ${points(e.points)}` : '')); }
   if (inv) text('awayT', 'awayN', 'Away match at Möre', 'Your tour is done, and Småland has challenged Blekinge'); if (s) text('monthT0', 'monthN', L.title(L.now()), monthLook(s));
   if (l) { const name = G.COURSES[l.course]?.name || 'Another course'; text('lastT', 'lastN', name, `${cap(describe({ ...l, holes:holesOf(l, l.path) }, 1).slice(name.length + 2))}. ${whoOf(l, l.path)}`); }
-  const on = [r, t && !t.open, inv, s, l].map(Boolean); let n = 0; ROWS.forEach((i, k) => $(i).hidden = !on[k] || ++n > 3); $('goOn').hidden = !n;
+  const on = [!l && !r && !t && !s && !G.teach.taught(), r, t && !t.open, inv, s, l].map(Boolean); let n = 0; ROWS.forEach((i, k) => $(i).hidden = !on[k] || ++n > 3); $('goOn').hidden = !n; $('goOnT').hidden = on[0];
 };
 for (const e of ['pointermove', 'pointerdown']) $('menu').addEventListener(e, () => handAt = performance.now(), { passive:true });
 const calm = () => {                 // news from the server or another device. The rows don't change while the player is about to press one

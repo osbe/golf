@@ -176,7 +176,7 @@ function landMaterial() {
 const STRIPE = 5.5, stretch = l => { const q = l.map(p => [p[0], p[1]]), out = (a, b) => { const e = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] + (a[0] - b[0]) / e * 60, a[1] + (a[1] - b[1]) / e * 60]; }; q[0] = out(q[0], q[1]); q.push(out(q.at(-1), q.at(-2))); return q; };
 const cutD = (cuts, x, z) => { let d = 1e9; for (const l of cuts) for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], dx = l[i][0] - ax, dz = l[i][1] - az, t = G.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)); d = Math.min(d, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2); } return Math.sqrt(d); };
 // The light of the hole. sky: 0 follows the round from morning to evening, 1 mist, 2 clear, 3 evening, 4 grey.
-S.SKIES = [['Auto', 'Follows the round: mist on the 1st, evening sun on the 18th.'], ['Mist', 'Early morning, with mist in the low ground.'], ['Clear', 'Midday sun and a few clouds.'], ['Evening', 'Low golden sun and long shadows.'], ['Grey', 'Overcast, with soft light.']];
+S.SKIES = [['Auto', 'Follows the round: morning sun on the 1st, evening sun on the 18th.'], ['Mist', 'Early morning, with mist in the low ground.'], ['Clear', 'Midday sun and a few clouds.'], ['Evening', 'Low golden sun and long shadows.'], ['Grey', 'Overcast, with soft light.']];
 // Light from the sky itself, for everything the sun does not reach: blue from above, pale from the horizon, brighter round the sun, and green back up from the grass.
 // It is what a photographed sky (HDRI) would give, but worked out from the sky that is drawn, so it follows the hour and the weather.
 const DIRS = Array.from({ length:240 }, (_, i) => { const y = 1 - (i + .5) / 120, r = Math.sqrt(1 - y * y), a = i * 2.39996; return V(Math.cos(a) * r, y, Math.sin(a) * r); });
@@ -194,8 +194,8 @@ const light = (h, t, sky, seed) => {
   const r = G.rng(seed * 31 + 5)(); let el, mist = 0, dull = 0, cover = .2 + r * .5, warm;
   if (sky) t = [0, .02, .42, 1, .5][sky];
   el = G.lerp(.3, .85, Math.sin(Math.min(1, t * 1.02 + .02) * Math.PI)) - (t > .8 ? (t - .8) * .4 : 0);
-  if (sky === 1) { mist = 1; el = .3; cover = .1; } else if (sky === 2) cover = .28; else if (sky === 3) { el = .23; cover = .34; mist = .1; } else if (sky === 4) { dull = 1; cover = 1; mist = .16; } else mist = .6 * G.smooth(.2, 0, t) + .12 * G.smooth(.85, 1, t);
-  warm = G.clamp(1.25 - (el - .2) * 2.4) * (t < .5 ? .5 : 1) * (1 - dull);
+  if (sky === 1) { mist = 1; el = .3; cover = .1; } else if (sky === 2) cover = .28; else if (sky === 3) { el = .23; cover = .34; mist = .1; } else if (sky === 4) { dull = 1; cover = 1; mist = .16; } else { mist = .14 * G.smooth(.2, 0, t) + .12 * G.smooth(.85, 1, t); if (t < .3) { el += .08 * G.smooth(.3, 0, t); cover = Math.min(cover, .4); } }   // the first holes: low morning sun and a clear sky, with a little mist far away
+  warm = G.clamp(1.25 - (el - .2) * 2.4) * (sky ? t < .5 ? .5 : 1 : t < .5 ? .14 : 1) * (1 - dull);
   const az = 1.9 + t * 2.3 - h.north, mix = (a, b, c, m) => L(a).lerp(L(b), warm).lerp(L(c), dull).lerp(L(m), mist * .7);
   S.mood = { t, mist, dull, cover, warm, sky }; U.uMist.value = mist; U.uDull.value = dull; U.uCover.value = cover; U.uWarm.value = t > .5 ? warm : 0;
   U.uSun.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));

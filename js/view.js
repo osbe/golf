@@ -80,7 +80,7 @@ const drawMap = () => {
 // ---- Panels ----
 const reach = () => play.club.touch ? Math.min(play.club.range * G.liePower(play.club, play.surf), dist(play.P.ball, play.hole.pin)) : play.club.putter ? Math.min(play.club.range, dist(play.P.ball, play.hole.pin)) : G.shape(play.club, play.bend, play.high).carry * G.liePower(play.club, play.surf) * (play.P.cpu ? Math.pow(G.RIVALS[play.P.rival || 0].len, 1.4) : 1);
 const hud = () => {
-  $('holeNo').textContent = play.hole.n + 1; $('holeName').textContent = play.hole.name; $('holeInfo').textContent = `Par ${play.hole.par}, ${D(play.hole.length)}`;
+  $('holeNo').textContent = play.hole.n + 1; $('holeName').textContent = `Hole ${play.hole.n + 1}`; $('holeAt').textContent = play.hole.name; $('holeInfo').textContent = `Par ${play.hole.par}, ${D(play.hole.length)}`;
   const sp = Math.hypot(play.wind.x, play.wind.z); $('windV').textContent = sp < .3 ? 'Calm' : set.units === 'yd' ? Math.round(sp * 2.237) + ' mph' : sp.toFixed(1) + ' m/s'; $('arrow').style.opacity = sp < .3 ? .25 : 1;
   if (!play.P) return;
   body.toggleAttribute('data-solo', play.R.players.length === 1); body.toggleAttribute('data-tour', play.R.mode === 3); G.tour.leaders(); body.toggleAttribute('data-calm', sp < .3); body.toggleAttribute('data-small', !!(play.club.putter || play.club.touch));
@@ -89,7 +89,7 @@ const hud = () => {
   const d = dist(play.P.ball, play.hole.pin), up = play.hole.pin.y - play.hole.hAt(play.P.ball.x, play.P.ball.z); $('pinD').textContent = near(d); $('pinH').textContent = Math.abs(up) < .05 ? 'Level' : (set.units === 'yd' ? (play.surf === 'green' ? Math.round(Math.abs(up) * 39.37) + ' in' : Math.round(Math.abs(up) * 3.28) + ' ft') : Math.abs(up).toFixed(Math.abs(up) < 3 ? 2 : 0) + ' m') + (up > 0 ? ' up' : ' down');
   $('clubN').textContent = play.club.name; const small = play.club.putter || play.club.touch, lie = G.liePower(play.club, play.surf), r = small ? play.club.range * (play.club.touch ? lie : 1) : reach(); $('clubD').textContent = small ? near(r) + ' at full' + (play.club.touch && lie < .99 ? `, ${Math.round(lie * 100)}%` : '') : D(r) + (lie < .99 ? `, ${Math.round(lie * 100)}%` : ' carry');
   for (let i = 1; i < 5; i++) $('t' + i).textContent = small ? near(r * i / 4) : D(r * i / 4);
-  const pin = play.club.touch ? (play.R.level === 0 ? G.chipPower(play.hole, play.P.ball, play.club, G.heading(play.P.ball, play.hole.pin), play.surf).p : 1) : small ? (d + clamp(up * 11, -d * .5, d) + .3) / r : d / r; $('mPin').hidden = !(play.R.level === 0 && pin < 1.08); $('mPin').style.bottom = pct(pin);
+  const pin = play.club.touch ? (play.R.level === 0 ? G.chipPower(play.hole, play.P.ball, play.club, G.heading(play.P.ball, play.hole.pin), play.surf).p : 1) : small ? (d + clamp(up * 11, -d * .5, d) + .3) / r : d / r; $('mPin').hidden = !((play.R.level === 0 || play.R.lesson) && pin < 1.08); $('mPin').style.bottom = pct(pin);
   $('mSnap').hidden = $('tS').hidden = !!play.club.putter || play.R.level === 0; $('mSnap').style.bottom = pct(SN); $('mOver').hidden = small || play.R.level === 0;
   $('meter').classList.toggle('sand', !!play.club.splash); $('tH').hidden = $('tT').hidden = !play.club.splash || play.R.level === 0; $('tS').textContent = play.club.splash ? 'Clean' : 'Snap';
 };

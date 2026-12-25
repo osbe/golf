@@ -32,10 +32,10 @@ const R = (a, b) => a + Math.random() * (b - a), CALLS = {
 };
 const call = () => {
   const m = sc.mood; if (A.on && !document.hidden && ac.state === 'running') {
-    const pool = sc.shore && Math.random() < .4 ? ['gull'] : m.t > .8 ? ['thrush', 'thrush', 'tit'] : m.mist > .4 ? ['cuckoo', 'thrush', 'finch', 'tit'] : m.dull ? ['crow', 'tit', 'crow'] : ['finch', 'tit', 'thrush', 'crow', 'cuckoo', 'finch'];
+    const pool = sc.shore && Math.random() < .4 ? ['gull'] : m.t > .8 ? ['thrush', 'thrush', 'tit'] : m.t < .08 ? ['cuckoo', 'thrush', 'finch', 'tit'] : m.dull ? ['crow', 'tit', 'crow'] : ['finch', 'tit', 'thrush', 'crow', 'cuckoo', 'finch'];
     CALLS[pool[Math.random() * pool.length | 0]](R(.25, 1) ** 1.5);
   }
-  setTimeout(call, R(2200, 8000) * (m.dull ? 1.8 : m.mist > .4 ? .7 : 1));
+  setTimeout(call, R(2200, 8000) * (m.dull ? 1.8 : m.t < .08 ? .7 : 1));
 };
 A.toggle = () => { A.on = !A.on; if (out) out.gain.value = A.on ? .8 : 0; return A.on; };
 const tone = (f, len, v, type = 'sine', at = 0, to = f) => { if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); };
