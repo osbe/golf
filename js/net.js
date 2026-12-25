@@ -4,8 +4,9 @@
 const KEY = 'golf-net', read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, write = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
 const N = G.net = { on:false, off:false, v:0, code:'', up:false, heard() {}, lost() {}, ended() {} };   // on: there is a server. off: no answer, so there may be one. v: the version this page runs. up: the line is open. heard(message), lost(): the line broke and is being mended, ended(why): it is over
 let ws = null, wait = 0, tries = 0;
-const post = async (url, o) => { let r; try { r = await fetch(url, { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(o) }); } catch { throw new Error('No answer from the server. Check the connection.'); } const b = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(b.error || 'Something went wrong. Try again.'), { status:r.status }); return b; };
+const post = async (url, o, last) => { let r; const body = JSON.stringify(o); try { r = await fetch(url, { method:'POST', headers:{ 'content-type':'application/json' }, body, keepalive:!!last && body.length < 50000 }); } catch { throw new Error('No answer from the server. Check the connection.'); } const b = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(b.error || 'Something went wrong. Try again.'), { status:r.status }); return b; };
 const mine = +(/[?&]v=(\d+)/.exec(document.currentScript?.src || '')?.[1] || 0);; N.v = mine;
+// last: the page is on its way out, so let the browser finish it alone
 const keep = b => { const all = read(); all[b.code] = { token:b.token, at:Date.now() }; write(all); return b.code; };
 N.post = post;
 N.clean = v => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
