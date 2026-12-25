@@ -10,7 +10,7 @@ const good = q => q && typeof q === 'object' && typeof q.id === 'string' && /^[\
 const cost = (id, q) => id.length + Buffer.byteLength(q.d) + 100;
 class No extends Error { constructor(status, m) { super(m); this.status = status; } }
 
-module.exports = ({ dir, max, cleanName, now = Date.now }) => {
+module.exports = ({ dir, max, cleanName, club, now = Date.now }) => {
   fs.mkdirSync(dir, { recursive:true }); const all = new Map(), keys = new Map(), codes = new Map(), dirty = new Set(), sizes = new Map(), saved = new WeakMap(), makers = new WeakMap(); let total = 0;   // keys: hash -> [box, device], or [box] for a recovery code. makers: box -> the address it came from, never saved. codes: short code -> { box, end }
   const file = g => path.join(dir, g.id + '.json'), size = (g, add) => { sizes.set(g, (sizes.get(g) || 0) + add); total += add; };
   const open = g => { all.set(g.id, g); for (const p of g.devices) keys.set(p.hash, [g, p]); if (g.recover) keys.set(g.recover, [g]); };
@@ -31,7 +31,7 @@ module.exports = ({ dir, max, cleanName, now = Date.now }) => {
       const old = Object.keys(g.items).filter(id => id !== q.id && g.items[id].k === 1 && (q.k !== 1 || g.items[id].at < q.at)).sort((a, b) => g.items[a].at - g.items[b].at); let over = sizes.get(g) + add - max.box; const go = []; for (const id of old) { if (over <= 0) break; go.push(id); over -= cost(id, g.items[id]); }
       if (over > 0) return q.k === 1; for (const id of go) { size(g, -cost(id, g.items[id])); delete g.items[id]; } touch(g);
     }
-    g.items[q.id] = { k:q.k, f:q.f, at:q.at, rev:++g.rev, by:me.id, d:q.d }; size(g, add); touch(g); return true;
+    g.items[q.id] = { k:q.k, f:q.f, at:q.at, rev:++g.rev, by:me.id, d:q.d }; size(g, add); touch(g); if (q.k) club?.item(g.id, q.id, q); return true;
   };
   const sync = (g, me, b) => {
     const since = b.since, list = b.items; if (!isInt(since, 0, 1e12) || !Array.isArray(list) || list.length > 100 || !list.every(good)) throw new No(400, 'Bad request');
@@ -56,8 +56,9 @@ module.exports = ({ dir, max, cleanName, now = Date.now }) => {
     if (what === 'code') { stop(g); let c; do c = 'D' + letters(8); while (codes.has(c)); codes.set(c, { box:g, end:now() + 10 * MIN }); return { code:c, mins:10, ...view(g, me) }; }
     if (what === 'recover') { const c = letters(16); if (g.recover) keys.delete(g.recover); g.recover = hash(c); keys.set(g.recover, [g]); touch(g); return { code:c, ...view(g, me) }; }   // the one before stops working
     if (what === 'remove') { const p = g.devices.find(p => p.id === b.device); if (!p) throw new No(404, 'That device is already gone.'); g.devices.splice(g.devices.indexOf(p), 1); keys.delete(p.hash); stop(g); if (g.recover && g.devices.length) { keys.delete(g.recover); g.recover = null; } touch(g); if (!g.devices.length && !g.recover) drop(g); return p === me ? { ok:true } : view(g, me); }   // a device that is gone may know the codes, so they go with it. Only the last one leaves the recovery code behind
-    drop(g); return { ok:true };     // delete: everything, for all the devices
+    drop(g); club?.forget(g.id); return { ok:true };     // delete: everything, for all the devices
   };
   const sweep = () => { for (const [c, q] of codes) if (q.end < now()) codes.delete(c); for (const g of all.values()) if (now() - g.at > (g.kept ? 365 : 14) * DAY) drop(g); };
-  return { all, ask, write, sweep, No, used:() => total };
+  const find = key => typeof key === 'string' && key.length < 100 && keys.get(hash(key))?.[1] ? keys.get(hash(key))[0] : null;   // the box of a device
+  return { all, find, ask, write, sweep, No, used:() => total };
 };

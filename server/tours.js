@@ -16,7 +16,7 @@ const cleanNow = v => v && isInt(v.i, 0, 71) && isInt(v.n, 0, 30) && Array.isArr
 const far = w => w.n * 2 + (w.air ? 1 : 0);
 class No extends Error { constructor(status, m) { super(m); this.status = status; } }
 
-module.exports = ({ dir, max, cleanName, now = Date.now }) => {
+module.exports = ({ dir, max, cleanName, club, now = Date.now }) => {
   fs.mkdirSync(dir, { recursive:true }); const all = new Map(), dirty = new Set(), makers = new WeakMap(), file = g => path.join(dir, g.code + '.json');
   for (const f of fs.readdirSync(dir)) if (/^[A-Z0-9]+\.json$/.test(f)) try { const g = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); all.set(g.code, g); } catch (e) { console.error('Skipped', f, e.message); }
   const touch = g => { g.at = now(); dirty.add(g); }, drop = g => { all.delete(g.code); dirty.delete(g); fs.rmSync(file(g), { force:true }); };
@@ -42,7 +42,7 @@ module.exports = ({ dir, max, cleanName, now = Date.now }) => {
     const n = m.rounds * 18; if (!isInt(b.k, 0, m.list.length - 1) || !scores(b.scores, n) || !b.scores.length && !b.now) throw new No(400, 'Bad request');
     const was = m.res[me.id]?.[b.k] || [], nows = (m.now ||= {})[me.id] ||= {}, w = nows[b.k]; const short = b.scores.length < was.length ? b.scores : was; if (short.some((s, i) => s !== b.scores[i] || s !== was[i])) throw new No(409, 'That round has already been played.');
     if (w && b.scores.length > w.i && b.scores[w.i] < w.n + (w.air ? 1 : 0)) throw new No(409, 'There were more strokes than that.');
-    if (b.scores.length > was.length) { (m.res[me.id] ||= {})[b.k] = [...b.scores]; if (w && w.i < b.scores.length) delete nows[b.k]; touch(g); }
+    if (b.scores.length > was.length) { (m.res[me.id] ||= {})[b.k] = [...b.scores]; if (w && w.i < b.scores.length) delete nows[b.k]; touch(g); club?.tour(g, me, b.month, b.k); }
     const have = m.res[me.id]?.[b.k] || [], v = cleanNow(b.now); if (v && v.i === have.length && v.i < n && far(v) > (nows[b.k] ? far(nows[b.k]) : 0)) { nows[b.k] = v; touch(g); }
     if (Array.isArray(b.cpu) && b.cpu.length === RIVALS && b.cpu.every(a => scores(a, have.length))) { const c = m.cpu[b.k] ||= Array.from({ length:RIVALS }, () => []); b.cpu.forEach((a, i) => { if (a.length > c[i].length) { c[i].push(...a.slice(c[i].length)); touch(g); } }); }   // whoever works it out first decides, so that everyone sees the same score
     return { brief:true, month:b.month, k:b.k, mine:have, now:nows[b.k] || null };
