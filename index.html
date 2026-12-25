@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on nine 18-hole courses: detailed models of real courses in Blekinge, Sweden, from Sölvesborg to Karlskrona, and Möre in Småland. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
-<link rel="stylesheet" href="css/fonts.css?v=73">
-<link rel="stylesheet" href="css/style.css?v=73">
+<link rel="stylesheet" href="css/fonts.css?v=74">
+<link rel="stylesheet" href="css/style.css?v=74">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -91,9 +91,9 @@
     <label id="me" hidden>Your name<input id="meN" maxlength="14" autocomplete="nickname"></label>
 
     <section data-page="home">
-      <div class="picks"><button type="button" id="resume" class="main" hidden><strong>Resume round</strong><span id="resumeN"></span></button><button type="button" id="bTour" hidden><strong>Blekinge Tour</strong><span id="tourN"></span></button><button type="button" id="bAway" hidden><strong>Away match at Möre</strong><span>Your tour is done, and Småland has challenged Blekinge. One round, with the level and tees of the tour</span></button><button type="button" id="bMonth" hidden><strong id="monthT0"></strong><span id="monthN"></span></button><button type="button" id="bLast" hidden><strong>Play again</strong><span id="lastN"></span></button></div>
       <div class="picks big"><button type="button" id="bSolo"><strong>Single player</strong><span>On your own or against the computer</span></button><button type="button" id="bMulti"><strong>Multiplayer</strong><span>With friends, here or online</span></button></div>
-      <div class="more"><button type="button" id="bBook">Rounds and statistics</button><button type="button" id="bClub" hidden>Clubhouse</button><button type="button" id="bHelp">Controls and settings</button></div>
+      <div id="goOn" hidden><h3>Continue</h3><ul><li id="rowR" hidden><div><strong id="resumeT"></strong><span id="resumeN"></span></div><button type="button" id="resume" class="main">Resume</button></li><li id="rowT" hidden><div><strong id="tourT"></strong><span id="tourN"></span></div><button type="button" id="bTour">Open</button></li><li id="rowA" hidden><div><strong id="awayT"></strong><span id="awayN"></span></div><button type="button" id="bAway">Play</button></li><li id="rowM" hidden><div><strong id="monthT0"></strong><span id="monthN"></span></div><button type="button" id="bMonth">Open</button></li><li id="rowL" hidden><div><strong id="lastT"></strong><span id="lastN"></span></div><button type="button" id="bLast">Play again</button></li></ul></div>
+      <nav class="more" aria-label="More"><button type="button" id="bBook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Statistics</span></button><button type="button" id="bClub" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V3l11 4.5L7 12M4 21h8"/></svg><span>Clubhouse</span></button><button type="button" id="bHelp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6M8 14.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6"/></svg><span>Settings</span></button></nav>
     </section>
 
     <section data-page="solo" hidden>
@@ -129,7 +129,7 @@
       <div id="hName"><h3>Your name</h3><div class="seg" id="houseW" role="group" aria-label="Your name in the clubhouse"></div><p class="note" id="houseWN"></p></div></section>
 
     <section data-page="devices" hidden><p class="note" id="devN" role="status"></p>
-      <div id="devShow" hidden><div id="devQ"></div><div><p class="note">Scan this with the other device. Or open the game there, go to Controls and settings, Link your devices, and write this code:</p><strong id="devC"></strong><p class="note">It works once, for ten minutes.</p></div></div>
+      <div id="devShow" hidden><div id="devQ"></div><div><p class="note">Scan this with the other device. Or open the game there, go to Settings, Link your devices, and write this code:</p><strong id="devC"></strong><p class="note">It works once, for ten minutes.</p></div></div>
       <button type="button" id="devNew">Link a device</button>
       <div id="devIn"><h3>Have a code from another device?</h3><label>Code<input id="devI" maxlength="24" placeholder="D-ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button type="button" id="devUse">Link this device</button></div>
       <div id="devOn"><h3>Linked devices</h3><ul id="devL"></ul><div id="devRB"><h3>If you lose them all</h3><p class="note" id="devRN"></p><strong id="devR"></strong><button type="button" id="devRec"></button></div><button type="button" id="devDel"></button></div></section>
@@ -178,33 +178,33 @@
 <p id="fail" hidden></p>
 
 <script src="js/three.js?v=149"></script>
-<script src="js/util.js?v=73"></script>
-<script src="js/course.js?v=73"></script>
-<script src="js/rivals.js?v=73"></script>
-<script src="js/physics.js?v=73"></script>
-<script src="js/nicklastorp.js?v=73"></script>
-<script src="js/trummenas.js?v=73"></script>
-<script src="js/carlskrona.js?v=73"></script>
-<script src="js/solvesborg.js?v=73"></script>
-<script src="js/ronneby.js?v=73"></script>
-<script src="js/karlshamngamla.js?v=73"></script>
-<script src="js/karlshamnnya.js?v=73"></script>
-<script src="js/olofstrom.js?v=73"></script>
-<script src="js/more.js?v=73"></script>
-<script src="js/site.js?v=73"></script>
-<script src="js/replay.js?v=73"></script>
-<script src="js/scene.js?v=73"></script>
-<script src="js/crowd.js?v=73"></script>
-<script src="js/golfer.js?v=73"></script>
-<script src="js/sound.js?v=73"></script>
-<script src="js/audio.js?v=73"></script>
-<script src="js/field.js?v=73"></script>
-<script src="js/book.js?v=73"></script>
-<script src="js/net.js?v=73"></script>
-<script src="js/league.js?v=73"></script>
-<script src="js/qr.js?v=73"></script>
-<script src="js/link.js?v=73"></script>
-<script src="js/club.js?v=73"></script>
-<script src="js/game.js?v=73"></script>
+<script src="js/util.js?v=74"></script>
+<script src="js/course.js?v=74"></script>
+<script src="js/rivals.js?v=74"></script>
+<script src="js/physics.js?v=74"></script>
+<script src="js/nicklastorp.js?v=74"></script>
+<script src="js/trummenas.js?v=74"></script>
+<script src="js/carlskrona.js?v=74"></script>
+<script src="js/solvesborg.js?v=74"></script>
+<script src="js/ronneby.js?v=74"></script>
+<script src="js/karlshamngamla.js?v=74"></script>
+<script src="js/karlshamnnya.js?v=74"></script>
+<script src="js/olofstrom.js?v=74"></script>
+<script src="js/more.js?v=74"></script>
+<script src="js/site.js?v=74"></script>
+<script src="js/replay.js?v=74"></script>
+<script src="js/scene.js?v=74"></script>
+<script src="js/crowd.js?v=74"></script>
+<script src="js/golfer.js?v=74"></script>
+<script src="js/sound.js?v=74"></script>
+<script src="js/audio.js?v=74"></script>
+<script src="js/field.js?v=74"></script>
+<script src="js/book.js?v=74"></script>
+<script src="js/net.js?v=74"></script>
+<script src="js/league.js?v=74"></script>
+<script src="js/qr.js?v=74"></script>
+<script src="js/link.js?v=74"></script>
+<script src="js/club.js?v=74"></script>
+<script src="js/game.js?v=74"></script>
 </body>
 </html>
