@@ -1,6 +1,6 @@
 // The round itself: whose turn it is, the swing and its timing, the replay, and keys and touches.
 {
-const play = G.play;
+const tr = G.tr, play = G.play;
 const S = G.scene, Go = G.golfer, body = document.body, B = G.book, N = G.net, L = G.league;
 const { clamp, lerp, smooth, dist } = G;
 const { $, D, LEVELS, V, clubs, course, done, farOf, near, parOf, rel, save, set, store, toPar, toast } = G.words;
@@ -21,18 +21,18 @@ const begin = resume => {
   G.menu.halt(); G.menu.unwind(() => G.online.mark0(N.code));
   body.className = 'intro'; play.phase = 'load'; play.P = null; hud0(); const n = play.R.holes[play.R.i], work = play.moving = loading(n); cover(n);
   setTimeout(async () => {
-    if (play.moving !== work) return; if (!G.has(play.R.course || 0)) { $('hlP').textContent = 'Getting the course'; try { await G.need(play.R.course || 0); } catch { if (play.moving === work) { const c = G.COURSES[play.R.course || 0].name; G.menu.menu(); G.online.say(`${c} could not be loaded. Check the connection and try again.`); } return; } if (play.moving !== work) return; }
+    if (play.moving !== work) return; if (!G.has(play.R.course || 0)) { $('hlP').textContent = tr('Getting the course'); try { await G.need(play.R.course || 0); } catch { if (play.moving === work) { const c = G.COURSES[play.R.course || 0].name; G.menu.menu(); G.online.say(tr`${c} could not be loaded. Check the connection and try again.`); } return; } if (play.moving !== work) return; }
     play.shot = play.reel = null; $('bAgain').hidden = $('bTv').hidden = true;
     for (let r; ;) { const t0 = performance.now(); do { r = work.next(); if (r.value) $('hlRun').style.setProperty('--at', r.value); } while (!r.done && performance.now() - t0 < 10); if (r.done) break; await G.start.rest(); if (play.moving !== work) return; }   // stopped: the player went back to the menu
     play.moving = null; play.wind = windFor(play.hole.n); scape(); if (G.start.pace.hole()) G.start.sharp();
     if (!resume || play.R.fresh) for (const p of play.R.players) Object.assign(p, { ball:{ x:0, z:0 }, strokes:0, holed:!!p.out });
     play.P = play.R.players.find(p => !p.out); play.club = clubs[0]; if (play.R.net) { play.R.net.at = play.R.i; play.R.net.reels = play.R.net.reels.filter(q => q.i >= play.R.i); } if (play.R.mode === 3) fieldOut(); play.dir = G.suggest(play.hole, { x:0, z:0 }).dir; G.crowd.lane(0, 0, play.dir); play.surf = 'tee'; Go.dress(play.P.kit); Go.fresh(play.P.kit); Go.setClub(play.club); Go.place(0, 0, play.dir, play.hole); Go.pose('idle', 0); setPeg(); S.aim.visible = S.pline.visible = false; S.showGrid = false; S.path = []; hud(); drawMap(); play.R.fresh = false; save();
-    play.t = 0; play.phase = 'intro'; $('hint').textContent = 'Press anything to skip'; toast(`Hole ${play.hole.n + 1} at ${play.hole.name}` + (play.R.mode === 1 && play.R.i ? `. ${lead(play.R)}` : play.R.mode === 2 && B.skins(play.R).pot > 1 ? `. For ${skins(B.skins(play.R).pot)}` : play.R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) { turn(); goOn(); } film(0); S.render(0, play.wind); uncover();
+    play.t = 0; play.phase = 'intro'; $('hint').textContent = tr('Press anything to skip'); toast(tr`Hole ${play.hole.n + 1} at ${play.hole.name}` + (play.R.mode === 1 && play.R.i ? `. ${lead(play.R)}` : play.R.mode === 2 && B.skins(play.R).pot > 1 ? tr`. For ${skins(B.skins(play.R).pot)}` : play.R.mode === 3 ? tourLine() : ''), 0, 3000); if (resume) { turn(); goOn(); } film(0); S.render(0, play.wind); uncover();
   }, 60);
 };
 // What you see while a hole loads: which one it is, and a ball on its way to the flag.
 const cover = n => {
-  const h = G.COURSES[play.R.course || 0].holes[n], m = farOf(play.R, n); $('hlN').textContent = n + 1; $('hlT').textContent = `Loading hole ${n + 1}`; $('hlP').textContent = [`Par ${h.par}`, m && D(m), h.idx && `index ${h.idx}`].filter(Boolean).join(', ');
+  const h = G.COURSES[play.R.course || 0].holes[n], m = farOf(play.R, n); $('hlN').textContent = n + 1; $('hlT').textContent = tr`Loading hole ${n + 1}`; $('hlP').textContent = [tr`Par ${h.par}`, m && D(m), h.idx && tr`index ${h.idx}`].filter(Boolean).join(', ');
   $('hlRun').style.setProperty('--at', 0); $('hole').className = 'on';
 };
 const uncover = () => { $('hole').className = ''; };
@@ -48,10 +48,10 @@ const turn = () => {
   body.className = play.P.cpu ? 'wait' : ''; Go.dress(play.P.kit); Go.fresh(play.P.kit); S.path = []; S.focus = null; S.ball.visible = true; useClub(play.club.i); S.growTufts(play.P.ball.x, play.P.ball.z, play.dir);
   S.showGrid = !play.P.cpu && (play.surf === 'green' || play.club.touch); $('bGrid').setAttribute('aria-pressed', S.showGrid); mark(0); meterSet(null); behind(); snap(); G.crowd.lane(play.P.ball.x, play.P.ball.z, play.dir, play.club.putter ? 0 : 1); save();
   $('bAgain').hidden = !play.shot || play.P.cpu; $('bTv').hidden = true;
-  $('hint').textContent = play.P.cpu ? '' : done(play.P) || play.P.strokes > 1 ? '' : play.club.putter ? '' : (phone.matches ? 'Hold Swing' : 'Hold Swing or Space') + ', let go for power' + (play.R.level ? ', tap at the yellow line' : '') + (phone.matches ? '. Drag to aim' : '');
-  if (play.club.chip && !play.P.cpu) $('hint').textContent = 'Chip: it lands early and rolls the rest';
-  if (play.club.splash && !play.P.cpu) $('hint').textContent = 'Splash: swing big, the sand takes most of it' + (play.R.level ? '. Early is heavy and short, late is thin and long' : '');
-  if (play.R.players.length > 1) toast(`${play.P.name} to play`, 0, 1500);
+  $('hint').textContent = play.P.cpu ? '' : done(play.P) || play.P.strokes > 1 ? '' : play.club.putter ? '' : (phone.matches ? tr('Hold Swing') : tr('Hold Swing or Space')) + tr(', let go for power') + (play.R.level ? tr(', tap at the yellow line') : '') + (phone.matches ? tr('. Drag to aim') : '');
+  if (play.club.chip && !play.P.cpu) $('hint').textContent = tr('Chip: it lands early and rolls the rest');
+  if (play.club.splash && !play.P.cpu) $('hint').textContent = tr('Splash: swing big, the sand takes most of it') + (play.R.level ? tr('. Early is heavy and short, late is thin and long') : '');
+  if (play.R.players.length > 1) toast(tr`${play.P.name} to play`, 0, 1500);
   play.P.plan = null; mind = play.P.cpu ? G.ponder(play.hole, play.P.ball, play.wind, Math.random, SKILL[play.R.level], G.RIVALS[play.P.rival || 0]) : null;
 };
 const fans = (kind, v, else_) => { if (!G.crowd.on) { if (else_) G.audio.play('clap', else_); return; } play.shot.fans = [kind, v, play.st.x, play.st.z]; G.crowd.react(kind, v, play.st.x, play.st.z); };   // the gallery at a tournament, or a few hands clapping
@@ -61,15 +61,15 @@ const result = () => {
   const b = { x:play.st.x, z:play.st.z }, was = play.P.ball, L = (play.P.log ||= [])[play.R.i] ||= { p:0, g:0, x:0 }, drive = !play.P.strokes && play.hole.par > 3; play.P.strokes++; if (play.surf === 'green') L.p++; if (drive) L.f = 0;
   { const s = play.st.mode === 'cup' ? 'green' : play.st.mode === 'water' || play.hole.oob(b.x, b.z) ? null : play.hole.surf(b.x, b.z); if (!s) L.x++; else { if (s === 'green' && play.P.strokes <= play.hole.par - 2) L.g = 1; if (drive) { L.d = +dist(was, b).toFixed(1); if (s === 'fairway' || s === 'green' || s === 'fringe') L.f = 1; } } }
   if (play.st.mode === 'cup') {
-    play.P.holed = true; play.P.scores[play.R.i] = play.P.last = play.P.strokes; const n = play.P.strokes - play.hole.par, w = play.P.strokes === 1 ? 'Hole in one!' : n <= -3 ? 'Albatross!' : ['Eagle!', 'Birdie!', 'Par', 'Bogey', 'Double bogey'][n + 2] || `${play.P.strokes} strokes`;
+    play.P.holed = true; play.P.scores[play.R.i] = play.P.last = play.P.strokes; const n = play.P.strokes - play.hole.par, w = play.P.strokes === 1 ? tr('Hole in one!') : n <= -3 ? tr('Albatross!') : [tr('Eagle!'), tr('Birdie!'), tr('Par'), tr('Bogey'), tr('Double bogey')][n + 2] || tr`${play.P.strokes} strokes`;
     toast(w, n < 0, 3000); { const wow = n < 0 || play.shot.from > 7; if (n <= 0 || wow) fans(wow ? 'cheer' : 'clap', n < -1 || play.P.strokes === 1 ? 1 : wow ? .85 : .6, n < 0 ? 1.4 : n ? 0 : .6); else fans('clap', .3); } play.P.ball = { x:play.hole.pin.x, z:play.hole.pin.z };
-  } else if (play.st.mode === 'water') { play.P.strokes++; play.P.ball = G.drop(play.hole, play.st.dry, was); toast('In the water. One stroke penalty', 1, 2600); }
-  else if (play.hole.oob(b.x, b.z)) { play.P.strokes++; play.P.ball = { ...was }; toast('Out of bounds. Play again with a penalty stroke', 1, 2800); }
+  } else if (play.st.mode === 'water') { play.P.strokes++; play.P.ball = G.drop(play.hole, play.st.dry, was); toast(tr('In the water. One stroke penalty'), 1, 2600); }
+  else if (play.hole.oob(b.x, b.z)) { play.P.strokes++; play.P.ball = { ...was }; toast(tr('Out of bounds. Play again with a penalty stroke'), 1, 2800); }
   else {
     play.P.ball = b; const s = play.hole.surf(b.x, b.z), d = dist(b, play.hole.pin);
-    toast(play.st.putt ? `${near(d)} left` : `${D(dist(was, b))}, ${G.SURF[s].label.toLowerCase()}. ${near(d)} to the pin`); if (!play.st.putt && s === 'green' && d < 8) fans(d < 1 ? 'cheer' : 'clap', d < 3 ? .8 : .45, d < 3 ? .7 : 0); else if (play.st.putt && play.shot.from < 5) fans('oh', .6 + .3 * (play.shot.from < 2.5)); else if (play.st.putt && d < .7) fans('clap', .3);
+    toast(play.st.putt ? tr`${near(d)} left` : tr`${D(dist(was, b))}, ${tr(G.SURF[s].label).toLowerCase()}. ${near(d)} to the pin`); if (!play.st.putt && s === 'green' && d < 8) fans(d < 1 ? 'cheer' : 'clap', d < 3 ? .8 : .45, d < 3 ? .7 : 0); else if (play.st.putt && play.shot.from < 5) fans('oh', .6 + .3 * (play.shot.from < 2.5)); else if (play.st.putt && d < .7) fans('clap', .3);
   }
-  if (!play.P.holed && play.P.strokes >= play.hole.par + 7) { play.P.holed = true; play.P.scores[play.R.i] = play.P.last = play.P.strokes; toast(`Picked up at ${play.P.strokes}`, 1); }
+  if (!play.P.holed && play.P.strokes >= play.hole.par + 7) { play.P.holed = true; play.P.scores[play.R.i] = play.P.last = play.P.strokes; toast(tr`Picked up at ${play.P.strokes}`, 1); }
   if (play.st.mode === 'cup') { if (!play.st.putt || play.shot.from > 2.5 || play.P.strokes < play.hole.par) feel('yes', 1); } else if (play.st.mode === 'water' || play.hole.oob(b.x, b.z)) feel('oh', 1); else if (play.st.putt && play.shot.from < 3) feel('oh', .8);
   if (duel()) catchUp();
   if (!play.P.holed && play.R.players.length === 1) { save(); if (play.R.league) G.league.note(play.R, { i:play.R.i, n:play.P.strokes, ball:[play.P.ball.x, play.P.ball.z], air:null }); }
@@ -79,18 +79,18 @@ const result = () => {
 };
 const duel = () => play.R.mode === 1 || play.R.mode === 2;
 const hudScore = () => { leaders(); const [text, good] = standing(play.R, play.P), b = $('pScore'); b.textContent = text; b.className = (good ? 'under' : '') + (duel() || play.R.team ? ' txt' : ''); };
-const skins = n => n + (n === 1 ? ' skin' : ' skins');
+const skins = n => n + (n === 1 ? tr(' skin') : tr(' skins'));
 const standing = (r, p) => {         // where a player stands, for the plate: [text, ahead]
-  const me = r.players.indexOf(p); if (r.mode === 1) { const u = B.match(r).up * (me ? -1 : 1); return [u ? Math.abs(u) + (u > 0 ? ' up' : ' dn') : 'A/S', u > 0]; }
-  if (r.team) { const u = B.team(r).up; return [u ? Math.abs(u) + (u > 0 ? ' up' : ' dn') : 'A/S', u > 0]; }
+  const me = r.players.indexOf(p); if (r.mode === 1) { const u = B.match(r).up * (me ? -1 : 1); return [u ? Math.abs(u) + (u > 0 ? tr(' up') : tr(' dn')) : tr('A/S'), u > 0]; }
+  if (r.team) { const u = B.team(r).up; return [u ? Math.abs(u) + (u > 0 ? tr(' up') : tr(' dn')) : tr('A/S'), u > 0]; }
   if (r.mode === 2) { const n = B.skins(r).each[me]; return [skins(n), n > 0]; } const n = r.mode === 3 ? (B.board(r, parOf, live).find(e => e.p === p || p.extra && e.key === 'f' + p.rival) || { over:0 }).over : toPar(p, r); return [rel(n), n < 0];
 };
-const lead = r => { const m = B.match(r); return m.up ? `${r.players[m.up > 0 ? 0 : 1].name} ${Math.abs(m.up)} up` : 'All square'; };
+const lead = r => { const m = B.match(r); return m.up ? tr`${r.players[m.up > 0 ? 0 : 1].name} ${Math.abs(m.up)} up` : tr('All square'); };
 const won = (r, p) => {              // how a finished match or skins game went for a player
-  const me = r.players.indexOf(p); if (r.mode === 2) return skins(B.skins(r).each[me]); const m = B.match(r), u = m.up * (me ? -1 : 1), by = m.left ? `${Math.abs(u)} & ${m.left}` : `${Math.abs(u)} up`; return u ? (u > 0 ? 'won ' : 'lost ') + by : 'halved';
+  const me = r.players.indexOf(p); if (r.mode === 2) return skins(B.skins(r).each[me]); const m = B.match(r), u = m.up * (me ? -1 : 1), by = m.left ? `${Math.abs(u)} & ${m.left}` : tr`${Math.abs(u)} up`; return u ? (u > 0 ? tr('won ') : tr('lost ')) + by : tr('halved');
 };
 const catchUp = () => {              // match play and skins: whoever can no longer win or halve the hole picks up
-  const low = Math.min(...play.R.players.map(p => p.holed ? p.scores[play.R.i] ?? 99 : 99)); for (const p of play.R.players) if (!p.holed && p.strokes >= low) { p.holed = true; p.scores[play.R.i] = null; p.last = low + 1; if (p.log) p.log[play.R.i] = null; if (p === play.P) toast(`${p.name} can't catch ${low} and picks up`, 1, 2600); }
+  const low = Math.min(...play.R.players.map(p => p.holed ? p.scores[play.R.i] ?? 99 : 99)); for (const p of play.R.players) if (!p.holed && p.strokes >= low) { p.holed = true; p.scores[play.R.i] = null; p.last = low + 1; if (p.log) p.log[play.R.i] = null; if (p === play.P) toast(tr`${p.name} can't catch ${low} and picks up`, 1, 2600); }
 };
 
 // ---- Swing ----
@@ -128,7 +128,7 @@ const hit = () => {
   if (play.R.level && !play.P.cpu && !play.club.putter) {   // the meter shows how the stroke was: a glow when it is pure, or how far off the line, and which way
     $('toast').className = '';
     const m = $('meter'), g = $('mGap').style, at = play.sw.at ?? SN; m.classList.toggle('pure', !err); m.classList.toggle('early', err < 0); m.classList.toggle('late', err > 0);
-    g.bottom = pct(Math.min(at, SN)); g.height = Math.abs(at - SN) / TALL * 100 + '%'; m.style.setProperty('--miss', `hsl(${lerp(48, 4, clamp(Math.abs(err) / .4))} 95% 58%)`); if (err && !play.club.splash) $('tS').textContent = err < 0 ? 'Early' : 'Late';
+    g.bottom = pct(Math.min(at, SN)); g.height = Math.abs(at - SN) / TALL * 100 + '%'; m.style.setProperty('--miss', `hsl(${lerp(48, 4, clamp(Math.abs(err) / .4))} 95% 58%)`); if (err && !play.club.splash) $('tS').textContent = err < 0 ? tr('Early') : tr('Late');
   }
   $('hint').textContent = '';
 };
@@ -136,7 +136,7 @@ const hit = () => {
 const AIR = 'golf-air', counts = () => !play.P.cpu && !play.R.lesson && play.R.players.length === 1; let die = Math.random; play.given = null;   // given: a shot the server knew about
 const goOn = () => {
   const a = play.given || store.get(AIR); play.given = null; if (!play.P || play.phase !== 'aim' || !counts() || !a || a.id !== play.R.id || a.i !== play.R.i || a.n !== play.P.strokes || !G.CLUBS[a.c]) return;
-  play.P.ball = { x:a.x, z:a.z }; play.surf = play.hole.surf(a.x, a.z); play.dir = a.d; play.bend = a.b; play.high = a.h; useClub(a.c); Go.place(a.x, a.z, play.dir, play.hole); setPeg(); S.aim.visible = S.pline.visible = S.showGrid = false; play.sw = { power:a.p, ...tempo(a.p), err:a.e, seed:a.s }; grow = 0; meterSet(a.p); play.phase = 'down'; play.t = 0; toast('Your last shot goes on', 0, 2000);
+  play.P.ball = { x:a.x, z:a.z }; play.surf = play.hole.surf(a.x, a.z); play.dir = a.d; play.bend = a.b; play.high = a.h; useClub(a.c); Go.place(a.x, a.z, play.dir, play.hole); setPeg(); S.aim.visible = S.pline.visible = S.showGrid = false; play.sw = { power:a.p, ...tempo(a.p), err:a.e, seed:a.s }; grow = 0; meterSet(a.p); play.phase = 'down'; play.t = 0; toast(tr('Your last shot goes on'), 0, 2000);
 };
 let thru = 0;
 const feel = (kind, amt) => { Go.react(kind, thru, amt); play.shot.look.re.push({ kind, at:play.st.t, amt }); };   // the golfer shows what they think of it, and again in the replay
@@ -150,7 +150,7 @@ const wrapShot = () => {             // the ball has stopped: is this one worth 
   const near = dist(play.st, play.hole.pin), dry = play.st.mode !== 'water' && !play.hole.oob(play.st.x, play.st.z), n = play.P.strokes + 1 - play.hole.par;
   s.auto = !!set.again && !play.R.lesson && (s.holed ? !play.st.putt || n <= -2 && s.from > 2 || !play.P.cpu && s.from > 7 : !play.P.cpu && dry && !play.st.putt && play.hole.surf(play.st.x, play.st.z) === 'green' && (s.from > 60 ? near < 1.6 : s.from > 25 && near < .6)); $('bTv').hidden = play.P.cpu && !s.holed;
 };
-const replay = () => { if (!play.shot || !play.shot.end || play.reel || !(play.phase === 'rest' || play.phase === 'aim' && !play.P.cpu)) return; play.shot.auto = false; $('tvT').textContent = 'Replay'; $('tvS').textContent = 'Tap or press any key to skip'; $('tvBack').hidden = true; runReel(play.phase === 'aim' ? { dir:play.dir, club:play.club.i, bend:play.bend, high:play.high } : null); };
+const replay = () => { if (!play.shot || !play.shot.end || play.reel || !(play.phase === 'rest' || play.phase === 'aim' && !play.P.cpu)) return; play.shot.auto = false; $('tvT').textContent = tr('Replay'); $('tvS').textContent = tr('Tap or press any key to skip'); $('tvBack').hidden = true; runReel(play.phase === 'aim' ? { dir:play.dir, club:play.club.i, bend:play.bend, high:play.high } : null); };
 const runReel = (back, guest) => {
   const s = play.shot, c = G.CLUBS[s.club]; fresh(); big(false); shapes(false); more(false); play.carry = null; $('carry').hidden = true; $('toast').className = '';
   play.reel = { cuts:G.reel.cuts(s, play.hole, S.cam.aspect < 1), k:0, q:0, ev:0, fresh:true, back, guest }; play.reel.q = play.reel.cuts[0].a;
@@ -229,7 +229,7 @@ addEventListener('keydown', e => {
   if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key;
   if (k === ' ' || k === 'Enter') { if (k === 'Enter' && e.target.closest?.('button,canvas')) return; e.preventDefault(); if (!e.repeat) { if (play.phase === 'flight') play.held = true; press(); } return; }
   if (k.startsWith('Arrow')) { e.preventDefault(); keys[k] = 1; if (k === 'ArrowUp') clubStep(-1); if (k === 'ArrowDown') clubStep(1); return; }
-  if (!e.repeat) ({ g:() => $('bGrid').click(), v:() => big(), c:() => $('bCard').click(), p:replay, m:() => { set.sound = +G.audio.toggle(); toast(set.sound ? 'Sound on' : 'Sound off'); G.menu.segs(); }, w:() => setShape(play.bend, play.high + 1), s:() => setShape(play.bend, play.high - 1), a:() => setShape(play.bend - 1, play.high), d:() => setShape(play.bend + 1, play.high), Escape:() => { big(false); shapes(false); } }[k.length === 1 ? k.toLowerCase() : k] || (() => {}))();
+  if (!e.repeat) ({ g:() => $('bGrid').click(), v:() => big(), c:() => $('bCard').click(), p:replay, m:() => { set.sound = +G.audio.toggle(); toast(set.sound ? tr('Sound on') : tr('Sound off')); G.menu.segs(); }, w:() => setShape(play.bend, play.high + 1), s:() => setShape(play.bend, play.high - 1), a:() => setShape(play.bend - 1, play.high), d:() => setShape(play.bend + 1, play.high), Escape:() => { big(false); shapes(false); } }[k.length === 1 ? k.toLowerCase() : k] || (() => {}))();
 });
 addEventListener('keyup', e => { keys[e.key] = 0; if (e.key === ' ' || e.key === 'Enter') { if (e.key === ' ' && play.phase !== 'menu' && e.target.tagName === 'BUTTON' && !$('card').open) e.preventDefault(); release(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = 0; release(); });

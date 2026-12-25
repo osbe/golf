@@ -1,6 +1,6 @@
 // Starts the game and keeps it going: new versions, playing without a connection, and the loop that draws. Loaded last.
 {
-const play = G.play;
+const tr = G.tr, play = G.play;
 const S = G.scene, Go = G.golfer, body = document.body, B = G.book, N = G.net, L = G.league, K = G.link;
 const { $, save, set, store } = G.words;
 const { cam, film } = G.view;
@@ -18,7 +18,7 @@ const ask = async now => { if (document.visibilityState !== 'visible' || perform
 const reload = async left => { const v = await N.newer(); if (!v || v === tab.get(TRIED) || !left()) return false; if (!tab.set(TRIED, v)) return false; location.reload(); return true; };   // left: puts down what to go on with, and says if that went well
 const resting = () => play.phase === 'menu' && !play.R && !N.code && play.page === 'home' && !document.querySelector('dialog[open]') && document.activeElement?.tagName !== 'INPUT' && performance.now() - touched > 3000;
 const onward = async () => {         // to the next hole, by way of the new version if there is one
-  if (!newer) return begin(); const r = play.R; newer = 0; body.className = 'intro'; play.phase = 'load'; play.P = null; hud0(); cover(r.holes[r.i]); $('hlP').textContent = 'Getting the new version';
+  if (!newer) return begin(); const r = play.R; newer = 0; body.className = 'intro'; play.phase = 'load'; play.P = null; hud0(); cover(r.holes[r.i]); $('hlP').textContent = tr('Getting the new version');
   const same = () => play.R === r && play.phase === 'load' && !play.moving, left = () => { if (!same()) return false; if (r.net) return N.up && N.code === r.net.code && tab.set(UP, { code:N.code, scores:r.players[0].scores, log:r.players[0].log || [] });
     save(); const o = store.get('islands-rounds')?.[r.id]?.open; return !!o && o.i === r.i && o.players[0].scores.length === r.players[0].scores.length && tab.set(UP, { id:r.id }); };   // only if the round really is on the disk
   if (!await reload(left) && same()) begin();
@@ -47,13 +47,13 @@ const inTurns = async (work, from, to) => { for (;;) { const t0 = performance.no
 const start = async () => {
   try {
     S.quality = set.qual; S.init(view); await rest(); await inTurns(Go.growing(), .25, .32); S.resize(); await G.need(set.course); await inTurns(loading(G.COURSES[set.course].menu), .32, .97);
-  } catch (e) { $('menu').inert = false; $('fail').hidden = false; splash.end(); $('fail').textContent = e?.course ? 'The course could not be loaded. Check the connection and reload.' : 'This game needs WebGL graphics, which this browser did not provide.'; console.error(e); return; }
+  } catch (e) { $('menu').inert = false; $('fail').hidden = false; splash.end(); $('fail').textContent = e?.course ? tr('The course could not be loaded. Check the connection and reload.') : tr('This game needs WebGL graphics, which this browser did not provide.'); console.error(e); return; }
   if (!set.sound) G.audio.toggle(); addEventListener('resize', S.resize); menu(); film(0); S.render(0, play.wind); await rest(); splash.done(); $('menu').inert = false; requestAnimationFrame(loop); B.connect(); const b = play.brought, there = b?.id && B.open().find(r => r.id === b.id && playable(r)); if (there) { play.brought = null; splash.end(); play.R = JSON.parse(JSON.stringify(there.open)); begin(); }   // on with the round after an update, from the tee
   keepFiles(); await findNet(b?.code);
   const hot = window.claude?.hot; hot?.snapshot?.(() => ({ playing:play.phase !== 'menu' })); const back = d => { if (d?.playing && B.open().some(playable)) { splash.end(); $('resume').click(); } }; hot?.ready ? hot.ready(back) : back(hot?.data);
 };
 G.debug = { tick:(dt, n = 1) => { while (n--) { update(dt); if (play.phase === 'load') return; film(dt); } S.render(dt, play.wind); }, press, release, get:() => ({ phase:play.phase, P:play.P, R:play.R, st:play.st, club:play.club, dir:play.dir, hole:play.hole, t:play.t, surf:play.surf }), look:(p, l) => { cam.p.set(...p); cam.l.set(...l); }, put:(x, z) => { play.P.ball = { x, z }; play.P.strokes = 1; turn(); }, draw:() => S.render(0, play.wind) };
-if (window.THREE) { splash.to(.25); $('menu').inert = true; setTimeout(start, 30); } else { splash.end(); $('fail').hidden = false; $('fail').textContent = 'The 3D library could not be loaded. Check the connection and reload.'; }
+if (window.THREE) { splash.to(.25); $('menu').inert = true; setTimeout(start, 30); } else { splash.end(); $('fail').hidden = false; $('fail').textContent = tr('The 3D library could not be loaded. Check the connection and reload.'); }
 
 G.start = { ask, onward, pace, rest, sharp, splash };
 }

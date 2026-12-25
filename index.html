@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on nine 18-hole courses: detailed models of real courses in Blekinge, Sweden, from Sölvesborg to Karlskrona, and Möre in Småland. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
-<link rel="stylesheet" href="css/fonts.css?v=81">
-<link rel="stylesheet" href="css/style.css?v=81">
+<link rel="stylesheet" href="css/fonts.css?v=82">
+<link rel="stylesheet" href="css/style.css?v=82">
 </head>
 <body class="menu">
 <!-- Shown while the game loads: the ball flies as far as the loading has come. -->
@@ -50,8 +50,9 @@
     if (at < want) { at = calm ? want : Math.min(want, at + dt * .8); draw(); } else if (ready && putt < 1) { putt = calm ? 1 : putt + Math.min(dt, .05) / 1.1; drop(); } else if (ready && (held += dt) > .3) return window.splash.end();
     requestAnimationFrame(step);
   };
-  window.splash = { to:v => want = Math.max(want, v), done:() => { ready = true; want = 1; $('sText').textContent = 'Ready'; $('sText').className = ''; }, end:() => { const s = $('splash'); if (!s || s.classList.contains('gone')) return; s.classList.add('gone'); setTimeout(() => s.remove(), calm ? 0 : 450); } };
-  document.addEventListener('error', e => { if (e.target.tagName !== 'SCRIPT' || e.target.dataset.later) return; window.splash.end(); $('fail').hidden = false; $('fail').textContent = 'Part of the game could not be loaded. Check the connection and reload.'; }, true);
+  const tr = s => typeof G === 'object' && G.tr ? G.tr(s) : s;   // the texts below, once lang.js is here
+  window.splash = { to:v => want = Math.max(want, v), done:() => { ready = true; want = 1; $('sText').textContent = tr('Ready'); $('sText').className = ''; }, end:() => { const s = $('splash'); if (!s || s.classList.contains('gone')) return; s.classList.add('gone'); setTimeout(() => s.remove(), calm ? 0 : 450); } };
+  document.addEventListener('error', e => { if (e.target.tagName !== 'SCRIPT' || e.target.dataset.later) return; window.splash.end(); $('fail').hidden = false; $('fail').textContent = tr('Part of the game could not be loaded. Check the connection and reload.'); }, true);
   $('splash').onclick = () => ready && window.splash.end(); document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT' && !e.target.dataset.later) window.splash.to(.25 * ++n / document.scripts.length); }, true); draw(); requestAnimationFrame(step);
 }</script>
 <canvas id="view" aria-label="The course"></canvas>
@@ -159,7 +160,7 @@
   <div id="bPick"><label>Player<select id="bWho"></select></label><label>Course<select id="bCourse"></select></label><label>Level<select id="bLevel"></select></label></div>
   <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div><button id="bookGo">Back to the menu</button></dialog>
 <dialog id="help" aria-labelledby="helpT"><h2 id="helpT" tabindex="-1" autofocus>Controls and settings</h2>
-  <div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="again"></div><div class="seg" id="qual"></div>
+  <div class="seg" id="lang"></div><div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="again"></div><div class="seg" id="qual"></div>
   <div><button type="button" id="bTeach2">Learn to play</button><p class="note">Three short lessons: the swing, the chip and the putt.</p></div>
   <div id="install" hidden><button type="button" id="bInstall">Install as an app</button><p id="installT" hidden>To install it as an app, press Share in Safari and then Add to Home Screen.</p></div>
   <div id="linkB" hidden><button type="button" id="bLink">Link your devices</button><p class="note">Go on with a round on your phone that you began on your computer, and the other way round.</p></div>
@@ -180,36 +181,38 @@
 <p id="fail" hidden></p>
 
 <script src="js/three.js?v=149"></script>
-<script src="js/util.js?v=81"></script>
-<script src="js/course.js?v=81"></script>
-<script src="js/rivals.js?v=81"></script>
-<script src="js/physics.js?v=81"></script>
-<script src="js/courses.js?v=81"></script>
-<script src="js/site.js?v=81"></script>
-<script src="js/replay.js?v=81"></script>
-<script src="js/scene.js?v=81"></script>
-<script src="js/crowd.js?v=81"></script>
-<script src="js/golfer.js?v=81"></script>
-<script src="js/sound.js?v=81"></script>
-<script src="js/audio.js?v=81"></script>
-<script src="js/field.js?v=81"></script>
-<script src="js/book.js?v=81"></script>
-<script src="js/pace.js?v=81"></script>
-<script src="js/net.js?v=81"></script>
-<script src="js/league.js?v=81"></script>
-<script src="js/qr.js?v=81"></script>
-<script src="js/link.js?v=81"></script>
-<script src="js/club.js?v=81"></script>
-<script src="js/words.js?v=81"></script>
-<script src="js/view.js?v=81"></script>
-<script src="js/tour.js?v=81"></script>
-<script src="js/cards.js?v=81"></script>
-<script src="js/game.js?v=81"></script>
-<script src="js/online.js?v=81"></script>
-<script src="js/menu.js?v=81"></script>
-<script src="js/stats.js?v=81"></script>
-<script src="js/devices.js?v=81"></script>
-<script src="js/teach.js?v=81"></script>
-<script src="js/start.js?v=81"></script>
+<script src="js/util.js?v=82"></script>
+<script src="js/sv.js?v=82"></script>
+<script src="js/lang.js?v=82"></script>
+<script src="js/course.js?v=82"></script>
+<script src="js/rivals.js?v=82"></script>
+<script src="js/physics.js?v=82"></script>
+<script src="js/courses.js?v=82"></script>
+<script src="js/site.js?v=82"></script>
+<script src="js/replay.js?v=82"></script>
+<script src="js/scene.js?v=82"></script>
+<script src="js/crowd.js?v=82"></script>
+<script src="js/golfer.js?v=82"></script>
+<script src="js/sound.js?v=82"></script>
+<script src="js/audio.js?v=82"></script>
+<script src="js/field.js?v=82"></script>
+<script src="js/book.js?v=82"></script>
+<script src="js/pace.js?v=82"></script>
+<script src="js/net.js?v=82"></script>
+<script src="js/league.js?v=82"></script>
+<script src="js/qr.js?v=82"></script>
+<script src="js/link.js?v=82"></script>
+<script src="js/club.js?v=82"></script>
+<script src="js/words.js?v=82"></script>
+<script src="js/view.js?v=82"></script>
+<script src="js/tour.js?v=82"></script>
+<script src="js/cards.js?v=82"></script>
+<script src="js/game.js?v=82"></script>
+<script src="js/online.js?v=82"></script>
+<script src="js/menu.js?v=82"></script>
+<script src="js/stats.js?v=82"></script>
+<script src="js/devices.js?v=82"></script>
+<script src="js/teach.js?v=82"></script>
+<script src="js/start.js?v=82"></script>
 </body>
 </html>

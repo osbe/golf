@@ -93,6 +93,8 @@ If you lose the connection in an online game, keep playing: your scores are sent
 
 Rounds are saved in your browser. When the game runs as a Claude artifact, they are also saved privately to your account there, so they follow you to your other devices.
 
+**Language.** The game is in Swedish on a Swedish device, and otherwise in English. Choose English or Svenska at the top of Settings. Each device keeps its own choice.
+
 **As an app.** On a phone or computer you can install the game and open it from its own icon, without the browser around it. In Chrome and Edge, press Install as an app under Settings. On an iPhone, press Share in Safari and then Add to Home Screen. There the app keeps its own rounds, apart from those in Safari, and invitation links open in Safari, so type the code instead. 
 
 **Without a connection.** After the first start the game is saved on the device, and Settings says so. Then it also starts without a connection, for everything but online games. This needs HTTPS, or localhost.

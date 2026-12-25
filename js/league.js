@@ -8,7 +8,7 @@ const edit = (code, f) => { const all = read(); if (all[code]) { f(all[code]); w
 L.is = c => /^T[A-Z0-9]{8}$/.test(c); L.nice = c => `T-${c.slice(1, 5)}-${c.slice(5)}`;
 const fmt = new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Stockholm', year:'numeric', month:'2-digit' });
 L.now = () => { const p = Object.fromEntries(fmt.formatToParts(new Date()).map(q => [q.type, q.value])); return p.year + '-' + p.month; };   // the month changes at midnight in Sweden, as on the server
-L.month = m => new Date(m + '-15').toLocaleDateString('en-GB', { month:'long' }); L.title = m => L.month(m) + ' tour';
+L.month = m => new Date(m + '-15').toLocaleDateString(G.locale, { month:'long' }); L.title = m => G.tr`${L.month(m)} tour`;
 L.id = (code, month, k) => `m${code}-${month}-${k}`;
 
 // ---- What this browser has played ----
