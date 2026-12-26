@@ -1,7 +1,7 @@
 // Everything that is drawn in 3D except the golfer: sky, sea, land, trees, flag, ball.
 {
 const T = THREE, L = h => new T.Color(h).convertSRGBToLinear(), V = (x, y, z) => new T.Vector3(x, y, z);
-const S = G.scene = { quality:2, u:{} };
+const S = G.scene = { quality:2, TRACE:6, u:{} };
 const U = S.u = { uTime:{ value:0 }, uSun:{ value:V(0, 1, 0) }, uSunC:{ value:L('#fff') }, uZen:{ value:L('#2f6fb5') }, uHor:{ value:L('#bcd6e6') }, uNoise:{ value:null }, uWind:{ value:new T.Vector2(1, .4) }, uMist:{ value:0 }, uDull:{ value:0 }, uCover:{ value:.3 }, uWarm:{ value:0 } };
 
 // Air: every material shares one haze, with mist that lies in the low ground and glows towards the sun.
@@ -481,9 +481,9 @@ function makeProps() {
   S.aim = new T.Mesh(new T.ShapeGeometry(new T.Shape([[0, 1.15], [.24, -.2], [0, .06], [-.24, -.2]].map(q => new T.Vector2(...q)))).rotateX(-Math.PI / 2), am(.95, { depthTest:false }));
   S.fx.add(S.aim);
   S.pline = new T.Mesh(new T.PlaneGeometry(.018, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), am(.6, { polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-8 })); S.fx.add(S.pline);
-  // tracer ribbon
-  S.trN = 700; const tg = new T.BufferGeometry(), ti = []; tg.setAttribute('position', new T.BufferAttribute(new Float32Array(S.trN * 6), 3)); for (let i = 0; i < S.trN - 1; i++) ti.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); tg.setIndex(ti);
-  S.trail = new T.Mesh(tg, am(.7)); S.trail.frustumCulled = false; S.fx.add(S.trail); S.path = [];
+  // tracer ribbon. S.path: where the ball was, each point with its time t. S.pathT: the time now. A point is clear for a second and then fades, so the oldest part goes first
+  S.trN = 700; const tg = new T.BufferGeometry(), ti = []; tg.setAttribute('position', new T.BufferAttribute(new Float32Array(S.trN * 6), 3)); tg.setAttribute('color', new T.BufferAttribute(new Float32Array(S.trN * 8).fill(1), 4)); for (let i = 0; i < S.trN - 1; i++) ti.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); tg.setIndex(ti);
+  S.trail = new T.Mesh(tg, am(.7, { vertexColors:true })); S.trail.frustumCulled = false; S.fx.add(S.trail); S.path = []; S.pathT = 0;
   // slope beads
   S.beads = new T.InstancedMesh(new T.SphereGeometry(.028, 8, 6), new T.MeshBasicMaterial({ transparent:true, opacity:.9 }), 700); S.beads.setColorAt(0, new T.Color(1, 1, 1)); S.beads.count = 0; S.beads.frustumCulled = false; S.fx.add(S.beads); S.beadL = [];
   // spray
@@ -528,8 +528,8 @@ S.render = (dt, wind) => {
   const f = S.focus || b; S.sun.target.position.copy(f); S.sun.position.copy(f).addScaledVector(U.uSun.value, 30);
   if (wind.x || wind.z) U.uWind.value.set(wind.x / 5, wind.z / 5); else U.uWind.value.set(.3, .2);
   AIR[0] = S.mood.mist; flyBirds(t);
-  const tp = S.trail.geometry.attributes.position, P = S.path, n = Math.min(P.length, S.trN); S.trail.visible = n > 1;
-  if (n > 1) { for (let i = 0; i < n; i++) { const p = P[i], q = P[Math.min(i + 1, n - 1)], o = P[Math.max(i - 1, 0)]; tmp.set(q.x - o.x, q.y - o.y, q.z - o.z); look.set(p.x - c.position.x, p.y - c.position.y, p.z - c.position.z); const l = look.length(); tmp.cross(look).normalize().multiplyScalar(Math.max(.004, l * px * 1.3) * (i / n * .8 + .2)); tp.setXYZ(i * 2, p.x + tmp.x, p.y + tmp.y, p.z + tmp.z); tp.setXYZ(i * 2 + 1, p.x - tmp.x, p.y - tmp.y, p.z - tmp.z); } tp.needsUpdate = true; S.trail.geometry.setDrawRange(0, (n - 1) * 6); }
+  const { position:tp, color:tc } = S.trail.geometry.attributes, P = S.path; { let k = 0; while (k < P.length && S.pathT - P[k].t > S.TRACE) k++; if (k) P.splice(0, k); } const n = Math.min(P.length, S.trN); S.trail.visible = n > 1;
+  if (n > 1) { for (let i = 0; i < n; i++) { const p = P[i], q = P[Math.min(i + 1, n - 1)], o = P[Math.max(i - 1, 0)]; tmp.set(q.x - o.x, q.y - o.y, q.z - o.z); look.set(p.x - c.position.x, p.y - c.position.y, p.z - c.position.z); const l = look.length(); tmp.cross(look).normalize().multiplyScalar(Math.max(.004, l * px * 1.3) * (i / n * .8 + .2)); tp.setXYZ(i * 2, p.x + tmp.x, p.y + tmp.y, p.z + tmp.z); tp.setXYZ(i * 2 + 1, p.x - tmp.x, p.y - tmp.y, p.z - tmp.z); const a = 1 - G.smooth(1, S.TRACE, S.pathT - p.t); tc.setW(i * 2, a); tc.setW(i * 2 + 1, a); } tp.needsUpdate = tc.needsUpdate = true; S.trail.geometry.setDrawRange(0, (n - 1) * 6); }
   S.landU.uGrid.value += ((S.showGrid ? 1 : 0) - S.landU.uGrid.value) * Math.min(1, dt * 5); S.beads.count = 0;
   if (S.showGrid) { let i = 0; for (const q of S.beadL) { const [a, e] = h.grad(q.x, q.z), s = Math.hypot(a, e); q.t = (q.t + dt * Math.min(1.6, s * 22)) % 1; const x = q.x - a / (s || 1) * (q.t - .5), z = q.z - e / (s || 1) * (q.t - .5); m4.makeTranslation(x, h.hAt(x, z) + .02, z); S.beads.setMatrixAt(i, m4); const v = s / .04; S.beads.setColorAt(i++, v < .5 ? col.copy(lowC).lerp(midC, v * 2) : col.copy(midC).lerp(hiC, Math.min(1, v * 2 - 1))); } S.beads.count = i; S.beads.instanceMatrix.needsUpdate = true; if (S.beads.instanceColor) S.beads.instanceColor.needsUpdate = true; }
   if (S.sprayOn > 0) { S.sprayOn -= dt; const a = S.spray.geometry.attributes.position; for (let i = 0; i < S.pn; i++) { S.pv[i * 3 + 1] -= 9.8 * dt; a.setXYZ(i, a.getX(i) + S.pv[i * 3] * dt, a.getY(i) + S.pv[i * 3 + 1] * dt, a.getZ(i) + S.pv[i * 3 + 2] * dt); } a.needsUpdate = true; }
