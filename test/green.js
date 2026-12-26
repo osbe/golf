@@ -14,5 +14,10 @@ for (const n of ['Pitching wedge', 'Gap wedge', 'Sand wedge', 'Lob wedge']) { co
   const s = spun('Pitching wedge').land, at = { ...green, pin:{ x:0, y:0, z:-s + .5 } }, b = G.launch({ x:0, z:0, dir:0, club:club('Pitching wedge'), power:1, surf:'fairway', hole:at }); G.sim(b, at, null, () => .5, false, 1 / 240); assert(b.ev.some(e => e.type === 'pin'), 'hits the flagstick'); assert(-b.z > s - 6, 'back from the flagstick: ' + (s + b.z));
   const hill = { ...green, hAt:(x, z) => -z * .1, grad:() => [0, -.1] }, c = G.sim(hit('Sand wedge', hill), hill, null, () => .5, false, 1 / 240); assert(c.t < 40, 'it stops: ' + c.t);
 }
+{ // tap-ins: always a stroke that drops, also across a slope, and not from further away
+  const at = (x, z, slope = 0) => [{ ...green, pin:{ x:0, y:0, z:0 }, hAt:(x, z) => x * slope, grad:() => [slope, 0] }, { x, z }];
+  for (const slope of [0, .02, .05]) for (let a = 0; a < 6.3; a += .4) for (const easy of [true, false]) { const [h, b] = at(Math.sin(a) * .59, Math.cos(a) * .59, slope), q = G.tapin(h, b, easy, easy); assert(q, `a tap-in at ${a} on ${slope}`); const r = G.rng(q.seed); assert.equal(G.sim(G.launch({ ...b, ...q, surf:'green', hole:h, rnd:easy ? () => .5 : r }), h, null, r, easy, 1 / 240).mode, 'cup'); }
+  assert.equal(G.tapin(...at(0, .62)), null); assert.equal(G.tapin({ ...at(0, 0)[0], surf:() => 'fringe' }, { x:0, z:.3 }), null);
+}
 const seven = spun('7 iron'); assert(seven.back < .1 && seven.end > 2 && seven.end < spun('7 iron', { err:.2 }).end, 'a 7 iron: ' + seven.end);
 console.log(`3 wood runs ${wood.toFixed(0)} m onto the green, 5 iron ${iron.toFixed(0)} m, wedge ${wedge.toFixed(0)} m. A pure sand wedge comes back ${spun('Sand wedge').back.toFixed(1)} m. greens ok`);

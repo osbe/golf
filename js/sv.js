@@ -516,6 +516,8 @@ G.SV = {
   "Splash, short": "Bunkerslag, kort",
   "Splash": "Bunkerslag",
   "Splash, long": "Bunkerslag, lång",
+  "Tap-ins": "Tap-ins",
+  "A ball within 60 cm of the hole is tapped in for you, and counts as one stroke.": "En boll inom 60 cm från hålet slås i åt dig och räknas som ett slag.",
   "Putter, short": "Putter, kort",
   "Putter": "Putter",
   "Putter, long": "Putter, lång",
