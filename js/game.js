@@ -41,7 +41,8 @@ const cover = n => {
 const uncover = () => { $('hole').className = ''; };
 const hud0 = () => { $('hint').textContent = ''; };
 const nextUp = left => { const off = left.filter(p => !p.strokes);
-  return off.length ? off.sort((a, b) => (a.last ?? 0) - (b.last ?? 0) || a.id - b.id)[0] : left.sort((a, b) => dist(b.ball, play.hole.pin) - dist(a.ball, play.hole.pin))[0]; };
+  return off.length ? off.sort((a, b) => (a.last ?? 0) - (b.last ?? 0) || a.id - b.id)[0] : left.find(p => tapFor(p)) || left.sort((a, b) => dist(b.ball, play.hole.pin) - dist(a.ball, play.hole.pin))[0]; };
+const tapFor = p => !play.R.lesson && p.strokes ? G.tapin(play.hole, p.ball, play.R.level === 0, play.R.level === 0 && !p.cpu) : null;   // whoever has only a tap-in left finishes at once
 const SKILL = [2.6, 1.8, 1.4];
 let mind = null;                    // a computer player's thinking, a few milliseconds per frame
 const turn = () => {
@@ -56,6 +57,7 @@ const turn = () => {
   if (play.club.splash && !play.P.cpu) $('hint').textContent = tr('Splash: swing big, the sand takes most of it') + (play.R.level ? tr('. Early is heavy and short, late is thin and long') : '');
   if (play.R.players.length > 1) toast(tr`${play.P.name} to play`, 0, 1500);
   play.P.plan = null; mind = play.P.cpu ? G.ponder(play.hole, play.P.ball, play.wind, Math.random, SKILL[play.R.level], G.RIVALS[play.P.rival || 0]) : null;
+  if (play.tap = tapFor(play.P)) { mind = null; play.phase = 'tap'; body.className = 'wait'; play.dir = play.tap.dir; useClub(play.tap.club.i); S.pline.visible = S.showGrid = false; $('hint').textContent = ''; behind(); snap(); }
 };
 const fans = (kind, v, else_) => { if (!G.crowd.on) { if (else_) G.audio.play('clap', else_); return; } play.shot.fans = [kind, v, play.st.x, play.st.z]; G.crowd.react(kind, v, play.st.x, play.st.z); };   // the gallery at a tournament, or a few hands clapping
 const missed = () => { const s = play.shot, d = dist(play.st, play.hole.pin); if (!play.st.putt || s.sigh) return; s.near = Math.min(s.near ?? d, d); if (s.near < (s.from < 5 ? .5 : .25) && d > s.near + .02) sigh(); };   // a putt has just gone close past the hole: they see it then, not when the ball stops
@@ -105,7 +107,7 @@ const press = () => { if (play.phase === 'replay') return cut();
   G.audio.start();
   if (play.phase === 'intro') { if (play.t > .25) { if (play.R.lesson) G.teach.place(); turn(); } return; }
   if (play.phase === 'aim' && !play.P.cpu) { play.phase = phone.matches ? 'ready' : 'back'; play.t = 0; play.held = true; $('hint').textContent = ''; big(false); shapes(false); more(false); nudge(false); return; }
-  if (play.phase === 'back' && !play.P.cpu && !play.held && play.t > .12) return strike0();
+  if (play.phase === 'back' && !play.P.cpu && !play.tap && !play.held && play.t > .12) return strike0();
   if (play.phase === 'down' && !play.P.cpu && play.sw.err == null && !play.club.putter && play.sw.tap !== false) { play.sw.err = snapErr(); if (play.t >= play.sw.dur) hit(); }
   if (play.phase === 'rest' && play.t > (play.R.lesson ? 1.2 : .4)) next();
 };
@@ -199,11 +201,13 @@ const update = dt => {
     if (k && !play.P.cpu) { aimV = Math.min(1, aimV + dt * 1.3); play.dir += k * dt * (play.club.putter ? .02 + .22 * aimV : .03 + .45 * aimV); aimHud(); } else aimV = 0;
     if (mind && play.t > .4) { const t0 = performance.now(); let r; do r = mind.next(); while (!r.done && performance.now() - t0 < 4); if (r.done) { mind = null; play.club = r.value.club; play.bend = r.value.curve || 0; play.high = r.value.height || 0; useClub(play.club.i); play.P.plan = r.value; } }
     if (play.P.cpu && play.P.plan) { const d = play.P.plan.dir - play.dir; if (Math.abs(d) > .001) { play.dir += clamp(d, -dt * .3, dt * .3); aimHud(); } else if (play.t > 1.8) { play.phase = 'back'; play.t = 0; } }
+  } else if (play.phase === 'tap') {   // the golfer does it alone
+    Go.pose('idle', 0, 0, play.t); if (play.t > .5) { play.phase = 'back'; play.t = 0; }
   } else if (play.phase === 'ready') {   // on a phone the meter has just grown to full size: a moment to read it before the club moves
     Go.pose('idle', 0, 0, play.t); if (play.t >= READY) { play.phase = 'back'; play.t = 0; }
   } else if (play.phase === 'back') {
     const p = powerAt(play.t), full = 1.1; mark(Math.min(p, full)); grow = play.t <= dt * 1.5 ? 0 : grow + ((p > 1.08 ? 0 : (p - powerAt(Math.max(0, play.t - .01))) / .01) - grow) * Math.min(1, dt * 14); swingTo('back', { t:play.t, u:Math.min(p, 1.08), v:grow });
-    if (play.P.cpu ? p >= play.P.plan.power : p >= full) { if (play.P.cpu) play.t = 0, strikeCPU(); else strike0(); play.held = false; }
+    const plan = play.tap || play.P.cpu && play.P.plan; if (plan ? p >= plan.power : p >= full) { if (plan) play.t = 0, strikePlan(plan); else strike0(); play.held = false; }
   } else if (play.phase === 'down') {
     const w = play.t / play.sw.dur; mark(play.club.putter ? Math.max(0, lerp(play.sw.power, 0, w)) : play.sw.at ?? barAt(play.t));
     const real = Go.real(play.sw.dur, play.sw.rate), q = clamp((play.t - (play.sw.dur - real)) / real);
@@ -219,11 +223,11 @@ const update = dt => {
       while (play.acc > h && (play.st.mode === 'air' || play.st.mode === 'roll')) { G.step(play.st, h, play.hole, play.wind, die, play.R.level === 0); play.acc -= h; if (++play.shot.n % 4 === 0) { play.shot.f.push(play.st.x, play.st.y, play.st.z); missed(); } if (play.st.t * 240 % (play.st.putt ? 12 : 4) < 1) S.path.push({ x:play.st.x, y:play.st.y, z:play.st.z, t:play.st.t }); } S.pathT = play.st.t;
       S.setBall(play.st.x, play.st.y, play.st.z); $('pinD').textContent = near(Math.hypot(play.st.x - play.hole.pin.x, play.st.z - play.hole.pin.z)); events(); if ((mapN = (mapN + 1) % 6) === 0) drawMap();
       if (play.st.mode !== 'air' && play.st.mode !== 'roll') result();
-    } else { S.pathT += dt; const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 3); if (play.shot?.auto && play.t > 1.7) replay(); else if (play.t > (play.R.lesson ? 5 : 2.4)) next(); }
+    } else { S.pathT += dt; const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 3); if (play.shot?.auto && play.t > 1.7) replay(); else if (play.t > (play.R.lesson ? 5 : 2.4) || play.t > 1.3 && !play.P.holed && tapFor(play.P)) next(); }
   }
 };
 let mapN = 0;
-const strikeCPU = () => { play.sw = { power:play.P.plan.power, ...tempo(play.P.plan.power), err:play.P.plan.err }; play.P.plan = null; meterSet(play.sw.power); play.phase = 'down'; };
+const strikePlan = q => { play.sw = { power:q.power, ...tempo(q.power), err:q.err, seed:q.seed }; play.P.plan = null; meterSet(play.sw.power); play.phase = 'down'; };
 
 // ---- Input ----
 const typing = e => /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || play.phase === 'menu' || $('card').open;

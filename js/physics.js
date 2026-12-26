@@ -244,6 +244,13 @@ const worth = (hole, p, D = dist(p, hole.pin)) => { // rough count of strokes st
   if (s === 'green') return 1 + G.smooth(.4, 11, D) * .95 + D * .012;
   return 2.25 + D / 175 + ({ fairway:0, tee:0, fringe:-.1, semi:.05, rough:.25, deep:.5, woods:.7, path:.1, bunker:.4 }[s] || 0);
 };
+// A ball this close to the hole, in metres, is tapped in without the player: a stroke that is known to drop, chance (seed) and all. easy: as on the Novice level. sure: no chance in the stroke itself.
+G.TAP = .6;
+G.tapin = (hole, ball, easy, sure) => {
+  const d = dist(ball, hole.pin); if (d > G.TAP || hole.surf(ball.x, ball.z) !== 'green') return null; const club = G.CLUBS.find(c => c.putter), a = G.heading(ball, hole.pin);
+  for (const over of [.35, .5, .7, .9, .2, 1.2, 1.6]) for (const i of [0, 1, -1, 2, -2, 3, -3, 5, -5, 7, -7]) { const o = { club, dir:a + i * .04, power:(d + over) / club.range, err:0, seed:7 }, r = G.rng(o.seed); if (G.sim(G.launch({ ...ball, ...o, surf:'green', hole, rnd:sure ? () => .5 : r }), hole, null, r, easy, 1 / 240).mode === 'cup') return o; }
+  return null;                      // too steep: the player putts
+};
 G.think = (...a) => { const g = G.ponder(...a); let r; while (!(r = g.next()).done); return r.value; };
 G.ponder = function* (hole, ball, wind, rnd, skill, me = G.RIVALS[0]) {  // a computer player's shot, worked out in small steps so the picture never waits
   const surf = hole.surf(ball.x, ball.z), len = me.len, carry = Math.pow(len, 1.4), sug = G.suggest(hole, ball, carry), D = dist(ball, hole.pin); let best = { v:99 };
