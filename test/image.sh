@@ -13,4 +13,5 @@ curl -fsS "$at/golf/visits" | grep -q '<title>Visits'
 docker exec "$id" wget -qO- http://127.0.0.1:9100/metrics | grep -q '^golf_players_online 0'
 docker exec "$id" node server/visits.js | grep -q '/golf/visits#'
 docker exec "$id" sh -c 'echo {} > /data/X.json && sh server/backup.sh && sh server/backup.sh'   # with the small shell and tar that the image has
+curl -fsS "$at/golf/api/health" | grep -F '"backup":0'
 echo 'image ok'
