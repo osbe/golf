@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="version" content="97">
+<meta name="version" content="98">
 <meta name="theme-color" content="#0d3a29">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <title>Blekinge Golf</title>
 <meta name="claude:search" content="A 3D golf game for one to four players on nine 18-hole courses: detailed models of real courses in Blekinge, Sweden, from Sölvesborg to Karlskrona, and Möre in Småland. Hold to swing, release for power and tap for snap, then watch the ball fly with real spin, wind and roll. Leaderboard-green panels over a realistic landscape. A golf simulator in the spirit of Leader Board on the Commodore 64.">
 <link rel="stylesheet" href="css/fonts.css?v=d295868a">
-<link rel="stylesheet" href="css/style.css?v=55cf1588">
+<link rel="stylesheet" href="css/style.css?v=298233b4">
 <!-- Fetched when they are needed, see G.file in js/util.js. The marks after v= come from tools/version.js -->
 <link rel="later" href="js/clips.js?v=03bf1a49">
 <link rel="later" href="js/nicklastorp.js?v=f708a46c">
@@ -100,14 +100,14 @@
 
 <main id="menu">
   <form id="setup" novalidate>
-    <header id="top"><button type="button" id="back" aria-label="Back" hidden>‹</button><h1 id="pageT" tabindex="-1">Blekinge Golf</h1><span id="stepN"></span></header>
+    <header id="top"><button type="button" id="back" class="back" aria-label="Back" hidden>‹</button><h1 id="pageT" tabindex="-1">Blekinge Golf</h1><span id="stepN"></span></header>
     <p id="netE" role="alert" hidden></p>
     <label id="me" hidden>Your name<input id="meN" maxlength="14" autocomplete="nickname"></label>
 
     <section data-page="home">
       <div class="picks big"><button type="button" id="bSolo"><strong>Single player</strong><span>On your own or against the computer</span></button><button type="button" id="bMulti"><strong>Multiplayer</strong><span>With friends, here or online</span></button></div>
       <div id="goOn" hidden><h3 id="goOnT">Continue</h3><ul><li id="rowN" hidden><div><strong>New here?</strong><span>Three short lessons: the swing, the chip and the putt</span></div><button type="button" id="bTeach" class="main">Learn to play</button></li><li id="rowR" hidden><div><strong id="resumeT"></strong><span id="resumeN"></span></div><button type="button" id="resume" class="main">Resume</button></li><li id="rowT" hidden><div><strong id="tourT"></strong><span id="tourN"></span></div><button type="button" id="bTour">Open</button></li><li id="rowA" hidden><div><strong id="awayT"></strong><span id="awayN"></span></div><button type="button" id="bAway">Play</button></li><li id="rowM" hidden><div><strong id="monthT0"></strong><span id="monthN"></span></div><button type="button" id="bMonth">Open</button></li><li id="rowL" hidden><div><strong id="lastT"></strong><span id="lastN"></span></div><button type="button" id="bLast">Play again</button></li></ul></div>
-      <nav class="more" aria-label="More"><button type="button" id="bBook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Statistics</span></button><button type="button" id="bClub" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V3l11 4.5L7 12M4 21h8"/></svg><span>Clubhouse</span></button><button type="button" id="bHelp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6M8 14.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6"/></svg><span>Settings</span></button></nav>
+      <nav class="more" aria-label="More"><button type="button" id="bBook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-11"/></svg><span>Rounds and statistics</span></button><button type="button" id="bClub" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V3l11 4.5L7 12M4 21h8"/></svg><span>Clubhouse</span></button><button type="button" id="bHelp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6M8 14.2a2.8 2.8 0 1 0 0 5.6a2.8 2.8 0 1 0 0-5.6"/></svg><span>Settings</span></button></nav>
     </section>
 
     <section data-page="solo" hidden>
@@ -168,10 +168,10 @@
 </main>
 
 <dialog id="card"><h2 id="cardT">Scorecard</h2><div id="cardB"></div><button id="cardTv" hidden></button><button id="cardGo" autofocus>Continue</button></dialog>
-<dialog id="book" aria-labelledby="bookT"><h2 id="bookT" tabindex="-1" autofocus>Rounds and statistics</h2><div id="bookB">
+<dialog id="book" aria-labelledby="bookT"><header><button type="button" id="bookGo" class="back" aria-label="Back to the menu">‹</button><h2 id="bookT" tabindex="-1" autofocus>Rounds and statistics</h2></header><div id="bookB">
   <div id="bPick"><label>Player<select id="bWho"></select></label><label>Course<select id="bCourse"></select></label><label>Level<select id="bLevel"></select></label></div>
-  <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div><button id="bookGo">Back to the menu</button></dialog>
-<dialog id="help" aria-labelledby="helpT"><h2 id="helpT" tabindex="-1" autofocus>Controls and settings</h2>
+  <div id="bStats"></div><div id="bOpen"></div><div id="bDone"></div></div></dialog>
+<dialog id="help" aria-labelledby="helpT"><header><button type="button" id="helpGo" class="back" aria-label="Back to the menu">‹</button><h2 id="helpT" tabindex="-1" autofocus>Controls and settings</h2></header>
   <div class="seg" id="lang"></div><div class="seg" id="units"></div><div class="seg" id="sound"></div><div class="seg" id="again"></div><div class="seg" id="qual"></div>
   <div><button type="button" id="bTeach2">Learn to play</button><p class="note">Three short lessons: the swing, the chip and the putt.</p></div>
   <div id="install" hidden><button type="button" id="bInstall">Install as an app</button><p id="installT" hidden>To install it as an app, press Share in Safari and then Add to Home Screen.</p></div>
@@ -190,13 +190,12 @@
       <dt>Your devices</dt><dd>Link them once, and your rounds, statistics and tours follow you. Stop after any shot, open the game on the other device, and press Resume round. The device you play on takes over. Your places in online games and monthly tours follow you too: you find them under Multiplayer.</dd>
       <dt>Clubhouse</dt><dd>Numbers from everyone who plays here: records, the hardest holes, and the latest results. It counts online games, monthly tours, and rounds from linked devices. Nobody sees your name there unless you choose to show it.</dd>
       <dt>Keys</dt><dd>G slope, P replay, V map, C card, M sound</dd></dl>
-  <p id="credits">The courses are modelled on the real ones of Nicklastorp Golfklubb, Trummenäs Golfklubb, Carlskrona Golfklubb, Sölvesborgs Golfklubb, Ronneby Golfklubb, Karlshamns Golfklubb, Boa Golfklubb in Olofström and Möre Golfklubb in Småland, not made by or with the clubs. Map shapes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Ground heights from contours © Lantmäteriet (CC BY 4.0), and Copernicus DEM GLO-30 (© DLR and Airbus, provided by the EU and ESA) and Mapzen Terrain Tiles. Trees from the Meta and WRI canopy height map (CC BY 4.0).</p>
-<button id="helpGo">Back to the menu</button></dialog>
+  <p id="credits">The courses are modelled on the real ones of Nicklastorp Golfklubb, Trummenäs Golfklubb, Carlskrona Golfklubb, Sölvesborgs Golfklubb, Ronneby Golfklubb, Karlshamns Golfklubb, Boa Golfklubb in Olofström and Möre Golfklubb in Småland, not made by or with the clubs. Map shapes © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Ground heights from contours © Lantmäteriet (CC BY 4.0), and Copernicus DEM GLO-30 (© DLR and Airbus, provided by the EU and ESA) and Mapzen Terrain Tiles. Trees from the Meta and WRI canopy height map (CC BY 4.0).</p></dialog>
 <p id="fail" hidden></p>
 
 <script src="js/three.js?v=697d7d5d"></script>
 <script src="js/util.js?v=41492338"></script>
-<script src="js/sv.js?v=17b20106"></script>
+<script src="js/sv.js?v=865a3cea"></script>
 <script src="js/lang.js?v=648dc06b"></script>
 <script src="js/course.js?v=187336ee"></script>
 <script src="js/rivals.js?v=46cc7ff4"></script>
