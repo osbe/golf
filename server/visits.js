@@ -1,5 +1,5 @@
 // How many come to play, day by day, without saving who they are. The owner sees it on a page of its own, see visits.html.
-// A visitor is told from another by a hash of the address and the browser. The hashes are only in memory, their secret is new every day, and neither is ever saved. So a restart counts those who come back that day once more.
+// A visitor is told from another by a hash of the address and the browser. The hashes are only in memory, their secret is new every day, and neither is ever saved. A browser says itself when it comes for the first time that day (fresh), and only then is it counted. So a restart counts nobody twice.
 // visits.json: { '2026-12-26': { v: visitors, p: of them on phones, w, m and n: of them here for the first time that week, that month and ever, as their browsers say, from:{ site: visitors }, start and end:{ course: rounds }, kind:{ way to play: rounds begun }, no: times a limit stopped someone, bad: errors in the server } }
 // visits-key.txt: what opens the page. "node server/visits.js" writes the whole link. Remove the file and restart the server for a new one.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -21,7 +21,7 @@ module.exports = ({ dir, now = Date.now }) => {
     const q = today(), h = crypto.createHmac('sha256', secret).update(ip + '|' + browser).digest('base64url').slice(0, 16);
     let who = people.get(h); if (!who && people.size < MOST) people.set(h, who = { no:people.size + 1, phone:m.phone === true, start:0, end:0 }); if (who && m.t in who) who[m.t]++;   // today's players, only in memory
     if (m.t === 'on') { if (playing.has(h) || playing.size < MOST) playing.set(h, { at:now(), kind:KINDS.includes(m.kind) ? m.kind : 'solo' }); return true; }   // only in memory
-    if (!seen.has(h) && seen.size < MOST) { seen.add(h); q.v++; if (m.phone === true) q.p++; for (const [k, f] of [['w', 'week'], ['m', 'month'], ['n', 'ever']]) if (m.fresh?.[f] === true) q[k] = (q[k] || 0) + 1; const s = typeof m.from === 'string' && /^[a-z0-9-]{1,40}(\.[a-z0-9-]{1,40}){1,4}$/.test(m.from) ? m.from.replace(/^www\./, '') : ''; if (s) add(q.from, s in q.from || Object.keys(q.from).length < SITES ? s : 'others'); }
+    if (m.fresh && typeof m.fresh === 'object' && !seen.has(h) && seen.size < MOST) { seen.add(h); q.v++; if (m.phone === true) q.p++; for (const [k, f] of [['w', 'week'], ['m', 'month'], ['n', 'ever']]) if (m.fresh[f] === true) q[k] = (q[k] || 0) + 1; const s = typeof m.from === 'string' && /^[a-z0-9-]{1,40}(\.[a-z0-9-]{1,40}){1,4}$/.test(m.from) ? m.from.replace(/^www\./, '') : ''; if (s) add(q.from, s in q.from || Object.keys(q.from).length < SITES ? s : 'others'); }
     if (m.t !== 'hi') { add(q[m.t], m.course); if (m.t === 'start' && KINDS.includes(m.kind)) add(q.kind, m.kind); } return true;
   };
   const active = () => { const o = Object.fromEntries(KINDS.map(k => [k, 0])); for (const [h, p] of playing) if (now() - p.at > QUIET) playing.delete(h); else o[p.kind]++; return o; };   // how many play right now, by kind
