@@ -88,6 +88,8 @@ sudo kubectl -n production exec deploy/golf -- node server/visits.js
 
 Anyone with the link can see the page. For a new link, remove `visits-key.txt` in the server's data folder and restart the server.
 
+**Grafana.** With `METRICS=9100` the server also answers on that port, at `/metrics`, with numbers that Prometheus or VictoriaMetrics can collect. The Helm chart turns it on. It has no lock, so it is not in the ingress.
+
 **Load.** `node tools/load.js 200` lets 200 players play online against a server on your own computer, and shows how quick it is. The server takes 300 connected players at most, see `LIMIT` in `server/server.js`.
 
 **Languages.** English stands in the code and in `index.html`, and is the key to the Swedish in `js/sv.js`. Write a text as `tr('Next')` or ``tr`Hole ${n} at ${name}` ``, and add `"Hole {} at {}": "Hål {} på {}"`. `node test/swedish.js` lists texts without Swedish, and Swedish that is no longer used. The language is read when the page loads, so changing it reloads the page. The server answers in English, and the page translates.

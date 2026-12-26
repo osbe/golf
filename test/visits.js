@@ -17,6 +17,8 @@ const post = async (p, b, ip = '10.1.1.1', ua = 'Chrome') => { const r = await f
   for (let i = 0; i < 301; i++) await post('visit', { t:'hi' }, '10.3.3.3', 'bot' + i); assert.equal((await post('visit', { t:'hi' }, '10.3.3.3')).status, 429, 'one address cannot fill the numbers');
   for (let i = 0; i < 40; i++) await post('visit', { t:'hi', from:`s${i}.example.com` }, '10.4.4.' + i); assert.equal(Object.keys((await look())['2026-12-27'].from).length, 31);
   const page = await fetch(at + 'visits'); assert.equal(page.status, 200); assert(!(await page.text()).includes(key)); assert.equal((await fetch(at + 'data/visits.json')).status, 404); assert.equal((await fetch(at + 'server/visits.html')).status, 404);
+  // the same numbers for Grafana, in a form it can read, and not on the game's own port
+  { const m = s.metrics(); assert(m.endsWith('\n')); for (const l of m.trim().split('\n')) assert(/^(# (HELP|TYPE) golf_\w+ .+|golf_\w+(\{kind="\w+"\})? \d+)$/.test(l), l); assert(m.includes(`golf_visitors_total ${(await look())['2026-12-27'].v}\n`)); assert(!m.includes('10.')); assert.equal((await fetch(at + 'metrics')).status, 404); }
   // it is there after a restart, with no address, browser or hash in it, and the link still works
   const was = await look(); await s.stop(); const file = fs.readFileSync(data + '/visits.json', 'utf8'); for (const q of ['10.1.', 'Chrome', 'Firefox', key, 'bot1']) assert(!file.includes(q)); await up(); assert.deepEqual(await look(), was);
   assert.equal(execFileSync(process.execPath, [path.join(__dirname, '../server/visits.js')], { env:{ ...process.env, DATA:data, ORIGIN:'https://example.org', BASE:'/golf' }, encoding:'utf8' }).trim(), 'https://example.org/golf/visits#' + key);
