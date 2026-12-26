@@ -94,7 +94,7 @@ Anyone with the link can see the page. For a new link, remove `visits-key.txt` i
 
 **Languages.** English stands in the code and in `index.html`, and is the key to the Swedish in `js/sv.js`. Write a text as `tr('Next')` or ``tr`Hole ${n} at ${name}` ``, and add `"Hole {} at {}": "Hål {} på {}"`. `node test/swedish.js` lists texts without Swedish, and Swedish that is no longer used. The language is read when the page loads, so changing it reloads the page. The server answers in English, and the page translates.
 
-**Saved files.** `sw.js` saves each version whole, by its number, and takes the list of files from `index.html` and the style sheets. The start page is always asked for from the server first. On localhost all files are, so you see your changes at once.
+**Saved files.** `sw.js` saves each version whole, by its number, and takes the list of files from `index.html` and the style sheets. Each file there has a mark of what is in it, as in `game.js?v=3f9a12c4`, so a new version fetches only the files that have changed and copies the rest from the version before. A file that is fetched later, such as a course, is named with `<link rel="later">`, and `G.file` gives its address. The server lets browsers keep a file for ever only when the mark is right. The start page is always asked for from the server first. On localhost all files are, so you see your changes at once.
 
 **New versions.** An open game asks the server now and then, and after a lost connection, which version it has. If there is a new one, the page reloads by itself on the first page of the menu, or on the way to the next hole, where the round goes on. It never happens in the middle of a hole. For a while, players with the old and the new version can be in the same online game, so what they send each other and the saved rounds must work with the version before.
 
@@ -122,7 +122,7 @@ A ball in the water costs one stroke and is dropped where it last crossed land.
 
 Everything that is pushed to `main` goes live by itself, once the tests have passed on GitHub. So work on a branch, and:
 
-1. When a file in `js` or `css` has changed, raise the version, so that no browser mixes old and new files:
+1. When a file in `js` or `css` has changed, raise the version. This also gives each file its new mark, and `node test/version.js` fails if you forget:
 
    ```bash
    node tools/version.js
@@ -209,7 +209,7 @@ This checks what the clubhouse counts, and that names only show when they should
 node test/version.js && node test/courses.js
 ```
 
-These check that every file has the same version number, and that the short list of courses is up to date.
+These check that every file has the right mark, and that the short list of courses is up to date.
 
 ## Hosting
 

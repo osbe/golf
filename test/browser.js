@@ -1,4 +1,4 @@
-// node test/browser.js [pictures folder] [computer, phone, offline, courses, online, pages or lessons: only those parts, with commas between]
+// node test/browser.js [pictures folder] [computer, phone, offline, courses, online, pages, lessons, swedish, crowd or update: only those parts, with commas between]
 // Plays the real game in Chrome: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, and the next hole.
 // First: npm ci --prefix test, and npm ci --prefix server. CHROME: the browser to use, if it is not the installed Google Chrome. GPU=1: draw with the graphics card.
 const fs = require('fs'), os = require('os'), path = require('path'), { chromium } = require('playwright-core'), { create } = require('../server/server.js');
@@ -60,6 +60,21 @@ const offline = async (browser, port) => {
   const { c, p } = await visit(browser, port, 'offline', { viewport:{ width:640, height:400 } }); await p.waitForFunction(() => navigator.serviceWorker.controller); const had = errors.length;
   await c.setOffline(true); await p.reload(); await ready(p); await run(p); await teeOff(p, 7); must((await state(p)).course === 7, 'without a connection the game starts, also on a course that was not opened before');
   errors.splice(had); await c.close();   // a page that can't reach the server says so in the console
+};
+
+const update = async () => {                 // a new version where one file has changed: only that one is fetched. Under a name that is not localhost, where every file is always fetched
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'golf-root-')), home = path.join(__dirname, '..'), port = await new Promise(f => { const q = require('net').createServer().listen(0, '127.0.0.1', () => { const n = q.address().port; q.close(() => f(n)); }); }), at = `http://golf.test:${port}`; let asked = [];
+  for (const f of ['index.html', 'sw.js', 'app.webmanifest', 'js', 'css', 'fonts', 'icons', 'tools/version.js']) fs.cpSync(path.join(home, f), path.join(root, f), { recursive:true });
+  const s = create({ root, data:path.join(root, 'data'), origin:at }); s.server.prependListener('request', r => asked.push(r.url)); await new Promise(f => s.server.listen(port, '127.0.0.1', f));
+  const b = await launch([`--unsafely-treat-insecure-origin-as-secure=${at}`, '--host-resolver-rules=MAP golf.test 127.0.0.1']);
+  try {
+    const c = await b.newContext({ viewport:{ width:390, height:300 } }), p = await c.newPage(); p.setDefaultTimeout(80000); await p.goto(at + '/'); const has = v => p.waitForFunction(v => navigator.serviceWorker.controller?.scriptURL.endsWith('sw.js?v=' + v), v), v = await p.evaluate(() => G.net.v); await has(v);
+    must(asked.some(u => u.includes('js/more.js?v=')), 'the first time every file is fetched');
+    fs.appendFileSync(path.join(root, 'js/words.js'), '\nG.updated = 1;\n'); require('child_process').execFileSync('node', [path.join(root, 'tools/version.js')]); asked = []; await p.reload(); await has(v + 1);
+    const files = [...new Set(asked.map(u => u.split('?')[0]).filter(u => /\.(js|css|woff2)$/.test(u)))].sort().join(); must(files === '/js/words.js,/sw.js', 'a new version fetches only the file that has changed: ' + files);
+    let left; for (let i = 0; i < 100; i++) { left = (await p.evaluate(() => caches.keys())).join(); if (left === 'golf-files-' + (v + 1)) break; await p.waitForTimeout(100); } must(left === 'golf-files-' + (v + 1), 'the version before is removed: ' + left); await c.setOffline(true); await p.reload(); must(await p.waitForFunction(() => typeof G !== 'undefined' && G.debug !== undefined || G.updated).then(() => p.evaluate(() => G.updated === 1 && G.net.v)) === v + 1, 'and it starts without a connection');
+    const r = await fetch(`http://127.0.0.1:${port}/js/words.js?v=00000000`); must(r.headers.get('cache-control') === 'no-cache', 'a file with the wrong mark is not kept');
+  } finally { await b.close(); await s.stop(); fs.rmSync(root, { recursive:true, force:true }); }
 };
 
 const courses = async (browser, port) => {   // one course at the start, and the others when they are needed
@@ -134,10 +149,11 @@ const swedish = async (browser, port) => {   // on a Swedish device: every text 
   await p.reload(); await ready(p); await p.click('#bHelp'); await p.click('#lang0'); await p.waitForFunction(() => document.documentElement.lang === 'en'); await ready(p); must(/Single player/.test(await p.textContent('#bSolo')) && await p.evaluate(() => G.book.open().length === 1), 'English can be chosen instead, and the round is still there'); await c.close();
 };
 
+const launch = (more = []) => chromium.launch({ ...(process.env.CHROME ? { executablePath:process.env.CHROME } : { channel:'chrome' }), args:[...(process.env.GPU ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']), ...more] });
 (async () => {
   const s = create({ data }); metrics = s.metrics; await new Promise(f => s.server.listen(0, '127.0.0.1', f)); const port = s.server.address().port; let bad = 0;
-  const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath:process.env.CHROME } : { channel:'chrome' }), args:process.env.GPU ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  try { for (const some of [[computer, phone, offline], [courses, online, pages], [lessons, swedish, crowd]]) for (const r of await Promise.allSettled(some.filter(f => !ONLY || ONLY.split(',').includes(f.name)).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
+  const browser = await launch();
+  try { for (const some of [[computer, phone, offline], [courses, online, pages], [lessons, swedish, crowd], [update]]) for (const r of await Promise.allSettled(some.filter(f => !ONLY || ONLY.split(',').includes(f.name)).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
   for (const e of errors) { bad++; console.log('ERROR IN THE PAGE', e); }
   console.log(bad ? `browser: ${bad} wrong` : 'browser ok'); process.exit(bad ? 1 : 0);
 })();

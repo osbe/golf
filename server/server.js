@@ -60,14 +60,15 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
   const cache = new Map();
   const serve = (req, res, name) => {
     const f = path.join(root, name); let st; try { st = fs.statSync(f); } catch { return reply(res, 404, { error:'Not found' }); }
-    let c = cache.get(name); if (c?.at !== st.mtimeMs) { const raw = fs.readFileSync(f); cache.set(name, c = { at:st.mtimeMs, raw, gz:zlib.gzipSync(raw), tag:'"' + crypto.createHash('sha1').update(raw).digest('base64url') + '"' }); }
-    const h = { 'content-type':TYPES[name.split('.').pop()], etag:c.tag, vary:'accept-encoding', 'cache-control':origin && /[?&]v=\d/.test(req.url) ? 'public, max-age=31536000, immutable' : 'no-cache' };
+    let c = cache.get(name); if (c?.at !== st.mtimeMs) { const raw = fs.readFileSync(f); cache.set(name, c = { at:st.mtimeMs, raw, gz:zlib.gzipSync(raw), tag:'"' + crypto.createHash('sha1').update(raw).digest('base64url') + '"', mark:crypto.createHash('sha256').update(raw).digest('hex').slice(0, 8) }); }
+    // kept for ever only if the mark in the address is that of the file: an open page of an older version may ask for one that has changed since
+    const h = { 'content-type':TYPES[name.split('.').pop()], etag:c.tag, vary:'accept-encoding', 'cache-control':origin && (name.startsWith('fonts/') ? /\?v=\d/.test(req.url) : req.url.endsWith('?v=' + c.mark)) ? 'public, max-age=31536000, immutable' : 'no-cache' };
     if (req.headers['if-none-match'] === c.tag) { res.writeHead(304, h); return res.end(); }
     const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || ''), b = gz ? c.gz : c.raw; if (gz) h['content-encoding'] = 'gzip';
     res.writeHead(200, { ...h, 'content-length':b.length }); res.end(req.method === 'HEAD' ? undefined : b);
   };
   let ver = { at:0, v:0 };            // the version index.html asks for, so that open games can see that there is a newer one
-  const version = () => { try { const f = path.join(root, 'index.html'), at = fs.statSync(f).mtimeMs; if (at !== ver.at) ver = { at, v:+(/game\.js\?v=(\d+)/.exec(fs.readFileSync(f, 'utf8'))?.[1] || 0) }; } catch {} return ver.v; };
+  const version = () => { try { const f = path.join(root, 'index.html'), at = fs.statSync(f).mtimeMs; if (at !== ver.at) ver = { at, v:+(/<meta name="version" content="(\d+)"/.exec(fs.readFileSync(f, 'utf8'))?.[1] || 0) }; } catch {} return ver.v; };
   const reply = (res, code, o) => { if (code === 429) visits.stopped(); res.writeHead(code, { 'content-type':'application/json', 'cache-control':'no-store' }); res.end(JSON.stringify(o)); };
   const body = (req, most = max.body) => new Promise((ok, no) => { const s = []; let n = 0; req.on('data', d => { n += d.length; if (n > most) { no(413); req.destroy(); } else s.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(s))); } catch { no(400); } }); req.on('error', () => no(400)); });
   const handle = async (req, res) => {
