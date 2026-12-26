@@ -58,9 +58,13 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
 
   // ---- HTTP ----
   const cache = new Map();
+  // What a browser may do with what comes from here: run and fetch the game's own files, and nothing else. A script inside a page is known by its hash, so one that somebody has sneaked in does not run.
+  const rules = (hashes = []) => `default-src 'none'; script-src ${["'self'", ...hashes].join(' ')}; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src 'self'${origin ? ' ' + origin.replace(/^http/, 'ws') : ''}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;   // the address with ws: older Safari does not count it as 'self'
+  const inside = raw => [...raw.toString().matchAll(/<script>([^]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
   const serve = (req, res, name) => {
     const f = path.join(root, name); let st; try { st = fs.statSync(f); } catch { return reply(res, 404, { error:'Not found' }); }
-    let c = cache.get(name); if (c?.at !== st.mtimeMs) { const raw = fs.readFileSync(f); cache.set(name, c = { at:st.mtimeMs, raw, gz:zlib.gzipSync(raw), tag:'"' + crypto.createHash('sha1').update(raw).digest('base64url') + '"', mark:crypto.createHash('sha256').update(raw).digest('hex').slice(0, 8) }); }
+    let c = cache.get(name); if (c?.at !== st.mtimeMs) { const raw = fs.readFileSync(f); cache.set(name, c = { at:st.mtimeMs, raw, gz:zlib.gzipSync(raw), tag:'"' + crypto.createHash('sha1').update(raw).digest('base64url') + '"', mark:crypto.createHash('sha256').update(raw).digest('hex').slice(0, 8), rules:rules(name.endsWith('.html') ? inside(raw) : []) }); }
+    res.setHeader('content-security-policy', c.rules);
     // kept for ever only if the mark in the address is that of the file: an open page of an older version may ask for one that has changed since
     const h = { 'content-type':TYPES[name.split('.').pop()], etag:c.tag, vary:'accept-encoding', 'cache-control':origin && (name.startsWith('fonts/') ? /\?v=\d/.test(req.url) : req.url.endsWith('?v=' + c.mark)) ? 'public, max-age=31536000, immutable' : 'no-cache' };
     if (req.headers['if-none-match'] === c.tag) { res.writeHead(304, h); return res.end(); }
@@ -72,7 +76,8 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
   const reply = (res, code, o) => { if (code === 429) visits.stopped(); res.writeHead(code, { 'content-type':'application/json', 'cache-control':'no-store' }); res.end(JSON.stringify(o)); };
   const body = (req, most = max.body) => new Promise((ok, no) => { const s = []; let n = 0; req.on('data', d => { n += d.length; if (n > most) { no(413); req.destroy(); } else s.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(s))); } catch { no(400); } }); req.on('error', () => no(400)); });
   const handle = async (req, res) => {
-    res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'same-origin'); res.setHeader('x-frame-options', 'DENY');
+    res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'same-origin'); res.setHeader('x-frame-options', 'DENY'); res.setHeader('content-security-policy', rules());
+    if (origin.startsWith('https:') && req.headers['x-forwarded-proto'] === 'https') res.setHeader('strict-transport-security', 'max-age=2592000');   // always https, for 30 days. It counts for everything on the same host name
     const url = req.url.split('?')[0]; if (url === '/healthz') return reply(res, 200, { ok:true });
     if (origin.startsWith('https:') && req.headers['x-forwarded-proto'] === 'http') { res.writeHead(308, { location:origin + (req.url.startsWith('/') ? req.url : '/') }); return res.end(); }
     if (base && url === base) { res.writeHead(308, { location:base + '/' }); return res.end(); }
@@ -80,7 +85,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     const p = url.slice(base.length + 1), get = req.method === 'GET' || req.method === 'HEAD';
     if (get && (p === '' || p === 'index.html')) return serve(req, res, 'index.html');
     if (get && (/^(js|css)\/[a-z]+\.(js|css)$/.test(p) || /^icons\/icon-\d+\.png$/.test(p) || /^fonts\/[a-z0-9-]+\.woff2$/.test(p) || p === 'app.webmanifest' || p === 'sw.js')) return serve(req, res, p);
-    if (get && p === 'visits') { res.setHeader('content-security-policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'"); return serve(req, res, 'server/visits.html'); }   // empty without the key
+    if (get && p === 'visits') return serve(req, res, 'server/visits.html');   // empty without the key
     if (get && p === 'api/hello') return reply(res, 200, { golf:1, v:version() });
     if (get && p === 'api/club') return reply(res, 200, club.look());
     const m = /^api\/games(?:\/([A-Za-z0-9-]{1,20})\/(join|rekey))?$/.exec(p), u = /^api\/tours(?:\/([A-Za-z0-9-]{1,20})(?:\/(join|result|leave|rekey))?)?$/.exec(p), d = /^api\/devices(?:\/(use|sync|code|recover|remove|delete))?$/.exec(p), c = p === 'api/club/name', v = /^api\/visits?$/.test(p); if (!m && !u && !d && !c && !v) return reply(res, 404, { error:'Not found' });

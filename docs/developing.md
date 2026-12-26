@@ -96,6 +96,8 @@ Anyone with the link can see the page. For a new link, remove `visits-key.txt` i
 
 **Saved files.** `sw.js` saves each version whole, by its number, and takes the list of files from `index.html` and the style sheets. Each file there has a mark of what is in it, as in `game.js?v=3f9a12c4`, so a new version fetches only the files that have changed and copies the rest from the version before. A file that is fetched later, such as a course, is named with `<link rel="later">`, and `G.file` gives its address. The server lets browsers keep a file for ever only when the mark is right. The start page is always asked for from the server first. On localhost all files are, so you see your changes at once.
 
+**Browser rules.** The server tells browsers to run and fetch only the game's own files (`rules` in `server/server.js`). So a script, picture or address from another site doesn't work until it is added there, and neither do `onclick="..."` in HTML, `eval` and `blob:` addresses. The script inside `index.html` is allowed by its hash, which the server works out by itself. On the public address browsers are also told to use only https for 30 days, which counts for everything on the same host name.
+
 **New versions.** An open game asks the server now and then, and after a lost connection, which version it has. If there is a new one, the page reloads by itself on the first page of the menu, or on the way to the next hole, where the round goes on. It never happens in the middle of a hole. For a while, players with the old and the new version can be in the same online game, so what they send each other and the saved rounds must work with the version before.
 
 ## How a ball flies and rolls
