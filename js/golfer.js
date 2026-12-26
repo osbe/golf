@@ -49,6 +49,12 @@ part('hand', .0034, .0075, () => {
   cap('head', WR, V(.026, -.034, -.018), .0228, .021);
   cap('head', V(.031, -.04, -.012), V(.0275, -.002, -.011), .0165, .0145); cap('head', V(.0275, -.002, -.011), V(.0245, .028, -.001), .0135, .0108); cap('head', V(.0245, .028, -.001), V(.0215, .051, .0055), .0106, .0085);
 });
+// A closed fist, the right one. From the wrist y runs out over the knuckles, z is the palm's side and x the thumb's.
+part('punch', .0034, .006, () => {
+  for (let k = 0; k < 4; k++) { const x = .0265 - .0178 * k, e = [.0106, .011, .0106, .0094][k], h = [.082, .085, .081, .074][k]; cap('head', V(x * .55, .008, -.002), V(x, h - .008, -.007), .0165, .0125); cap('head', V(x, h, -.006), V(x, h - .001, .026), e * 1.08, e); cap('head', V(x, h - .001, .026), V(x, h - .032, .034), e, e * .95); cap('head', V(x, h - .032, .034), V(x, h - .036, .014), e * .95, e * .9); }
+  cap('head', V(0, -.006, 0), V(0, .02, 0), .0235, .024); ell('head', V(0, .044, .006), V(.034, .03, .018));
+  cap('head', V(.022, .018, .008), V(.036, .044, .022), .0145, .0122); cap('head', V(.036, .044, .022), V(.0235, .06, .044), .0118, .0106); cap('head', V(.0235, .06, .044), V(.001, .062, .0485), .0104, .0092);
+});
 part('tail', .007, .014, () => { const a = [[-.105, 1.695], [-.145, 1.69], [-.165, 1.64], [-.16, 1.575], [-.145, 1.525]], r = [.014, .026, .031, .024, .007]; for (let i = 0; i < 4; i++) cap('head', V(...a[i], 0), V(...a[i + 1], 0), r[i], r[i + 1]); });
 
 const prim = (p, x, y, z) => {
@@ -180,6 +186,7 @@ Go.growing = function* () {
   iron.geometry.translate(0, 0, -.004); { const p = iron.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (p.getX(i) < 0) p.setY(i, p.getY(i) * (.55 + .3 * (p.getX(i) + .039) / .039)); iron.geometry.translate(.036, 0, 0); iron.geometry.computeVertexNormals(); }
   pt.geometry.translate(.03, 0, 0); Go.heads = [wood, iron, pt]; const fist = yield* grow(parts.hand), mirror = { ...fist, pos:fist.pos.map((v, i) => i % 3 === 2 ? -v : v), nor:fist.nor.map((v, i) => i % 3 === 2 ? -v : v), idx:fist.idx.map((_, i, a) => a[i - i % 3 + [0, 2, 1][i % 3]]) };
   Go.fists = [mirror, fist].map((f, i) => { const h = new T.Mesh(solid(f), new T.MeshLambertMaterial({ vertexColors:true })); h.position.y = [HL, HR][i]; return h; });
+  Go.punch = new T.Mesh(solid(yield* grow(parts.punch)), Go.fists[1].material); Go.punch.matrixAutoUpdate = false; Go.punch.visible = false; Go.punch.castShadow = true; g.add(Go.punch);
   Go.club.add(Go.shaft, gr, ...Go.fists, ...Go.heads); Go.club.traverse(o => o.castShadow = true); g.add(Go.club); G.scene.sc.add(g);
   Go.dress(0);
 };
@@ -244,6 +251,11 @@ const roll = s => ({ hip:0, sh:.3 * s, phi:.5 * s, psi:.62 * s, r:.56, sx:0, hee
 Go.real = (dur, rate) => Go.c.putter ? dur : Math.min(.36, .31 / Math.sqrt(rate), dur * .55);
 const LAG = .1;                     // the body follows the meter a little late, so letting go never stops it dead
 const to = (q, w, aim) => { for (const n in aim) q[n] = G.lerp(q[n] || 0, aim[n], w); };
+// Joy, by seconds after the ball has dropped: a short double pump, an uppercut that stays up, and a fist held high. f, u, o: the fist ahead of, above and out from the shoulder. sh: turn of the shoulders. dip: knees. bend: back.
+const YES_T = [0, .3, .48, .6, .95, 1.1, 1.26, 1.4, 1.95, 2.6], YES = [
+  { f:[.2, .06, .3, .31, .29, .12, .3, .31, .28, .08], u:[-.4, -.36, .02, .07, .03, -.2, .05, .08, .02, -.5], o:[-.05, .12, -.02, -.05, -.03, .06, -.03, -.05, -.02, .13], sh:[0, .4, -.32, -.38, -.32, .08, -.34, -.38, -.28, 0], dip:[0, -.06, -.03, -.015, -.02, -.055, -.025, -.015, -.01, 0], bend:[0, .22, .1, .04, .06, .18, .07, .04, .02, 0] },
+  { f:[.2, 0, .32, .27, .25, .24, .24, .25, .25, .08], u:[-.4, -.42, .12, .33, .3, .27, .3, .3, .26, -.5], o:[-.05, .16, .05, .07, .06, .06, .06, .06, .06, .13], sh:[0, .55, -.3, -.42, -.38, -.34, -.36, -.36, -.3, 0], dip:[0, -.1, -.02, .015, .01, 0, .005, .005, 0, 0], bend:[0, .32, .06, -.04, -.03, -.01, -.02, -.02, 0, 0] },
+  { f:[.2, .02, .26, .13, .13, .17, .13, .13, .13, .08], u:[-.4, -.42, .25, .53, .52, .4, .53, .52, .5, -.5], o:[-.05, .16, .04, .08, .08, .09, .08, .08, .08, .13], sh:[0, .5, -.25, -.3, -.28, -.2, -.28, -.28, -.25, 0], dip:[0, -.11, -.01, .02, .015, -.015, .02, .015, .01, 0], bend:[0, .34, 0, -.13, -.12, -.06, -.13, -.12, -.1, 0] }];
 const reacts = (q, o, sec) => {
   const c = Go.c, L = Go.look; for (const { kind, at, amt } of L.re) {
     const s = sec - at, S = (a, b) => G.smooth(a, b, s); if (s <= 0) continue;
@@ -253,8 +265,9 @@ const reacts = (q, o, sec) => {
       q.sx += (sl ? .1 : -.03) * a; q.heel *= 1 - (sl ? .55 : 0) * a; q.lean += (sl ? .2 : -.1) * a; q.hip += (sl ? .35 : -.25) * a; q.sh += (sl ? .3 : -.2) * a; q.tilt += (sl ? -.17 : .2) * b; q.rise -= .025 * a;
       if (e + .5 * L.let > .55) { q.let = Math.max(q.let || 0, S(.3, .85)); to(q, S(.6, 1.5), { phi:-.62, psi:-1.05, r:.52 }); }   // one hand off, the club swings down
       q.nod = e * S(1.9, 2.5);
-    } else if (kind === 'yes') {     // the right arm punches the air
-      const w = S(0, .3) * (1 - .9 * S(1.9, 2.7)), stand = S(0, .6); q.let = Math.max(q.let || 0, w); q.up = 1; q.punch = amt * Math.sin(Math.min(s, 1.35) * 9.3) * (1 - S(1.1, 1.5)); to(q, stand, { tilt:.12, phi:-.12, psi:-.1, sx:-.02, lean:.02 }); q.rise += .02 * stand; o.free = Math.max(o.free, stand); o.turn = Math.max(o.turn, stand * .8);
+    } else if (kind === 'yes') {     // knees bend and the right fist goes back, then up it comes with the shoulder behind it. The bigger the moment, the higher
+      const Y = YES[amt > .9 ? 2 : amt > .6 ? 1 : 0], v = n => curve(YES_T, Y[n], s), w = S(0, .3), done = 1 - S(1.9, 2.4);
+      q.let = Math.max(q.let || 0, S(0, .22)); q.fist = [v('f'), v('u'), v('o')]; to(q, w, { tilt:.1, phi:-.42, psi:-.3, sx:-.02, lean:.02 }); q.tilt += v('bend') * w; q.sh += v('sh'); q.hip += .4 * v('sh'); q.rise += .02 * w + v('dip'); o.free = Math.max(o.free, w); o.turn = Math.max(o.turn, w * (.35 + .45 * done));
     } else if (kind === 'oh') {      // shoulders drop, the head goes down and shakes
       const w = S(.05, .8); if (c.putter) { to(q, w, { tilt:.2, phi:-.05, psi:-.08 }); o.free = Math.max(o.free, w); q.let = Math.max(q.let || 0, S(.25, .9)); }
       q.rise -= .02 * w; q.nod = Math.max(q.nod || 0, w * amt); q.shake = .16 * Math.sin(s * 6.5) * S(.7, 1) * (1 - S(1.9, 2.3));
@@ -290,10 +303,12 @@ Go.pose = (phase, u, w = 0, time = 0) => {   // standing over the ball: a waggle
   q.sx = .007 * Math.sin(time * 1.1) + .012 * L.bob * wag * Math.sin(z * .5); q.sh = .012 * Math.sin(time * 1.3); q.rise = -.002 + .002 * Math.sin(time * 2) - .012 * L.bob * wag * (.5 - .5 * Math.cos(z)); Go.off = { ...q, turn:glance * .8 }; shape(q, glance * .8, 0);
 };
 const M0 = new T.Matrix4(), W0 = V(), frame = (a, b) => { const y = a.clone().normalize(), z = b.clone().addScaledVector(y, -b.dot(y)).normalize(); return new T.Matrix4().makeBasis(y.clone().cross(z), y, z); };
-const letGo = (q, j, back, tx, up, tz) => {   // the right hand leaves the club: q.let 0 to 1. It hangs by the side, or goes up in a fist (q.up)
-  const w = G.smooth(0, 1, q.let), f = Go.fists[1], pu = q.up ? 1 : 0, t = j.shR.clone(); if (pu) t.addScaledVector(tx, .27).addScaledVector(up, .02 + .1 * (q.punch || 0)).addScaledVector(tz, .03); else t.addScaledVector(Y, -.5).addScaledVector(tx, .08).addScaledVector(tz, .13);
+const letGo = (q, j, back, tx, up, tz) => {   // the right hand leaves the club: q.let 0 to 1. It hangs by the side, or is a fist where q.fist says: ahead of the shoulder, above it and out from it
+  const w = G.smooth(0, 1, q.let), f = Go.fists[1], t = j.shR.clone(), p = q.fist; if (p) t.addScaledVector(tx, p[0]).addScaledVector(up, p[1]).addScaledVector(tz, p[2]); else t.addScaledVector(Y, -.5).addScaledVector(tx, .08).addScaledVector(tz, .13);
   const wr = j.wrR.clone().lerp(t, w).addScaledVector(tx, .1 * Math.sin(w * Math.PI)); j.elR = ik(j.shR, wr, .297, .27, j.poR.clone().lerp(V(-.5, -1, .5), w)); j.wrR = wr;
-  const palm = pu ? tx.clone().negate() : tz.clone().negate(), R = frame(wr.clone().sub(j.elR), palm).multiply(frame(WR.clone().negate(), V(0, 0, 1)).invert()), qw = new T.Quaternion().setFromRotationMatrix(back.clone().multiply(R));
+  const arm = wr.clone().sub(j.elR), closed = !!p && w > .4; f.visible = !closed; Go.punch.visible = closed;
+  if (closed) { const y = arm.normalize(), z = tz.clone().multiplyScalar(-.75).addScaledVector(tx, -.6).addScaledVector(up, -.3); z.addScaledVector(y, -z.dot(y)).normalize(); Go.punch.matrix.makeBasis(y.clone().cross(z), y, z).setPosition(wr); Go.punch.matrixWorldNeedsUpdate = true; return; }
+  const R = frame(arm, tz.clone().negate()).multiply(frame(WR.clone().negate(), V(0, 0, 1)).invert()), qw = new T.Quaternion().setFromRotationMatrix(back.clone().multiply(R));
   f.quaternion.slerp(qw, w); f.position.copy(wr).applyMatrix4(back).sub(W0.copy(WR).applyQuaternion(f.quaternion));
 };
 const shape = (q, turn, free) => {  // bend the figure into a pose. turn: head towards the target. free: hands swing with the chest instead of round the ball
@@ -324,7 +339,7 @@ const shape = (q, turn, free) => {  // bend the figure into a pose. turn: head t
   arm('L', HL); arm('R', HR);
   // the hands turn a little in the grip to follow the forearms
   M0.makeBasis(cx, dir, bk).setPosition(hand); const back = M0.clone().invert(); Go.fists.forEach((f, i) => { const w = V(WR.x, WR.y, i ? WR.z : -WR.z); f.position.set(0, [HL, HR][i], 0); f.quaternion.setFromUnitVectors(w.normalize(), j[i ? 'wrR' : 'wrL'].clone().applyMatrix4(back).sub(f.position).normalize()); });
-  if (q.let > 0) letGo(q, j, back, tx, up, tz);
+  Go.fists[1].visible = true; Go.punch.visible = false; if (q.let > 0) letGo(q, j, back, tx, up, tz);
   // legs
   const foot = (s, z, i) => { const L = s === 'L', hl = L ? 0 : q.heel; j['hip' + s] = pel.clone().addScaledVector(hz, L ? -.095 : .095).addScaledVector(pu, -.02);
     const ax = FEET - Go.d; j['ank' + s] = V(ax + hl * .09, .09 + fy[i] + hl * .15, z - hl * .07); j['toe' + s] = V(ax + .165, .042 + fy[i], z + (L ? -.055 : .04) - hl * .09); if (!L) j.toeR.x -= hl * .02;

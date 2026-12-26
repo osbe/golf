@@ -75,7 +75,7 @@ const result = () => {
     toast(play.st.putt ? tr`${near(d)} left` : tr`${D(dist(was, b))}, ${tr(G.SURF[s].label).toLowerCase()}. ${near(d)} to the pin`); if (!play.st.putt && s === 'green' && d < 8) fans(d < 1 ? 'cheer' : 'clap', d < 3 ? .8 : .45, d < 3 ? .7 : 0); else if (play.st.putt && play.shot.from < 5) { if (!play.shot.sigh) sigh(); } else if (play.st.putt && d < .7) fans('clap', .3);
   }
   if (!play.P.holed && play.P.strokes >= play.hole.par + 7) { play.P.holed = true; play.P.scores[play.R.i] = play.P.last = play.P.strokes; toast(tr`Picked up at ${play.P.strokes}`, 1); }
-  if (play.st.mode === 'cup') { if (!play.st.putt || play.shot.from > 2.5 || play.P.strokes < play.hole.par) feel('yes', 1); } else if (play.st.mode === 'water' || play.hole.oob(b.x, b.z)) feel('oh', 1); else if (play.st.putt && play.shot.from < 3) feel('oh', .8);
+  if (play.st.mode === 'cup') { const n = play.P.strokes - play.hole.par, far = play.shot.from; if (!play.st.putt || far > 2.5 || n < 0) feel('yes', n < -1 || !play.st.putt || far > 12 ? 1 : n < 0 || far > 6 ? .75 : .45); } else if (play.st.mode === 'water' || play.hole.oob(b.x, b.z)) feel('oh', 1); else if (play.st.putt && play.shot.from < 3) feel('oh', .8);
   if (duel()) catchUp();
   if (!play.P.holed && play.R.players.length === 1) { save(); if (play.R.league) G.league.note(play.R, { i:play.R.i, n:play.P.strokes, ball:[play.P.ball.x, play.P.ball.z], air:null }); }
   if (play.R.net) { N.send({ t:'shot', i:play.R.i, d:G.reel.pack(play.shot) || '' }); G.online.tellMe(); }   // the shot first, so that a friend who watches sees it before the score

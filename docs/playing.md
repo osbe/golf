@@ -83,7 +83,7 @@ If you lose the connection in an online game, keep playing: your scores are sent
 - Iris Holm: holes the long putts
 - Otto Vinge: bends almost every shot and aims at every pin
 
-**The golfer** never swings quite the same way twice, and each computer player has a style of their own: Bruno turns far and wide, Vera swings short and holds the finish. A pure shot is held and admired, a bad slice or hook throws them off balance, and a good putt gets a fist pump.
+**The golfer** never swings quite the same way twice, and each computer player has a style of their own: Bruno turns far and wide, Vera swings short and holds the finish. A pure shot is held and admired, a bad slice or hook throws them off balance, and a good putt gets a fist pump: a short one for a good par, an uppercut for a birdie, and a fist held high for an eagle, a holed shot or a very long putt.
 
 **Scorecard.** Scores are marked as golfers do on paper: a circle for a birdie, two for an eagle, a filled one for a hole in one or an albatross, a square for a bogey and two for a double bogey or worse. The card also has the length from your tee and the stroke index of each hole.
 
