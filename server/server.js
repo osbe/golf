@@ -173,7 +173,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     put('players_online', 'gauge', 'Players connected to an online game, also while they wait', [wss.clients.size]); put('players_online_limit', 'gauge', 'The most that can be connected', [max.sockets]);
     put('playing', 'gauge', 'Players with a round on the screen', ...Object.entries(visits.active()).map(([k, v]) => [v, `{kind="${k}"}`]));
     put('games', 'gauge', 'Online games that are kept', [games.size]); put('tours', 'gauge', 'Monthly tours that are kept', [tours.all.size]); put('linked_players', 'gauge', 'Players with linked devices', [devices.all.size]);
-    put('visitors_total', 'counter', 'Visitors', [q.v || 0]); put('rounds_started_total', 'counter', 'Rounds begun', ...['solo', 'here', 'net', 'month'].map(k => [q.kind?.[k] || 0, `{kind="${k}"}`])); put('rounds_finished_total', 'counter', 'Rounds finished', [sum(q.end)]);
+    put('visitors_total', 'counter', 'Visitors', [q.v || 0]); put('new_total', 'counter', 'Visitors who had never been here', [q.n || 0]); { const u = visits.unique(); put('unique_week', 'gauge', 'Different visitors since Monday', [u.week]); put('unique_month', 'gauge', 'Different visitors since the first of the month', [u.month]); } put('rounds_started_total', 'counter', 'Rounds begun', ...['solo', 'here', 'net', 'month'].map(k => [q.kind?.[k] || 0, `{kind="${k}"}`])); put('rounds_finished_total', 'counter', 'Rounds finished', [sum(q.end)]);
     put('stopped_total', 'counter', 'Times a limit stopped someone', [q.no || 0]); put('errors_total', 'counter', 'Errors in the server', [q.bad || 0]); put('memory_bytes', 'gauge', 'Memory the server uses', [process.memoryUsage().rss]);
     return out.join('\n') + '\n';
   };

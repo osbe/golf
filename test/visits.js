@@ -6,12 +6,15 @@ const post = async (p, b, ip = '10.1.1.1', ua = 'Chrome') => { const r = await f
 (async () => {
   await up(); const key = fs.readFileSync(data + '/visits-key.txt', 'utf8').trim(), look = async () => (await post('visits', { key }, '10.9.9.9')).days; assert(key.length >= 32); assert.equal(fs.statSync(data + '/visits-key.txt').mode & 0o77, 0);
   // once a day for each browser, with where it came from
-  await post('visit', { t:'hi', phone:true, from:'www.facebook.com' }); await post('visit', { t:'hi', phone:true, from:'www.facebook.com' }); await post('visit', { t:'hi', from:'' }, '10.1.1.1', 'Firefox'); await post('visit', { t:'hi', from:'<b>x</b>' }, '10.1.1.2');
+  { const m = { t:'hi', phone:true, from:'www.facebook.com', fresh:{ week:true, month:true, ever:true } }; await post('visit', m); await post('visit', m); } await post('visit', { t:'hi', from:'', fresh:{ week:true, month:'yes' } }, '10.1.1.1', 'Firefox'); await post('visit', { t:'hi', from:'<b>x</b>' }, '10.1.1.2');
   await post('visit', { t:'start', course:4, kind:'solo' }); await post('visit', { t:'end', course:4 }); await post('visit', { t:'start', course:4, kind:'evil' }, '10.1.1.3');
-  let d = (await look())['2026-12-26']; assert.deepEqual(d, { v:4, p:1, from:{ 'facebook.com':1 }, start:{ 4:2 }, end:{ 4:1 }, kind:{ solo:1 }, no:0, bad:0 });
+  let d = (await look())['2026-12-26']; assert.deepEqual(d, { v:4, p:1, w:2, m:1, n:1, from:{ 'facebook.com':1 }, start:{ 4:2 }, end:{ 4:1 }, kind:{ solo:1 }, no:0, bad:0 });
   for (const b of [null, {}, { t:'x' }, { t:'start' }, { t:'start', course:'__proto__' }, { t:'end', course:100 }]) assert.equal((await post('visit', b)).status, 400); assert.deepEqual((await look())['2026-12-26'], d, 'nonsense changes nothing');
+  // different players this week and month, and today's by number, without anything that tells who
+  { const o = await post('visits', { key }, '10.9.9.9'); assert.deepEqual(o.unique, { week:2, month:1 }); assert.deepEqual(o.players[0], { no:1, phone:true, start:1, end:1, on:false }); assert.equal(o.players.length, 4); assert(!/10\.|Chrome|Firefox/.test(JSON.stringify(o.players))); assert(/golf_unique_week 2\n/.test(s.metrics()) && /golf_unique_month 1\n/.test(s.metrics()) && /golf_new_total 1\n/.test(s.metrics())); }
   // a new day, by the clock in Sweden, and a year at most
   t = Date.parse('2026-12-26T23:30Z'); await post('visit', { t:'hi' }); assert.equal((await look())['2026-12-27'].v, 1);
+  { const o = await post('visits', { key }, '10.9.9.9'); assert.equal(o.players.length, 1, 'the list begins again each day'); assert.deepEqual(o.unique, { week:2, month:1 }); const was = t; t = Date.parse('2026-12-28T12:00Z'); assert.deepEqual((await post('visits', { key }, '10.9.9.9')).unique, { week:0, month:1 }, 'a new week on Monday'); t = was; }
   // nobody else gets in, and guessing is stopped. What limits stop is counted
   for (const k of [undefined, '', 'x', key.slice(1), key.slice(1) + 'x', [key]]) assert.equal((await post('visits', { key:k }, '10.2.2.2')).status, 403); for (let i = 0; i < 60; i++) await post('visits', { key:'x' }, '10.2.2.2'); assert.equal((await post('visits', { key }, '10.2.2.2')).status, 429); assert((await look())['2026-12-27'].no > 0);
   for (let i = 0; i < 301; i++) await post('visit', { t:'hi' }, '10.3.3.3', 'bot' + i); assert.equal((await post('visit', { t:'hi' }, '10.3.3.3')).status, 429, 'one address cannot fill the numbers');
