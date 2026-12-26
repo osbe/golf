@@ -1,4 +1,4 @@
-// Makes the sounds of voices, ball and ground, as plain numbers, so that it also runs without a browser. js/audio.js plays them. Strokes and applause are recordings, in js/clips.js.
+// Makes the sounds of voices, ball and ground, as plain numbers, so that it also runs without a browser. js/audio.js plays them. Strokes, applause and the ball in the cup are recordings, in js/clips.js.
 // G.sound.make(name, rate) works in small steps and returns [left, right], or [middle] for sounds that come from one place.
 G.sound = {};
 {
@@ -55,8 +55,6 @@ const LIST = {
   *trunk() { const [b] = blank(.4), k = rnd(.9, 1.1); air(b, 0, { f:1800, q:.6, len:.002, amp:.8 }); ring(b, 0, [[285 * k, .032, .8], [610 * k, .022, .7], [1090 * k, .013, .45], [1720 * k, .008, .25]]); thump(b, 0, 150, 80, .02, .4); air(b, .06, { f:4000, q:.5, up:.05, len:.05, amp:.05, grain:.3 }); return [b]; },
   *leaves() { const [b] = blank(.75); for (let i = 0; i < 26; i++) { const t = Math.random() ** 1.3 * .5; air(b, t, { f:rnd(2600, 6800), q:rnd(.8, 2), up:rnd(.001, .006), len:rnd(.003, .016), amp:rnd(.2, .8) * (1 - t) }); } ring(b, .03, [[720, .008, .3], [1350, .006, .2]]); return [b]; },
   *pin() { const [b] = blank(.7), k = rnd(.97, 1.03), m = [[930 * k, .05, .5], [2140 * k, .07, .5], [3890 * k, .05, .3], [6050 * k, .03, .14]]; air(b, 0, { f:3000, q:.7, len:.0012, amp:.7 }); ring(b, 0, m); let t = 0, a = .22; for (let i = 0; i < 5; i++) { t += rnd(.035, .06); ring(b, t, m.slice(0, 3), a *= .62); } return [b]; },
-  // into the cup: the rim, the bottom, then a few quick rattles as it settles
-  *cup() { const [b] = blank(.8), k = rnd(.95, 1.05), hit = (t, a) => { const q = k * rnd(.97, 1.03); air(b, t, { f:1900, q:.9, len:.0012, amp:.5 * a }); ring(b, t, [[415 * q, .028, .75], [890 * q, .02, .6], [1540 * q, .012, .32], [2450 * q, .007, .15]], a); }; hit(0, .45); let t = .085, gap = .092, a = 1; for (let i = 0; i < 6; i++) { hit(t, a); t += gap; gap *= rnd(.62, .74); a *= rnd(.5, .64); } return [b]; },
   // into the water: the slap, the hole that closes with a deep gulp, bubbles, and drops that fall back
   *splash() { const [b] = blank(1.7); air(b, 0, { f:1700, to:700, q:.4, up:.003, len:.05, amp:.9 }); thump(b, .01, 150, 70, .05, .5); air(b, .03, { f:3300, to:1500, q:.4, up:.05, len:.16, amp:.42 });
     const drop = (t, f, len, a) => { const s = t * sr | 0, n = Math.min(b.length - s, len * 6 * sr | 0); let p = 0; for (let i = 0; i < n; i++) { const u = i / sr; p += TAU * f * (1 + .9 * u / (len * 3)) / sr; b[s + i] += a * Math.sin(p) * Math.exp(-u / len) * Math.min(1, u / .002); } };
