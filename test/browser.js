@@ -103,6 +103,19 @@ const pages = async (browser, port) => {     // every page of the menu opens
   const q = await c.newPage(); q.on('pageerror', e => errors.push('visits: ' + e.message)); q.setDefaultTimeout(20000); await q.goto(`http://localhost:${port}/visits#` + fs.readFileSync(path.join(data, 'visits-key.txt'), 'utf8').trim()); await q.waitForSelector('#all:not([hidden])'); must(/Möre1/.test(await q.textContent('#course')) && +await q.textContent('#tiles b') > 0, 'the round and the visitor are counted, and the owner can see it'); must(/golf_playing\{kind="\w+"\} [1-9]/.test(metrics()), 'whoever has a round on the screen counts as playing'); await c.close();
 };
 
+const crowd = async (browser, port) => {     // the crowd at a missed putt: when the ball goes past the hole, or when it stops short of it
+  const { c, p } = await visit(browser, port, 'crowd', { viewport:{ width:390, height:300 } }); await p.click('#bTeach'); await until(p, 'aim');
+  const seen = await p.evaluate(() => {
+    const D = G.debug, pin = D.get().hole.pin, far = () => Math.hypot(D.get().st.x - pin.x, D.get().st.z - pin.z), on = f => { for (let i = 0; i < 3000 && !f(D.get()); i++) D.tick(1 / 60, 1); }; let oh = [];
+    G.debug.manual = true; window.holdFor = 99; G.play.R.lesson = null; G.scene.render = () => {}; G.crowd.on = true; G.crowd.react = k => { oh.push({ k, t:D.get().st.t }); };
+    return [[3, 0, .5], [3, .12, 1.25], [4.5, .05, 1.1], [5.5, .03, 1.1]].map(([from, off, hold]) => {
+      D.put(pin.x, pin.z + from); G.play.dir = off; oh = []; on(g => g.phase === 'aim'); D.press(); on(g => g.phase === 'back' && g.t >= hold); D.release(); let near = 99, at = 0; on(g => { if (g.phase === 'flight' && far() < near) { near = far(); at = g.st.t; } return g.phase === 'rest'; });
+      return { near, at, end:D.get().st.t, left:far(), oh }; });
+  });
+  const [short, ...past] = seen, one = s => s.oh.length === 1 && s.oh[0].k === 'oh'; must(one(short) && short.oh[0].t >= short.end - .05, 'a putt that stops short: the crowd sighs when it stops');
+  must(past.every(s => s.left > s.near + .3 && s.oh[0]?.k === 'oh' && s.oh[0].t - s.at < .2 && s.end - s.oh[0].t > 1 && s.oh.filter(o => o.k === 'oh').length === 1), 'a putt that goes past: they sigh once, as it passes ' + JSON.stringify(past.map(s => [s.at, s.oh.map(o => o.t), s.end]))); await c.close();
+};
+
 const swedish = async (browser, port) => {   // on a Swedish device: every text has its Swedish and fits on a phone, and the language can be changed
   const { c, p, pic } = await visit(browser, port, 'swedish', { locale:'sv-SE', reducedMotion:'reduce', viewport:{ width:390, height:760 }, hasTouch:true, isMobile:true }), at = n => p.waitForSelector(`[data-page="${n}"]:not([hidden])`), home = async () => { while (await p.isVisible('#back')) await p.click('#back'); await at('home'); };
   const look = async k => { await pic(k); const out = await p.evaluate(() => [...document.querySelectorAll('body *')].filter(e => e.offsetParent && !e.closest('.scroll,.sr,svg') && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && getComputedStyle(e).visibility !== 'hidden' && (e.getBoundingClientRect().right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')).map(e => e.id + ' ' + e.textContent.trim().slice(0, 60))); if (out.length) throw new Error(`Not so: the texts fit (${k}): ${out.join(' | ')}`); };
@@ -120,7 +133,7 @@ const swedish = async (browser, port) => {   // on a Swedish device: every text 
 (async () => {
   const s = create({ data }); metrics = s.metrics; await new Promise(f => s.server.listen(0, '127.0.0.1', f)); const port = s.server.address().port; let bad = 0;
   const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath:process.env.CHROME } : { channel:'chrome' }), args:process.env.GPU ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  try { for (const some of [[computer, phone, offline], [courses, online, pages], [lessons, swedish]]) for (const r of await Promise.allSettled(some.filter(f => !ONLY || ONLY.split(',').includes(f.name)).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
+  try { for (const some of [[computer, phone, offline], [courses, online, pages], [lessons, swedish, crowd]]) for (const r of await Promise.allSettled(some.filter(f => !ONLY || ONLY.split(',').includes(f.name)).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
   for (const e of errors) { bad++; console.log('ERROR IN THE PAGE', e); }
   console.log(bad ? `browser: ${bad} wrong` : 'browser ok'); process.exit(bad ? 1 : 0);
 })();
