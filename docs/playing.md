@@ -13,7 +13,7 @@ What a miss costs also depends on the shot. The same small miss bends more with 
 
 **Shape the shot** with the Shape button, or A and D for a draw (bends left) or a fade (bends right), and W and S for a higher or lower ball. A bent shot starts beside your line and comes back to it, so aim where you want it to land: a driver swings about 8 metres wide on the way. Low shots fly under branches and wind and roll more, high shots stop faster. All of them are harder to time. Every shot starts out straight, and chips, splashes and putts can't be shaped.
 
-**Tap-ins.** A ball that stops within 30 cm of the hole is tapped in for you, and counts as one stroke. In a group, whoever has a tap-in finishes at once. The computer's players tap in too. The golfer does it standing up, with one hand.
+**Tap-ins.** A ball that stops within 30 cm of the hole is tapped in for you, and counts as one stroke. In a group, whoever has a tap-in finishes at once. The computer's players tap in too. The golfer does it in passing, with the weight on the front foot.
 
 **Distances.** Enlarge the map and tap any spot on it to see how far it is from your ball.
 
