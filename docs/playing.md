@@ -99,7 +99,7 @@ Rounds are saved in your browser. When the game runs as a Claude artifact, they 
 
 **As an app.** On a phone or computer you can install the game and open it from its own icon, without the browser around it. In Chrome and Edge, press Install as an app under Settings. On an iPhone, press Share in Safari and then Add to Home Screen. There the app keeps its own rounds, apart from those in Safari, and invitation links open in Safari, so type the code instead. 
 
-**Visits.** The server counts how many visit and how many rounds are played, day by day. It never saves an address or anything else that tells who you are, and play without a connection isn't counted.
+**Visits.** The server counts how many visit and how many rounds are played, day by day. Your browser notes the day you last came, and tells the server only if it is your first visit this week, this month or ever. The server never saves an address or anything else that tells who you are, and play without a connection isn't counted.
 
 **Without a connection.** After the first start the game is saved on the device, and Settings says so. Then it also starts without a connection, for everything but online games. This needs HTTPS, or localhost.
 
