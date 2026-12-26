@@ -105,15 +105,18 @@ const pages = async (browser, port) => {     // every page of the menu opens
 
 const crowd = async (browser, port) => {     // the crowd at a missed putt: when the ball goes past the hole, or when it stops short of it
   const { c, p } = await visit(browser, port, 'crowd', { viewport:{ width:390, height:300 } }); await p.click('#bTeach'); await until(p, 'aim');
-  const seen = await p.evaluate(() => {
+  const { out:seen, lips } = await p.evaluate(() => {
     const D = G.debug, pin = D.get().hole.pin, far = () => Math.hypot(D.get().st.x - pin.x, D.get().st.z - pin.z), on = f => { for (let i = 0; i < 3000 && !f(D.get()); i++) D.tick(1 / 60, 1); }; let oh = [];
     G.debug.manual = true; window.holdFor = 99; G.play.R.lesson = null; const draw = G.scene.render; G.scene.render = () => {}; G.crowd.on = true; G.crowd.react = k => { oh.push({ k, t:D.get().st.t }); };
     const out = [[3, 0, .5], [3, .12, 1.25], [4.5, .05, 1.1], [5.5, .03, 1.1]].map(([from, off, hold]) => {
       D.put(pin.x, pin.z + from); G.play.dir = off; oh = []; on(g => g.phase === 'aim'); D.press(); on(g => g.phase === 'back' && g.t >= hold); D.release(); let near = 99, at = 0; on(g => { if (g.phase === 'flight' && far() < near) { near = far(); at = g.st.t; } return g.phase === 'rest'; });
-      return { near, at, end:D.get().st.t, left:far(), oh }; }); G.scene.render = draw; return out;
+      return { near, at, end:D.get().st.t, left:far(), oh }; }); 
+    const lip = (from, hold, club) => { D.put(pin.x, pin.z + from); G.play.dir = 0; oh = []; on(g => g.phase === 'aim'); if (club) { G.play.club = club; G.golfer.setClub(club); } D.press(); on(g => g.phase === 'back' && g.t >= hold); D.release(); on(g => g.phase === 'flight'); D.tick(1 / 60, 10); D.get().st.ev.push({ type:'lip', v:0, x:0, y:0, z:0 }); D.tick(1 / 60, 1); const r = [D.get().phase, ...oh.map(o => o.k)].join(); on(g => g.phase === 'rest'); return r + ',' + oh.filter(o => o.k === 'oh').length; };   // a real one depends on chance, so it is said to have happened
+    const lips = [lip(3, .8), lip(7, .3, G.CLUBS.find(c => c.chip))]; G.scene.render = draw; return { out, lips };
   });
   const [short, ...past] = seen, one = s => s.oh.length === 1 && s.oh[0].k === 'oh'; must(one(short) && short.oh[0].t >= short.end - .05, 'a putt that stops short: the crowd sighs when it stops');
   must(past.every(s => s.left > s.near + .3 && s.oh[0]?.k === 'oh' && s.oh[0].t - s.at < .2 && s.end - s.oh[0].t > 1 && s.oh.filter(o => o.k === 'oh').length === 1), 'a putt that goes past: they sigh once, as it passes ' + JSON.stringify(past.map(s => [s.at, s.oh.map(o => o.t), s.end])));
+  must(lips.every(l => l === 'flight,oh,1'), 'a putt or a chip that lips out: they sigh at once ' + lips.join(' | '));
   await p.waitForFunction(() => { const S = G.scene; S.path = [0, 2, 4, 6, 8].map(t => ({ x:t, y:1, z:0, t })); S.pathT = 8; G.debug.draw(); const c = S.trail.geometry.attributes.color, a = S.path.map((_, i) => c.getW(i * 2)); return a.length === 4 && a[0] < .01 && a[3] === 1 && a.every((v, i) => !i || v > a[i - 1]); }); must(true, 'the tracer fades from its oldest end, and what is too old is gone'); await c.close();
 };
 
