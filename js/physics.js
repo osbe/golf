@@ -245,7 +245,7 @@ const worth = (hole, p, D = dist(p, hole.pin)) => { // rough count of strokes st
   return 2.25 + D / 175 + ({ fairway:0, tee:0, fringe:-.1, semi:.05, rough:.25, deep:.5, woods:.7, path:.1, bunker:.4 }[s] || 0);
 };
 // A ball this close to the hole, in metres, is tapped in without the player: a stroke that is known to drop, chance (seed) and all. easy: as on the Novice level. sure: no chance in the stroke itself.
-G.TAP = .6;
+G.TAP = .3;
 G.tapin = (hole, ball, easy, sure) => {
   const d = dist(ball, hole.pin); if (d > G.TAP || hole.surf(ball.x, ball.z) !== 'green') return null; const club = G.CLUBS.find(c => c.putter), a = G.heading(ball, hole.pin);
   for (const over of [.35, .5, .7, .9, .2, 1.2, 1.6]) for (const i of [0, 1, -1, 2, -2, 3, -3, 5, -5, 7, -7]) { const o = { club, dir:a + i * .04, power:(d + over) / club.range, err:0, seed:7 }, r = G.rng(o.seed); if (G.sim(G.launch({ ...ball, ...o, surf:'green', hole, rnd:sure ? () => .5 : r }), hole, null, r, easy, 1 / 240).mode === 'cup') return o; }
