@@ -557,7 +557,6 @@ G.SV = {
   "Learn to play": "Lär dig spela",
   "Play": "Spela",
   "Play again": "Spela igen",
-  "Statistics": "Statistik",
   "Settings": "Inställningar",
   "Just you and the course": "Bara du och banan",
   "Against the computer": "Mot datorn",
