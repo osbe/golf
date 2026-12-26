@@ -50,8 +50,10 @@ spec:
             - { name: BASE, value: {{ .Values.path | quote }} }
             - { name: ORIGIN, value: {{ printf "https://%s" .Values.host | quote }} }
             - { name: PROXY, value: "1" }
+            - { name: METRICS, value: "9100" }
           ports:
             - { name: http, containerPort: 8000 }
+            - { name: metrics, containerPort: 9100 }   # not in the ingress, so only the cluster reaches it
           readinessProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 5
@@ -82,6 +84,7 @@ spec:
   selector: {{- include "golf.labels" . | nindent 4 }}
   ports:
     - { name: http, port: 80, targetPort: http }
+    - { name: metrics, port: 9100, targetPort: metrics }
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress

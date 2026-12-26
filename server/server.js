@@ -2,6 +2,7 @@
 // It never works out a shot. Every browser plays its own round and tells the rest how it stands.
 // PORT: where to listen. BASE: the path the game lives under, such as /golf. DATA: the folder for saved games.
 // ORIGIN: the public address, such as https://example.org. When it is set, plain HTTP is sent on to it and files may be cached.
+// METRICS: a second port with numbers for Grafana. Keep it away from the internet: it has no lock.
 // PROXY=1: behind a reverse proxy, so take the visitor's address from X-Forwarded-For.
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), { WebSocketServer } = require('ws'), monthly = require('./tours.js'), linked = require('./devices.js'), clubhouse = require('./club.js'), counter = require('./visits.js');
 const HOUR = 3600e3, DAY = 24 * HOUR;
@@ -157,13 +158,24 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
   });
 
   const timers = [setInterval(() => { write(); tours.write(); devices.write(); club.write(); visits.write(); }, 3000), setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(ws.due = crypto.randomBytes(8).toString('hex')); } }, 25000), setInterval(() => { for (const g of games.values()) if (old(g) && !g.players.some(p => sockets.has(p))) drop(g); for (const [k, c] of counts) if (c.end < Date.now()) counts.delete(k); tours.sweep(); devices.sweep(); }, 60000)];
+  // ---- Numbers for Grafana ---- in the text format of Prometheus. Those ending in _total begin again at midnight, which increase() understands
+  const metrics = () => {
+    const { days, today } = visits.look(), q = days[today] || {}, out = [], sum = o => Object.values(o || {}).reduce((a, v) => a + v, 0);
+    const put = (name, type, help, ...rows) => { out.push(`# HELP golf_${name} ${help}`, `# TYPE golf_${name} ${type}`, ...rows.map(([v, l = '']) => `golf_${name}${l} ${v}`)); };
+    put('players_online', 'gauge', 'Players connected to an online game', [wss.clients.size]); put('players_online_limit', 'gauge', 'The most that can be connected', [max.sockets]);
+    put('games', 'gauge', 'Online games that are kept', [games.size]); put('tours', 'gauge', 'Monthly tours that are kept', [tours.all.size]); put('linked_players', 'gauge', 'Players with linked devices', [devices.all.size]);
+    put('visitors_total', 'counter', 'Visitors', [q.v || 0]); put('rounds_started_total', 'counter', 'Rounds begun', ...['solo', 'here', 'net', 'month'].map(k => [q.kind?.[k] || 0, `{kind="${k}"}`])); put('rounds_finished_total', 'counter', 'Rounds finished', [sum(q.end)]);
+    put('stopped_total', 'counter', 'Times a limit stopped someone', [q.no || 0]); put('errors_total', 'counter', 'Errors in the server', [q.bad || 0]); put('memory_bytes', 'gauge', 'Memory the server uses', [process.memoryUsage().rss]);
+    return out.join('\n') + '\n';
+  };
   const stop = () => new Promise(done => { timers.forEach(clearInterval); write(); tours.write(); devices.write(true); club.write(true); visits.write(true); for (const ws of wss.clients) ws.terminate(); server.close(done); server.closeAllConnections(); });
-  return { server, games, tours, devices, club, visits, stop };
+  return { server, games, tours, devices, club, visits, metrics, stop };
 };
 module.exports = { create, network };
 
 if (require.main === module) {
   const e = process.env, port = +e.PORT || 8000, s = create({ data:e.DATA || undefined, base:(e.BASE || '').replace(/\/+$/, ''), origin:(e.ORIGIN || '').replace(/\/+$/, ''), proxy:e.PROXY === '1' });
   s.server.listen(port, () => console.log(`Blekinge Golf on http://localhost:${port}${(e.BASE || '').replace(/\/+$/, '')}/`));
+  if (+e.METRICS) http.createServer((req, res) => { const ok = req.url === '/metrics'; res.writeHead(ok ? 200 : 404, { 'content-type':'text/plain; version=0.0.4; charset=utf-8' }); res.end(ok ? s.metrics() : ''); }).listen(+e.METRICS);
   for (const n of ['SIGTERM', 'SIGINT']) process.on(n, () => s.stop().then(() => process.exit(0)));
 }
