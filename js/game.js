@@ -58,6 +58,8 @@ const turn = () => {
   play.P.plan = null; mind = play.P.cpu ? G.ponder(play.hole, play.P.ball, play.wind, Math.random, SKILL[play.R.level], G.RIVALS[play.P.rival || 0]) : null;
 };
 const fans = (kind, v, else_) => { if (!G.crowd.on) { if (else_) G.audio.play('clap', else_); return; } play.shot.fans = [kind, v, play.st.x, play.st.z]; G.crowd.react(kind, v, play.st.x, play.st.z); };   // the gallery at a tournament, or a few hands clapping
+const missed = () => { const s = play.shot, d = dist(play.st, play.hole.pin); if (!play.st.putt || s.sigh) return; s.near = Math.min(s.near ?? d, d); if (s.near < (s.from < 5 ? .5 : .25) && d > s.near + .02) { s.sigh = true; sigh(); } };   // a putt has just gone close past the hole: they see it then, not when the ball stops
+const sigh = () => fans('oh', .6 + .3 * (play.shot.from < 2.5));
 const teeClap = () => { if (play.phase === 'flight' && play.st.off && play.st.t > .6) { G.crowd.react('clap', play.st.off, play.P.ball.x, play.P.ball.z); play.st.off = 0; } };
 const result = () => {
   wrapShot();
@@ -70,7 +72,7 @@ const result = () => {
   else if (play.hole.oob(b.x, b.z)) { play.P.strokes++; play.P.ball = { ...was }; toast(tr('Out of bounds. Play again with a penalty stroke'), 1, 2800); }
   else {
     play.P.ball = b; const s = play.hole.surf(b.x, b.z), d = dist(b, play.hole.pin);
-    toast(play.st.putt ? tr`${near(d)} left` : tr`${D(dist(was, b))}, ${tr(G.SURF[s].label).toLowerCase()}. ${near(d)} to the pin`); if (!play.st.putt && s === 'green' && d < 8) fans(d < 1 ? 'cheer' : 'clap', d < 3 ? .8 : .45, d < 3 ? .7 : 0); else if (play.st.putt && play.shot.from < 5) fans('oh', .6 + .3 * (play.shot.from < 2.5)); else if (play.st.putt && d < .7) fans('clap', .3);
+    toast(play.st.putt ? tr`${near(d)} left` : tr`${D(dist(was, b))}, ${tr(G.SURF[s].label).toLowerCase()}. ${near(d)} to the pin`); if (!play.st.putt && s === 'green' && d < 8) fans(d < 1 ? 'cheer' : 'clap', d < 3 ? .8 : .45, d < 3 ? .7 : 0); else if (play.st.putt && play.shot.from < 5) { if (!play.shot.sigh) sigh(); } else if (play.st.putt && d < .7) fans('clap', .3);
   }
   if (!play.P.holed && play.P.strokes >= play.hole.par + 7) { play.P.holed = true; play.P.scores[play.R.i] = play.P.last = play.P.strokes; toast(tr`Picked up at ${play.P.strokes}`, 1); }
   if (play.st.mode === 'cup') { if (!play.st.putt || play.shot.from > 2.5 || play.P.strokes < play.hole.par) feel('yes', 1); } else if (play.st.mode === 'water' || play.hole.oob(b.x, b.z)) feel('oh', 1); else if (play.st.putt && play.shot.from < 3) feel('oh', .8);
@@ -214,7 +216,7 @@ const update = dt => {
     thru += dt; Go.move('thru', motion(thru)); body.classList.toggle('struck', play.phase === 'flight' && thru < 1.2 && !play.P.cpu && !!play.R.level && !play.club.putter);   // long enough to see where the snap was
     if (play.phase === 'flight') {
       play.acc += dt * (play.held && play.t > .8 ? 4 : 1); const h = 1 / 240;
-      while (play.acc > h && (play.st.mode === 'air' || play.st.mode === 'roll')) { G.step(play.st, h, play.hole, play.wind, die, play.R.level === 0); play.acc -= h; if (++play.shot.n % 4 === 0) play.shot.f.push(play.st.x, play.st.y, play.st.z); if (play.st.t * 240 % (play.st.putt ? 12 : 4) < 1 && S.path.length < 690) S.path.push({ x:play.st.x, y:play.st.y, z:play.st.z }); }
+      while (play.acc > h && (play.st.mode === 'air' || play.st.mode === 'roll')) { G.step(play.st, h, play.hole, play.wind, die, play.R.level === 0); play.acc -= h; if (++play.shot.n % 4 === 0) { play.shot.f.push(play.st.x, play.st.y, play.st.z); missed(); } if (play.st.t * 240 % (play.st.putt ? 12 : 4) < 1 && S.path.length < 690) S.path.push({ x:play.st.x, y:play.st.y, z:play.st.z }); }
       S.setBall(play.st.x, play.st.y, play.st.z); $('pinD').textContent = near(Math.hypot(play.st.x - play.hole.pin.x, play.st.z - play.hole.pin.z)); events(); if ((mapN = (mapN + 1) % 6) === 0) drawMap();
       if (play.st.mode !== 'air' && play.st.mode !== 'roll') result();
     } else { const t0 = performance.now(); while (S.plant && !S.plant.step() && performance.now() - t0 < 3); if (play.shot?.auto && play.t > 1.7) replay(); else if (play.t > (play.R.lesson ? 5 : 2.4)) next(); }
