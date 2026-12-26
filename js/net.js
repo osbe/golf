@@ -16,12 +16,12 @@ N.newer = async () => {              // the number of another version on the ser
   if (!N.on || !mine) return 0; try { const r = await fetch('api/hello', { cache:'no-store', signal:AbortSignal.timeout(3000) }), b = r.ok && await r.json(); return b && b.golf === 1 && Number.isInteger(b.v) && b.v > 0 && b.v !== mine ? b.v : 0; } catch { return 0; }
 };
 // How many play, see server/visits.js. No name and no score, and nothing at all without a connection
-// fresh: the browser itself notes the day it last came, and says only if this is its first visit this week, this month or ever. So the server can count different players without knowing one from another
+// fresh: the browser itself notes the day it last came, and says only if this is its first visit today, and then if it is also the first this week, this month or ever. So the server can count different players without knowing one from another
 const SEEN = 'golf-seen', COUNTED = 'golf-counted', dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Stockholm', year:'numeric', month:'2-digit', day:'2-digit' }), monday = d => { const t = new Date(d + 'T12:00Z'); t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7); return t.toISOString().slice(0, 10); };
 N.fresh = (was, day, played) => ({ week:!was || monday(was) !== monday(day), month:!was || was.slice(0, 7) !== day.slice(0, 7), ever:!was && !played });
 const say = async o => {
   if (!N.on) return; let was, day, noted = false;
-  try { if (o.t !== 'on') { was = localStorage.getItem(SEEN); if (!/^\d{4}-\d\d-\d\d$/.test(was)) was = null; day = dayFmt.format(new Date()); if (was !== day) { const fresh = N.fresh(was, day, !!localStorage.getItem(COUNTED)); localStorage.setItem(SEEN, day); noted = true; o = { ...o, fresh }; } } } catch {}
+  try { if (o.t !== 'on') { was = localStorage.getItem(SEEN); if (!/^\d{4}-\d\d-\d\d$/.test(was)) was = null; day = dayFmt.format(new Date()); if (was !== day) { const fresh = N.fresh(was, day, !!localStorage.getItem(COUNTED)); localStorage.setItem(SEEN, day); noted = true; o = { ...o, fresh }; } } } catch { o = { ...o, fresh:{} }; }   // nothing can be noted here: the server sorts out who came today
   try { await post('api/visit', { phone:matchMedia('(pointer:coarse)').matches, ...o }); } catch { try { if (noted) was ? localStorage.setItem(SEEN, was) : localStorage.removeItem(SEEN); } catch {} }   // not heard: say it again next time
 };   // whatever goes wrong here, the game goes on
 const sort = R => ({ course:R.course || 0, kind:R.net ? 'net' : R.league ? 'month' : R.players.filter(p => !p.cpu && !p.extra).length > 1 ? 'here' : 'solo' });
