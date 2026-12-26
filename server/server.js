@@ -176,6 +176,6 @@ module.exports = { create, network };
 if (require.main === module) {
   const e = process.env, port = +e.PORT || 8000, s = create({ data:e.DATA || undefined, base:(e.BASE || '').replace(/\/+$/, ''), origin:(e.ORIGIN || '').replace(/\/+$/, ''), proxy:e.PROXY === '1' });
   s.server.listen(port, () => console.log(`Blekinge Golf on http://localhost:${port}${(e.BASE || '').replace(/\/+$/, '')}/`));
-  if (+e.METRICS) http.createServer((req, res) => { const ok = req.url === '/metrics'; res.writeHead(ok ? 200 : 404, { 'content-type':'text/plain; version=0.0.4; charset=utf-8' }); res.end(ok ? s.metrics() : 'Not found\n'); }).listen(+e.METRICS);
+  if (+e.METRICS) http.createServer((req, res) => { const ok = req.url === '/metrics'; res.writeHead(ok ? 200 : 404, { 'content-type':'text/plain; version=0.0.4; charset=utf-8' }); res.end(ok ? s.metrics() : ''); }).listen(+e.METRICS);
   for (const n of ['SIGTERM', 'SIGINT']) process.on(n, () => s.stop().then(() => process.exit(0)));
 }
