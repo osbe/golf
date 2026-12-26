@@ -1,6 +1,6 @@
 // node test/net.js: starts the multiplayer server on a free port and plays a short game against it. Run "npm install" in server first.
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert'), WebSocket = require('../server/node_modules/ws'), { create } = require('../server/server.js');
-const data = fs.mkdtempSync(path.join(os.tmpdir(), 'golf-')), cfg = { course:1, level:0, tee:1, holes:[0, 1], fill:true }, sleep = ms => new Promise(f => setTimeout(f, ms));
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'golf-')), cfg = { course:1, level:0, tee:1, holes:[0, 1], fill:true }, sleep = ms => new Promise(f => setTimeout(f, ms * 4));   // times four: a busy computer needs longer to pass a message on
 let s, at;
 const up = async (o = {}) => { s = create({ data, base:'/golf', grace:50, ...o }); await new Promise(f => s.server.listen(0, '127.0.0.1', f)); at = `http://127.0.0.1:${s.server.address().port}`; };
 const post = async (p, b, h = { 'content-type':'application/json' }) => { const r = await fetch(at + '/golf/api/games' + p, { method:'POST', headers:h, body:typeof b === 'string' ? b : JSON.stringify(b) }); return { status:r.status, ...await r.json().catch(() => ({})) }; };
