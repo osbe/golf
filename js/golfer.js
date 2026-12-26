@@ -204,7 +204,7 @@ const STYLE = [{}, { turn:.95, arms:.93, fin:-.12, wag:.7, pace:1.3 }, { turn:1.
   { hold:.5 }, { turn:1.07, arms:1.05, hips:1.2, sway:1.5, wide:1.16, dip:.012, fin:.16, arch:.1, wag:1.7, pace:1.45, bob:1, let:1 }, { turn:.88, arms:.85, hips:.8, sway:.5, wide:.9, fin:-.2, hold:1, wag:.35, pace:.7, waits:1.5 },
   { hips:1.1, wide:1.04, dip:.02, wag:1.1, pace:.75, waits:1.4, fin:.05, let:.5 }, { turn:.97, arms:.97, wide:.94, dip:-.012, wag:.25, waits:.5, hold:.7 }, { turn:1.05, arms:1.03, hips:1.3, sway:1.3, fin:.2, arch:.13, wag:1.5, pace:1.1, waits:1.6, bob:.6, hold:.6, let:.8 }];
 let nth = 0;
-Go.look = null;                       // tap: a tap-in, upright and with one hand
+Go.look = null;                       // tap: a tap-in, made in passing: the weight on the front foot, and only the toe of the other one down
 Go.fresh = n => {                   // before every shot: the player's own style, and a little that is never the same twice
   const z = a => (Math.random() + Math.random() - 1) * a, o = { turn:1, arms:1, hips:1, sway:1, wide:1, dip:0, fin:0, arch:0, hold:0, wag:1, pace:1, waits:1, bob:0, let:0, ...STYLE[n % STYLE.length], id:++nth, re:[] };
   o.turn *= 1 + z(.035); o.arms *= 1 + z(.035); o.hips *= 1 + z(.08); o.wag *= 1 + z(.4); o.pace *= 1 + z(.2); o.waits *= 1 + z(.4); o.fin += z(.1); o.arch += z(.03); o.hold += z(.3); Go.look = o; Go.off = null;
@@ -216,7 +216,7 @@ Go.setClub = c => {
   Go.c = c; Go.len = c.len; Go.heads.forEach((h, i) => { h.visible = i === (c.putter ? 2 : c.wood ? 0 : 1); h.position.y = c.len; h.rotation.set(0, 0, 0); }); Go.shaft.scale.y = c.len;
   // stand so the club head rests behind the ball
   // and the arms hang: hip hinge, knees soft, hands under the shoulders. Longer clubs: taller, wider, ball further forward.
-  const k = G.clamp((c.len - .84) / .21), putt = c.putter, tap = Go.look.tap, at = Go.at = tap ? { tilt:.5, hy:.795, pel:.93, wide:.1, fwd:.05, lean:.1 } : putt ? { tilt:.74, hy:.755, pel:.905, wide:.15, fwd:.03, lean:.02 } : c.splash ? { tilt:.72, hy:.685, pel:.87, wide:.19, fwd:.045, lean:.03 } : c.chip ? { tilt:.72, hy:.70, pel:.885, wide:.085, fwd:-.035, lean:-.03 } : { tilt:G.lerp(.70, .60, k), hy:G.lerp(.69, .745, k), pel:G.lerp(.89, .9, k), wide:G.lerp(.14, .225, k), fwd:G.lerp(.0, .11, k), lean:G.lerp(.03, .11, k) };
+  const k = G.clamp((c.len - .84) / .21), putt = c.putter, tap = Go.look.tap, at = Go.at = tap ? { tilt:.62, hy:.775, pel:.925, wide:.1, fwd:.02, lean:.02 } : putt ? { tilt:.74, hy:.755, pel:.905, wide:.15, fwd:.03, lean:.02 } : c.splash ? { tilt:.72, hy:.685, pel:.87, wide:.19, fwd:.045, lean:.03 } : c.chip ? { tilt:.72, hy:.70, pel:.885, wide:.085, fwd:-.035, lean:-.03 } : { tilt:G.lerp(.70, .60, k), hy:G.lerp(.69, .745, k), pel:G.lerp(.89, .9, k), wide:G.lerp(.14, .225, k), fwd:G.lerp(.0, .11, k), lean:G.lerp(.03, .11, k) };
   at.wide *= Go.look.wide; at.pel -= Go.look.dip;
   const hy = at.hy, reach = Math.sqrt(Math.max(.02, c.len * c.len - (hy - .03) ** 2)); Go.tilt0 = at.tilt; Go.hand0 = V(-reach, hy, putt ? -.01 : G.lerp(-.03, .02, k));
   Go.k = putt ? 0 : k; Go.arm0 = 0;
@@ -225,7 +225,7 @@ Go.setClub = c => {
   const lie = Math.atan2(reach, hy); for (const h of Go.heads) h.rotation.z = lie;
 };
 // place the group: x,z of the ball, height function, heading
-Go.place = (x, z, dir, hole) => { Go.g.position.set(x, hole.hAt(x, z), z); Go.g.rotation.y = -dir; const f = (lx, lz) => hole.hAt(x + lx * Math.cos(dir) - lz * Math.sin(dir), z + lx * Math.sin(dir) + lz * Math.cos(dir)) - Go.g.position.y; Go.fy = [-1, 1].map(k => G.clamp(f(FEET - Go.d, Go.at.fwd + k * Go.at.wide), -.36, .36)); Go.soles ||= [0, 1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.5, .27).rotateX(-Math.PI / 2), G.scene.blob.material.clone()); m.material.opacity = .5; Go.g.add(m); return m; }); Go.soles.forEach((m, i) => m.position.set(FEET - Go.d + .05, Go.fy[i] + .012, Go.at.fwd + (i ? 1 : -1) * Go.at.wide)); };   // soft shade where the shoes meet the grass
+Go.place = (x, z, dir, hole) => { Go.g.position.set(x, hole.hAt(x, z), z); Go.g.rotation.y = -dir; const f = (lx, lz) => hole.hAt(x + lx * Math.cos(dir) - lz * Math.sin(dir), z + lx * Math.sin(dir) + lz * Math.cos(dir)) - Go.g.position.y; Go.fy = [-1, 1].map(k => G.clamp(f(FEET - Go.d, Go.at.fwd + k * Go.at.wide), -.36, .36)); Go.soles ||= [0, 1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.5, .27).rotateX(-Math.PI / 2), G.scene.blob.material.clone()); m.material.opacity = .5; Go.g.add(m); return m; }); Go.soles.forEach((m, i) => { m.scale.setScalar(1); m.material.opacity = .5; m.position.set(FEET - Go.d + .05, Go.fy[i] + .012, Go.at.fwd + (i ? 1 : -1) * Go.at.wide); }); };   // soft shade where the shoes meet the grass
 
 // ---- The swing ----
 // A smooth curve through keys that never overshoots them.
@@ -279,7 +279,7 @@ Go.move = (phase, { t, u, v = 0, dur = .85, rate = 1 }) => {
   const c = Go.c, A = Go.at, k = c.chip ? .36 : 1; let q;
   if (c.putter) {
     const go = u * Math.PI / 2 / dur, F = .75 * u + .05, w = F * Math.PI / 2 / go;
-    q = roll(phase === 'back' ? u - v * LAG * (1 - Math.exp(-t / LAG)) : phase === 'down' ? u * Math.cos(Math.PI / 2 * t / dur) - v * LAG * Math.exp(-t / LAG) * (1 - t / dur) : -F * (t < w ? Math.sin(go * t / F) : 1 - .35 * G.smooth(w + .5, w + 1.5, t))); const o = { turn:phase === 'thru' ? .1 * G.smooth(.5, 1.3, t) + .5 * G.smooth(1.2, 2.4, t) : 0, free:0 }; if (phase === 'thru') { if (Go.look.tap) { const w = G.smooth(.5, 1.4, t); to(q, w, { tilt:.12, phi:-.2, psi:-.3, lean:.02 }); o.free = w; } reacts(q, o, t); } return shape(q, o.turn, o.free);
+    q = roll(phase === 'back' ? u - v * LAG * (1 - Math.exp(-t / LAG)) : phase === 'down' ? u * Math.cos(Math.PI / 2 * t / dur) - v * LAG * Math.exp(-t / LAG) * (1 - t / dur) : -F * (t < w ? Math.sin(go * t / F) : 1 - .35 * G.smooth(w + .5, w + 1.5, t))); const o = { turn:phase === 'thru' ? .1 * G.smooth(.5, 1.3, t) + .5 * G.smooth(1.2, 2.4, t) : 0, free:0 }; if (phase === 'thru') { if (Go.look.tap) { const w = G.smooth(.45, 1.3, t); to(q, w, { tilt:.12, phi:-.2, psi:-.3, lean:.02 }); o.free = w; q.step = G.smooth(.05, 1.1, t); } reacts(q, o, t); } return shape(q, o.turn, o.free);
   }
   if (phase === 'back') { q = top(k * Math.max(-.02, u - v * LAG)); const w = Go.off ? 1 - G.smooth(0, .3, t) : 0; if (w) for (const n of ['psi', 'phi', 'sx', 'sh', 'hip', 'rise']) q[n] += Go.off[n] * w; return shape(q, w * (Go.off?.turn || 0), 0); }
   const real = Go.real(dur, rate), sec = phase === 'down' ? t - dur : t, x = sec / real, T = top(k * u), a = c.chip ? .07 + .25 * u : G.clamp(.22 + .85 * u), iron = 1 - Go.k;
@@ -303,16 +303,16 @@ Go.pose = (phase, u, w = 0, time = 0) => {   // standing over the ball: a waggle
   q.sx = .007 * Math.sin(time * 1.1) + .012 * L.bob * wag * Math.sin(z * .5); q.sh = .012 * Math.sin(time * 1.3); q.rise = -.002 + .002 * Math.sin(time * 2) - .012 * L.bob * wag * (.5 - .5 * Math.cos(z)); Go.off = { ...q, turn:glance * .8 }; shape(q, glance * .8, 0);
 };
 const M0 = new T.Matrix4(), W0 = V(), frame = (a, b) => { const y = a.clone().normalize(), z = b.clone().addScaledVector(y, -b.dot(y)).normalize(); return new T.Matrix4().makeBasis(y.clone().cross(z), y, z); };
-const letGo = (q, j, back, tx, up, tz0, left) => {   // the right hand, or the left one for a tap-in, leaves the club: q.let 0 to 1. It hangs by the side, or is a fist where q.fist says: ahead of the shoulder, above it and out from it
-  const w = G.smooth(0, 1, q.let), S = left ? 'L' : 'R', k = left ? -1 : 1, rest = V(WR.x, WR.y, k * WR.z), tz = tz0.clone().multiplyScalar(k), f = Go.fists[left ? 0 : 1], t = j['sh' + S].clone(), p = left ? null : q.fist; if (p) t.addScaledVector(tx, p[0]).addScaledVector(up, p[1]).addScaledVector(tz, p[2]); else t.addScaledVector(Y, -.5).addScaledVector(tx, .08).addScaledVector(tz, .13);
-  const wr = j['wr' + S].clone().lerp(t, w).addScaledVector(tx, .1 * Math.sin(w * Math.PI)); j['el' + S] = ik(j['sh' + S], wr, .297, .27, j['po' + S].clone().lerp(V(-.5, -1, .5 * k), w)); j['wr' + S] = wr;
-  const arm = wr.clone().sub(j['el' + S]), closed = !!p && w > .4; f.visible = !closed; Go.punch.visible = closed;
+const letGo = (q, j, back, tx, up, tz) => {   // the right hand leaves the club: q.let 0 to 1. It hangs by the side, or is a fist where q.fist says: ahead of the shoulder, above it and out from it
+  const w = G.smooth(0, 1, q.let), f = Go.fists[1], t = j.shR.clone(), p = q.fist; if (p) t.addScaledVector(tx, p[0]).addScaledVector(up, p[1]).addScaledVector(tz, p[2]); else t.addScaledVector(Y, -.5).addScaledVector(tx, .08).addScaledVector(tz, .13);
+  const wr = j.wrR.clone().lerp(t, w).addScaledVector(tx, .1 * Math.sin(w * Math.PI)); j.elR = ik(j.shR, wr, .297, .27, j.poR.clone().lerp(V(-.5, -1, .5), w)); j.wrR = wr;
+  const arm = wr.clone().sub(j.elR), closed = !!p && w > .4; f.visible = !closed; Go.punch.visible = closed;
   if (closed) { const y = arm.normalize(), z = tz.clone().multiplyScalar(-.75).addScaledVector(tx, -.6).addScaledVector(up, -.3); z.addScaledVector(y, -z.dot(y)).normalize(); Go.punch.matrix.makeBasis(y.clone().cross(z), y, z).setPosition(wr); Go.punch.matrixWorldNeedsUpdate = true; return; }
-  const R = frame(arm, tz0.clone().negate()).multiply(frame(rest.clone().negate(), V(0, 0, 1)).invert()), qw = new T.Quaternion().setFromRotationMatrix(back.clone().multiply(R));
-  f.quaternion.slerp(qw, w); f.position.copy(wr).applyMatrix4(back).sub(W0.copy(rest).applyQuaternion(f.quaternion));
+  const R = frame(arm, tz.clone().negate()).multiply(frame(WR.clone().negate(), V(0, 0, 1)).invert()), qw = new T.Quaternion().setFromRotationMatrix(back.clone().multiply(R));
+  f.quaternion.slerp(qw, w); f.position.copy(wr).applyMatrix4(back).sub(W0.copy(WR).applyQuaternion(f.quaternion));
 };
 const shape = (q, turn, free) => {  // bend the figure into a pose. turn: head towards the target. free: hands swing with the chest instead of round the ball
-  const A = Go.at;
+  const A = Go.at; if (Go.look.tap) { const w = 1 - (q.step || 0); q.sx -= .035 * w; q.hip -= .2 * w; }
   const fy = Go.fy || [0, 0], base = Math.min(...fy) * .9, stand = 1 - q.tilt / Go.tilt0, pel = V(-Go.d + .07 * Math.max(0, stand), A.pel + q.rise + base, A.fwd + q.sx), rot = (a, x, y, z) => { // turn about y: + is the backswing
     const c = Math.cos(a), s = Math.sin(a); return [x.clone().multiplyScalar(c).addScaledVector(z, s), y.clone(), z.clone().multiplyScalar(c).addScaledVector(x, -s)]; };
   // The pelvis tips forward with the back, so the bend is at the hips and not in the waist.
@@ -334,17 +334,20 @@ const shape = (q, turn, free) => {  // bend the figure into a pose. turn: head t
   const cz = cd.clone().multiplyScalar(-Math.sin(q.psi)).addScaledVector(Z, Math.cos(q.psi)), n0 = cz.clone().cross(dir).normalize(), cx = n0.clone().multiplyScalar(Math.cos(q.rol)).addScaledVector(n0.clone().cross(dir), Math.sin(q.rol)), bk = cx.clone().cross(dir);
   // the wrist sits at the heel of the hand, on the thumb side and towards its back, and gives a little to the pull of the arm
   const wrist = (s, off) => { const h = hand.clone().addScaledVector(dir, off), v = h.clone().sub(j['sh' + s]).normalize(), z = s === 'L' ? -WR.z : WR.z, l = WR.length(); w = cx.clone().multiplyScalar(WR.x / l).addScaledVector(dir, WR.y / l).addScaledVector(bk, z / l); v.negate(); return h.addScaledVector(w.lerp(v, .16 + .2 * G.smooth(.8, -.1, w.dot(v))).normalize(), l); };
-  for (let i = 0; i < 3; i++) for (const [s, o] of [['L', HL], ['R', HR]]) { const d = wrist(s, o).sub(j['sh' + s]), l = d.length(); if (l > .565 && !(s === 'R' ? q.let > .2 : Go.look.tap)) hand.addScaledVector(d, -(l - .565) / l); }
+  for (let i = 0; i < 3; i++) for (const [s, o] of [['L', HL], ['R', HR]]) { const d = wrist(s, o).sub(j['sh' + s]), l = d.length(); if (l > .565 && !(s === 'R' && q.let > .2)) hand.addScaledVector(d, -(l - .565) / l); }
   const arm = (s, off) => { const wr = wrist(s, off); j['el' + s] = ik(j['sh' + s], wr, .297, .27, j['po' + s]); j['wr' + s] = wr; };
   arm('L', HL); arm('R', HR);
   // the hands turn a little in the grip to follow the forearms
   M0.makeBasis(cx, dir, bk).setPosition(hand); const back = M0.clone().invert(); Go.fists.forEach((f, i) => { const w = V(WR.x, WR.y, i ? WR.z : -WR.z); f.position.set(0, [HL, HR][i], 0); f.quaternion.setFromUnitVectors(w.normalize(), j[i ? 'wrR' : 'wrL'].clone().applyMatrix4(back).sub(f.position).normalize()); });
-  Go.fists[1].visible = true; Go.punch.visible = false; if (Go.look.tap) letGo({ let:1 }, j, back, tx, up, tz, true); else if (q.let > 0) letGo(q, j, back, tx, up, tz);
+  Go.fists[1].visible = true; Go.punch.visible = false; if (q.let > 0) letGo(q, j, back, tx, up, tz);
   // legs
-  const foot = (s, z, i) => { const L = s === 'L', hl = L ? 0 : q.heel; j['hip' + s] = pel.clone().addScaledVector(hz, L ? -.095 : .095).addScaledVector(pu, -.02);
-    const ax = FEET - Go.d; j['ank' + s] = V(ax + hl * .09, .09 + fy[i] + hl * .15, z - hl * .07); j['toe' + s] = V(ax + .165, .042 + fy[i], z + (L ? -.055 : .04) - hl * .09); if (!L) j.toeR.x -= hl * .02;
+  const foot = (s, z, i, back = 0, lift = 0) => { const L = s === 'L', hl = L ? 0 : q.heel; j['hip' + s] = pel.clone().addScaledVector(hz, L ? -.095 : .095).addScaledVector(pu, -.02);
+    const ax = FEET - Go.d - back; j['ank' + s] = V(ax + hl * .09, .09 + lift + fy[i] + hl * .15, z - hl * .07); j['toe' + s] = V(ax + .165, .042 + lift + fy[i], z + (L ? -.055 : .04) - hl * .09); if (!L) j.toeR.x -= hl * .02;
     const kf = hx.clone().multiplyScalar(.6).add(V(1, 0, L ? .1 : -.12)); j['kf' + s] = kf; j['kne' + s] = ik(j['hip' + s], j['ank' + s], .42, .42, kf); };
-  foot('L', A.fwd - A.wide, 0); foot('R', A.fwd + A.wide, 1);
+  if (Go.look.tap) {                // on the way past: the back foot trails, leaves the ground as the ball is hit, and comes up beside the other one
+    const s = q.step || 0, lift = .09 * Math.sin(Math.PI * s), z = A.fwd + G.lerp(.42, .13, s), back = G.lerp(.2, 0, s); q.heel = .8 * (1 - G.smooth(.55, 1, s)); foot('L', A.fwd - .06, 0); foot('R', z, 1, back, lift - .018 * q.heel);
+    if (Go.soles) { const [l, r] = Go.soles, up = q.heel; l.position.z = A.fwd - .06; r.position.set(FEET - Go.d - back + .05 + .1 * up, r.position.y, z - .05 * up); r.scale.setScalar(1 - .5 * up); r.material.opacity = .5 * (1 - lift / .1); }
+  } else { foot('L', A.fwd - A.wide, 0); foot('R', A.fwd + A.wide, 1); }
   const headY = mix3(up, Y, G.lerp(.12, .5, free)).normalize(), neck = top.clone().addScaledVector(up, .07), eye = neck.clone().addScaledVector(up, .18), see = V(0, 0, 0).lerp(V(0, 1.3, -30), turn).sub(eye).normalize();
   see.lerp(fw, .12 * (1 - turn)); if (q.nod) see.lerp(V(.42, -.85, -.32), q.nod * .85).normalize(); if (q.shake) see.applyAxisAngle(up, q.shake); const hx2 = see.addScaledVector(headY, -see.dot(headY)).normalize();
   Go.paint.uTw.value = G.clamp(q.sh - q.hip, -1.3, 1.3);
