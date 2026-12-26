@@ -2,6 +2,7 @@
 // Plays the real game in Chrome: from the menu to the tee, a swing, a reload in the middle of a hole, a putt that drops, and the next hole.
 // First: npm ci --prefix test, and npm ci --prefix server. CHROME: the browser to use, if it is not the installed Google Chrome. GPU=1: draw with the graphics card.
 const fs = require('fs'), os = require('os'), path = require('path'), { chromium } = require('playwright-core'), { create } = require('../server/server.js');
+let metrics;
 const [, , PICS, ONLY] = process.argv, data = fs.mkdtempSync(path.join(os.tmpdir(), 'golf-browser-')), errors = [], began = Date.now();
 const say = (...a) => console.log(((Date.now() - began) / 1000).toFixed(0).padStart(3) + ' s', ...a);
 const must = (ok, what) => { if (!ok) throw new Error('Not so: ' + what); say('ok:', what); };
@@ -99,7 +100,7 @@ const pages = async (browser, port) => {     // every page of the menu opens
   await p.click('#bMulti'); await p.click('#bHere'); await at('here'); await home(); await p.click('#bMulti'); await p.click('#bMnew'); await at('mnew'); await p.fill('#meN', 'Anna'); await p.click('#start'); await at('month'); await p.waitForFunction(() => /\w{4}/.test(document.getElementById('monthCode').textContent)); await pic('month'); await home();
   await p.click('#bHelp'); await p.click('#bLink'); await at('devices'); await p.click('#devNew'); await p.waitForFunction(() => /D-\w{4}/.test(document.getElementById('devC').textContent)); await pic('devices'); await home(); must(true, 'every page of the menu opens, and a tour and a device code can be made');
   await p.click('#bSolo'); await p.click('#soloP button >> nth=4'); await p.click('#start'); await at('round'); await p.click('#start'); await until(p, 'aim'); must((await state(p)).course === 9, 'the away match begins at Möre'); await p.waitForFunction(() => JSON.parse(localStorage['golf-counted'] || '[]').length === 1);
-  const q = await c.newPage(); q.on('pageerror', e => errors.push('visits: ' + e.message)); q.setDefaultTimeout(20000); await q.goto(`http://localhost:${port}/visits#` + fs.readFileSync(path.join(data, 'visits-key.txt'), 'utf8').trim()); await q.waitForSelector('#all:not([hidden])'); must(/Möre1/.test(await q.textContent('#course')) && +await q.textContent('#tiles b') > 0, 'the round and the visitor are counted, and the owner can see it'); await c.close();
+  const q = await c.newPage(); q.on('pageerror', e => errors.push('visits: ' + e.message)); q.setDefaultTimeout(20000); await q.goto(`http://localhost:${port}/visits#` + fs.readFileSync(path.join(data, 'visits-key.txt'), 'utf8').trim()); await q.waitForSelector('#all:not([hidden])'); must(/Möre1/.test(await q.textContent('#course')) && +await q.textContent('#tiles b') > 0, 'the round and the visitor are counted, and the owner can see it'); must(/golf_playing\{kind="\w+"\} [1-9]/.test(metrics()), 'whoever has a round on the screen counts as playing'); await c.close();
 };
 
 const swedish = async (browser, port) => {   // on a Swedish device: every text has its Swedish and fits on a phone, and the language can be changed
@@ -117,7 +118,7 @@ const swedish = async (browser, port) => {   // on a Swedish device: every text 
 };
 
 (async () => {
-  const s = create({ data }); await new Promise(f => s.server.listen(0, '127.0.0.1', f)); const port = s.server.address().port; let bad = 0;
+  const s = create({ data }); metrics = s.metrics; await new Promise(f => s.server.listen(0, '127.0.0.1', f)); const port = s.server.address().port; let bad = 0;
   const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath:process.env.CHROME } : { channel:'chrome' }), args:process.env.GPU ? ['--use-angle=gl', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   try { for (const some of [[computer, phone, offline], [courses, online, pages], [lessons, swedish]]) for (const r of await Promise.allSettled(some.filter(f => !ONLY || ONLY.split(',').includes(f.name)).map(f => f(browser, port)))) if (r.status === 'rejected') { bad++; console.log('FAILED', r.reason.message); } } finally { await browser.close(); await s.stop(); fs.rmSync(data, { recursive:true, force:true }); }
   for (const e of errors) { bad++; console.log('ERROR IN THE PAGE', e); }

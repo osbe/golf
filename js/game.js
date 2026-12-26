@@ -20,6 +20,7 @@ const windFor = (n, sd = seed()) => { const r = G.rng(sd * 13 + n * 7), a = r() 
 B.ended = R => N.played('end', R);
 const begin = resume => {
   if (!resume && !play.R.i && !play.R.lesson) { play.R.id ||= B.id(); N.played('start', play.R); }
+  N.playing(play.R);
   G.menu.halt(); G.menu.unwind(() => G.online.mark0(N.code));
   body.className = 'intro'; play.phase = 'load'; play.P = null; hud0(); const n = play.R.holes[play.R.i], work = play.moving = loading(n); cover(n);
   setTimeout(async () => {
