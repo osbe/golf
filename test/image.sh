@@ -9,5 +9,7 @@ want=$(grep -oPm1 'js/game\.js\?v=\K[0-9]+' index.html)
 curl -fsS "$at/golf/api/hello" | grep -F "\"v\":$want}"
 # every file the page and the server need is in the image
 for f in $(grep -oP '(src|href)="\K[^"#:]+(?=")' index.html); do curl -fsS -o /dev/null "$at/golf/$f" || { echo "missing: $f"; exit 1; }; done
+curl -fsS "$at/golf/visits" | grep -q '<title>Visits'
+docker exec "$id" node server/visits.js | grep -q '/golf/visits#'
 docker exec "$id" sh -c 'echo {} > /data/X.json && sh server/backup.sh && sh server/backup.sh'   # with the small shell and tar that the image has
 echo 'image ok'

@@ -3,10 +3,10 @@
 // PORT: where to listen. BASE: the path the game lives under, such as /golf. DATA: the folder for saved games.
 // ORIGIN: the public address, such as https://example.org. When it is set, plain HTTP is sent on to it and files may be cached.
 // PROXY=1: behind a reverse proxy, so take the visitor's address from X-Forwarded-For.
-const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), { WebSocketServer } = require('ws'), monthly = require('./tours.js'), linked = require('./devices.js'), clubhouse = require('./club.js');
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), { WebSocketServer } = require('ws'), monthly = require('./tours.js'), linked = require('./devices.js'), clubhouse = require('./club.js'), counter = require('./visits.js');
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no I, O, 0 or 1. 32 letters, so a random byte picks one evenly
-const LIMIT = { players:7, games:300, creates:30, own:20, misses:60, sockets:300, each:60, body:2048, message:16384, rate:20, slow:65536, full:262144, tours:300, members:30, asks:1500, boxes:500, devices:10, box:1e6, space:4e7, share:8e6, sync:300000, syncs:6000, names:300 };   // creates an hour and wrong codes in ten minutes, from one address. own and each: games alive and open sockets from one address. rate: messages a second. slow and full: bytes waiting for someone who does not read them, before shots are left out and before the line is cut. box and space: bytes for one player's linked devices, and for all of them. share: the same for those begun from one address. sync: bytes in one message from them
+const LIMIT = { players:7, games:300, creates:30, own:20, misses:60, sockets:300, each:60, body:2048, message:16384, rate:20, slow:65536, full:262144, tours:300, members:30, asks:1500, boxes:500, devices:10, box:1e6, space:4e7, share:8e6, sync:300000, syncs:6000, names:300, visits:300 };   // creates an hour and wrong codes in ten minutes, from one address. own and each: games alive and open sockets from one address. rate: messages a second. slow and full: bytes waiting for someone who does not read them, before shots are left out and before the line is cut. box and space: bytes for one player's linked devices, and for all of them. share: the same for those begun from one address. sync: bytes in one message from them
 const TYPES = { html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8', png:'image/png', woff2:'font/woff2', webmanifest:'application/manifest+json; charset=utf-8' };
 
 const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, isNum = (v, m) => typeof v === 'number' && Math.abs(v) <= m;
@@ -34,6 +34,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
   for (const f of fs.readdirSync(data)) if (/^[A-Z0-9]+\.json$/.test(f)) try { const g = JSON.parse(fs.readFileSync(path.join(data, f), 'utf8')); for (const p of g.players) p.on = false; games.set(g.code, g); } catch (e) { console.error('Skipped', f, e.message); }
 
   const club = clubhouse({ file:path.join(data, 'club.json'), now });   // see club.js
+  const visits = counter({ dir:data, now });   // see visits.js
   const tours = monthly({ dir:path.join(data, 'tours'), max, cleanName, club, now });   // see tours.js
   const devices = linked({ dir:path.join(data, 'devices'), max, cleanName, club, now });   // see devices.js
   for (const g of games.values()) for (const p of g.players) club.game(g, p); for (const g of tours.all.values()) for (const p of g.members) for (const [m, q] of Object.entries(g.months)) for (const k in q.res[p.id]) club.tour(g, p, m, k); for (const g of devices.all.values()) for (const id in g.items) if (g.items[id].k === 1) club.item(g.id, id, g.items[id]);   // what was finished before the clubhouse was there. Nothing is counted twice
@@ -66,7 +67,7 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
   };
   let ver = { at:0, v:0 };            // the version index.html asks for, so that open games can see that there is a newer one
   const version = () => { try { const f = path.join(root, 'index.html'), at = fs.statSync(f).mtimeMs; if (at !== ver.at) ver = { at, v:+(/game\.js\?v=(\d+)/.exec(fs.readFileSync(f, 'utf8'))?.[1] || 0) }; } catch {} return ver.v; };
-  const reply = (res, code, o) => { res.writeHead(code, { 'content-type':'application/json', 'cache-control':'no-store' }); res.end(JSON.stringify(o)); };
+  const reply = (res, code, o) => { if (code === 429) visits.stopped(); res.writeHead(code, { 'content-type':'application/json', 'cache-control':'no-store' }); res.end(JSON.stringify(o)); };
   const body = (req, most = max.body) => new Promise((ok, no) => { const s = []; let n = 0; req.on('data', d => { n += d.length; if (n > most) { no(413); req.destroy(); } else s.push(d); }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(s))); } catch { no(400); } }); req.on('error', () => no(400)); });
   const handle = async (req, res) => {
     res.setHeader('x-content-type-options', 'nosniff'); res.setHeader('referrer-policy', 'same-origin'); res.setHeader('x-frame-options', 'DENY');
@@ -77,13 +78,16 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     const p = url.slice(base.length + 1), get = req.method === 'GET' || req.method === 'HEAD';
     if (get && (p === '' || p === 'index.html')) return serve(req, res, 'index.html');
     if (get && (/^(js|css)\/[a-z]+\.(js|css)$/.test(p) || /^icons\/icon-\d+\.png$/.test(p) || /^fonts\/[a-z0-9-]+\.woff2$/.test(p) || p === 'app.webmanifest' || p === 'sw.js')) return serve(req, res, p);
+    if (get && p === 'visits') { res.setHeader('content-security-policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'"); return serve(req, res, 'server/visits.html'); }   // empty without the key
     if (get && p === 'api/hello') return reply(res, 200, { golf:1, v:version() });
     if (get && p === 'api/club') return reply(res, 200, club.look());
-    const m = /^api\/games(?:\/([A-Za-z0-9-]{1,20})\/(join|rekey))?$/.exec(p), u = /^api\/tours(?:\/([A-Za-z0-9-]{1,20})(?:\/(join|result|leave|rekey))?)?$/.exec(p), d = /^api\/devices(?:\/(use|sync|code|recover|remove|delete))?$/.exec(p), c = p === 'api/club/name'; if (!m && !u && !d && !c) return reply(res, 404, { error:'Not found' });
+    const m = /^api\/games(?:\/([A-Za-z0-9-]{1,20})\/(join|rekey))?$/.exec(p), u = /^api\/tours(?:\/([A-Za-z0-9-]{1,20})(?:\/(join|result|leave|rekey))?)?$/.exec(p), d = /^api\/devices(?:\/(use|sync|code|recover|remove|delete))?$/.exec(p), c = p === 'api/club/name', v = /^api\/visits?$/.test(p); if (!m && !u && !d && !c && !v) return reply(res, 404, { error:'Not found' });
     if (req.method !== 'POST') return reply(res, 405, { error:'Use POST' });
     if (!/^application\/json\b/.test(req.headers['content-type'] || '')) return reply(res, 415, { error:'Send JSON' });   // other sites can't send this without asking first
     let b; try { b = await body(req, d?.[1] === 'sync' ? max.sync : c ? max.message : max.body); } catch (e) { return res.destroyed || reply(res, e, { error:'Bad request' }); }
     const ip = from(req);
+    if (p === 'api/visit') return count('visit', ip, HOUR) > max.visits ? reply(res, 429, { error:'Too many questions. Try again later.' }) : visits.come(ip, String(req.headers['user-agent'] || '').slice(0, 300), b) ? reply(res, 200, { ok:true }) : reply(res, 400, { error:'Bad request' });
+    if (p === 'api/visits') { if (count('miss', ip, HOUR / 6, 0) >= max.misses) return reply(res, 429, { error:'Too many wrong codes. Try again in ten minutes.' }); if (visits.opens(b?.key)) return reply(res, 200, visits.look()); count('miss', ip, HOUR / 6); return reply(res, 403, { error:'This page needs its whole link.' }); }
     if (c) {                           // a player wants to be seen by name in the clubhouse, or not any more. Only for rounds from places that the player has the key to
       if (count('club', ip, HOUR) > max.names) return reply(res, 429, { error:'Too many questions. Try again later.' }); const seats = Array.isArray(b?.seats) ? b.seats.slice(0, 60) : [], from = []; const box = devices.find(b?.key); if (box) from.push(club.box(box.id));
       for (const q of seats) { if (typeof q?.code !== 'string') continue; const t = tours.all.get(q.code), g = games.get(q.code), k = t?.members.find(p => tours.same(p.token, q.token)), p = g?.players.find(p => tours.same(p.token, q.token)); if (k) from.push(club.member(t, k)); if (p) from.push(club.seat(g, p)); }
@@ -108,15 +112,16 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
     let code; do code = [...crypto.randomBytes(8)].map(n => LETTERS[n & 31]).join(''); while (games.has(code));
     const g = { code, at:0, cfg, seed:crypto.randomInt(1, 10000), started:false, players:[], cpu:{} }; games.set(code, g); makers.set(g, ip); const q = join(g, b.name); reply(res, 200, { code, token:q.token });
   };
-  const server = http.createServer((req, res) => handle(req, res).catch(e => { console.error(e); if (!res.headersSent) reply(res, 500, { error:'Something went wrong' }); }));
+  const server = http.createServer((req, res) => handle(req, res).catch(e => { console.error(e); visits.failed(); if (!res.headersSent) reply(res, 500, { error:'Something went wrong' }); }));
   server.headersTimeout = 10000; server.requestTimeout = 15000;
 
   // ---- WebSocket ----
   const wss = new WebSocketServer({ noServer:true, maxPayload:max.message });
-  const lines = new Map();            // address -> open sockets
+  const NO = 'HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n', lines = new Map();   // address -> open sockets
   server.on('upgrade', (req, s, head) => {
     s.on('error', () => {}); let host = ''; try { host = new URL(req.headers.origin).host; } catch {}
-    if (req.url !== base + '/ws' || !host || host !== (origin ? new URL(origin).host : req.headers.host) || wss.clients.size >= max.sockets || (lines.get(from(req)) || 0) >= max.each) return s.end('HTTP/1.1 403 Forbidden\r\nconnection: close\r\n\r\n');
+    if (req.url !== base + '/ws' || !host || host !== (origin ? new URL(origin).host : req.headers.host)) return s.end(NO);
+    if (wss.clients.size >= max.sockets || (lines.get(from(req)) || 0) >= max.each) { visits.stopped(); return s.end(NO); }
     wss.handleUpgrade(req, s, head, ws => wss.emit('connection', ws, req));
   });
   const shots = new WeakMap();        // player -> when the last shot came
@@ -147,13 +152,13 @@ const create = ({ root = path.join(__dirname, '..'), data = path.join(__dirname,
       if (!p) { count('miss', ip, HOUR / 6); return ws.close(4004, 'gone'); }
       clearTimeout(late); const was = sockets.get(p); sockets.set(p, ws); was?.close(4009, 'opened elsewhere'); p.on = true; everyone(g);
     };
-    ws.on('message', (d, binary) => { try { got(d, binary); } catch (e) { console.error(e); ws.terminate(); } });   // one bad message must never take the server down
+    ws.on('message', (d, binary) => { try { got(d, binary); } catch (e) { console.error(e); visits.failed(); ws.terminate(); } });   // one bad message must never take the server down
     ws.on('close', () => { clearTimeout(late); const k = lines.get(ip) - 1; if (k) lines.set(ip, k); else lines.delete(ip); if (!p || sockets.get(p) !== ws) return; sockets.delete(p); setTimeout(() => { if (!sockets.has(p) && p.on) { p.on = false; if (games.get(g.code) === g) everyone(g); } }, ws.bye ? 0 : grace).unref(); });   // a short break is not worth telling the others about
   });
 
-  const timers = [setInterval(() => { write(); tours.write(); devices.write(); club.write(); }, 3000), setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(ws.due = crypto.randomBytes(8).toString('hex')); } }, 25000), setInterval(() => { for (const g of games.values()) if (old(g) && !g.players.some(p => sockets.has(p))) drop(g); for (const [k, c] of counts) if (c.end < Date.now()) counts.delete(k); tours.sweep(); devices.sweep(); }, 60000)];
-  const stop = () => new Promise(done => { timers.forEach(clearInterval); write(); tours.write(); devices.write(true); club.write(true); for (const ws of wss.clients) ws.terminate(); server.close(done); server.closeAllConnections(); });
-  return { server, games, tours, devices, club, stop };
+  const timers = [setInterval(() => { write(); tours.write(); devices.write(); club.write(); visits.write(); }, 3000), setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(ws.due = crypto.randomBytes(8).toString('hex')); } }, 25000), setInterval(() => { for (const g of games.values()) if (old(g) && !g.players.some(p => sockets.has(p))) drop(g); for (const [k, c] of counts) if (c.end < Date.now()) counts.delete(k); tours.sweep(); devices.sweep(); }, 60000)];
+  const stop = () => new Promise(done => { timers.forEach(clearInterval); write(); tours.write(); devices.write(true); club.write(true); visits.write(true); for (const ws of wss.clients) ws.terminate(); server.close(done); server.closeAllConnections(); });
+  return { server, games, tours, devices, club, visits, stop };
 };
 module.exports = { create, network };
 

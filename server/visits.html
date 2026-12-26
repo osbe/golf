@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Visits, Blekinge Golf</title><link rel="icon" href="icons/icon-192.png">
+<style>
+body{margin:0;background:#0d3a29;color:#fff;font:16px/1.5 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:20px 16px 48px}h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 8px}p{margin:0 0 12px;color:#cfe0d2}
+.seg{display:flex;gap:4px;margin:16px 0}button{min-height:44px;padding:4px 16px;border:0;border-radius:3px;background:#155640;color:#fff;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#fbfaf4;color:#14201a}:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px}.tiles div{background:#155640;border-radius:3px;padding:10px 12px}.tiles b{display:block;font-size:28px;line-height:1.2}.tiles span{color:#cfe0d2;font-size:14px}
+#bars{display:flex;align-items:flex-end;gap:2px;height:140px;border-bottom:1px solid #3f7a62}#bars i{flex:1;background:#8fd3a8;border-radius:4px 4px 0 0}#bars i:hover{background:#fff}#ends{display:flex;justify-content:space-between;color:#cfe0d2;font-size:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 24px}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:6px 8px;text-align:right;border-bottom:1px solid #1d5a44;white-space:nowrap}th{color:#cfe0d2;font-weight:400;font-size:14px}:is(th,td):first-child{text-align:left}
+</style></head><body><main><h1>Visits</h1><p id="say">Loading...</p><div id="all" hidden>
+<div class="seg" id="span"><button data-n="7">7 days</button><button data-n="30">30 days</button><button data-n="366">A year</button></div>
+<div class="tiles" id="tiles"></div><h2>Visitors each day</h2><div id="bars" role="img" aria-label="Visitors each day. The numbers are in the table below"></div><div id="ends"></div>
+<div class="two"><div><h2>Came from</h2><table id="from"></table></div><div><h2>Ways to play</h2><table id="kind"></table></div></div>
+<h2>Courses</h2><table id="course"></table><h2>Day by day</h2><div class="scroll"><table id="days"></table></div>
+<p style="margin-top:20px">A visitor is one browser on one day, so the same person on two days counts twice. Bots that don't run the game are not counted, and neither is play without a connection. Stopped: how often a limit said no. A few are normal; many mean misuse, or that the game has outgrown its limits.</p></div></main>
+<script src="js/util.js"></script><script src="js/courses.js"></script>
+<script>
+const $ = id => document.getElementById(id), sum = o => Object.values(o || {}).reduce((a, v) => a + v, 0), KIND = { solo:'Single player', here:'Together on one device', net:'Online game', month:'Monthly tour' }; let d, n = 30;
+const rows = (id, head, list) => { const t = $(id); t.replaceChildren(); for (const [i, r] of [head, ...list].entries()) { const tr = t.insertRow(); for (const v of r) { const c = document.createElement(i ? 'td' : 'th'); c.textContent = v; tr.append(c); } } if (!list.length) t.insertRow().insertCell().textContent = 'Nothing yet'; };
+const draw = () => {
+  const day = k => { const t = new Date(d.today + 'T12:00Z'); t.setUTCDate(t.getUTCDate() - k); return t.toISOString().slice(0, 10); }, first = Object.keys(d.days).sort()[0] || d.today, list = Array.from({ length:n }, (_, k) => day(k)).filter((k, i) => k >= first || i < 30).reverse().map(k => [k, d.days[k] || {}]);
+  const add = k => { const o = {}; for (const [, q] of list) for (const [a, v] of Object.entries(q[k] || {})) o[a] = (o[a] || 0) + v; return o; }, total = k => list.reduce((a, [, q]) => a + (q[k] || 0), 0), most = o => Object.entries(o).sort((a, b) => b[1] - a[1]), start = add('start'), end = add('end'), v = total('v'), top = Math.max(1, ...list.map(([, q]) => q.v || 0));
+  for (const b of $('span').children) b.setAttribute('aria-pressed', +b.dataset.n === n);
+  $('tiles').replaceChildren(...[[v, 'visitors'], [v ? Math.round(total('p') / v * 100) + '%' : '–', 'on phones'], [sum(start), 'rounds begun'], [sum(end), 'rounds finished'], [total('no'), 'stopped by limits'], [total('bad'), 'server errors']].map(([a, b]) => { const e = document.createElement('div'), x = document.createElement('b'), y = document.createElement('span'); x.textContent = a; y.textContent = b; e.append(x, y); return e; }));
+  $('bars').replaceChildren(...list.map(([k, q]) => { const e = document.createElement('i'); e.style.height = q.v ? Math.max(3, q.v / top * 100) + '%' : 0; e.title = `${k}: ${q.v || 0}`; return e; })); $('ends').replaceChildren(...[list[0][0], `most: ${Math.max(0, ...list.map(([, q]) => q.v || 0))}`, 'today'].map(t => { const e = document.createElement('span'); e.textContent = t; return e; }));
+  const from = add('from'); rows('from', ['Site', 'Visitors'], [...most(from), ...(v ? [['Unknown, or typed in', v - sum(from)]] : [])]); rows('kind', ['', 'Rounds begun'], most(add('kind')).map(([k, c]) => [KIND[k] || k, c]));
+  rows('course', ['Course', 'Begun', 'Finished'], [...new Set([...Object.keys(start), ...Object.keys(end)])].sort((a, b) => (start[b] || 0) - (start[a] || 0)).map(c => [G.LIST[c - 1]?.name || 'Course ' + c, start[c] || 0, end[c] || 0]));
+  rows('days', ['Day', 'Visitors', 'Phones', 'Begun', 'Finished', 'Stopped', 'Errors'], [...list].reverse().map(([k, q]) => [k, q.v || 0, q.p || 0, sum(q.start), sum(q.end), q.no || 0, q.bad || 0]));
+};
+$('span').onclick = e => { if (e.target.dataset.n) { n = +e.target.dataset.n; draw(); } };
+const load = async () => { try { const r = await fetch('api/visits', { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify({ key:location.hash.slice(1) }) }), o = await r.json(); if (!r.ok) throw new Error(o.error); d = o; $('all').hidden = false; $('say').textContent = 'The server has been up since ' + new Date(o.up).toLocaleString('sv-SE').slice(0, 16) + '.'; draw(); } catch (e) { $('all').hidden = true; $('say').textContent = e.message || 'No answer from the server.'; } };
+addEventListener('hashchange', load); load(); setInterval(load, 60000);
+</script></body></html>

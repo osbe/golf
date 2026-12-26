@@ -17,7 +17,9 @@ const seed = () => play.R.seed + 977 * (play.R.mode === 3 ? Math.floor(play.R.i 
 const part = function* (work, a, b) { for (const v of work) yield v && a + (b - a) * v; };      // work reports how far it has come, 0 to 1
 const loading = function* (n) { const h = course().make(n, play.R ? seed() : 3, play.R ? play.R.tee : set.tee, true); h.crowd = play.R?.mode === 3 && (!play.R.net || play.R.net.fill) ? Math.min(1, .5 + .5 * play.R.i / Math.max(1, play.R.n - 1)) : 0; yield* part(h.work, 0, .1); h.course = course(); yield* part(S.loading(h, n / 17, set.sky, play.R ? seed() : 3), .1, .9); play.hole = h; scape(); yield* part(drawBase(), .9, 1); play.lastHole = play.R ? -1 : n + 100 * set.course; S.path = []; };
 const windFor = (n, sd = seed()) => { const r = G.rng(sd * 13 + n * 7), a = r() * 6.283, v = play.R.level === 2 ? 1 + r() * r() * 9 + r() * 2 : 0; return { x:Math.sin(a) * v, z:Math.cos(a) * v }; };
+B.ended = R => N.played('end', R);
 const begin = resume => {
+  if (!resume && !play.R.i && !play.R.lesson) { play.R.id ||= B.id(); N.played('start', play.R); }
   G.menu.halt(); G.menu.unwind(() => G.online.mark0(N.code));
   body.className = 'intro'; play.phase = 'load'; play.P = null; hud0(); const n = play.R.holes[play.R.i], work = play.moving = loading(n); cover(n);
   setTimeout(async () => {

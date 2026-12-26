@@ -15,6 +15,13 @@ N.find = async () => { if (window.claude || !/^http/.test(location.protocol)) re
 N.newer = async () => {              // the number of another version on the server, or 0. Also 0 without an answer, as then a reload would end at an error page
   if (!N.on || !mine) return 0; try { const r = await fetch('api/hello', { cache:'no-store', signal:AbortSignal.timeout(3000) }), b = r.ok && await r.json(); return b && b.golf === 1 && Number.isInteger(b.v) && b.v > 0 && b.v !== mine ? b.v : 0; } catch { return 0; }
 };
+// How many play, see server/visits.js. No name and no score, and nothing at all without a connection
+const COUNTED = 'golf-counted', say = async o => { try { if (N.on) await post('api/visit', { phone:matchMedia('(pointer:coarse)').matches, ...o }); } catch {} };   // whatever goes wrong here, the game goes on
+N.came = () => { let from = ''; try { from = new URL(document.referrer).hostname; } catch {} say({ t:'hi', from:from === location.hostname ? '' : from }); };
+N.played = (t, R) => {               // t: 'start' or 'end'. Each round counts once, also after a reload
+  if (!N.on || R.lesson || !R.id) return; const id = t + R.id; try { const was = JSON.parse(localStorage.getItem(COUNTED)) || []; if (was.includes(id)) return; localStorage.setItem(COUNTED, JSON.stringify([...was, id].slice(-40))); } catch { return; }
+  say({ t, course:R.course || 0, kind:R.net ? 'net' : R.league ? 'month' : R.players.filter(p => !p.cpu && !p.extra).length > 1 ? 'here' : 'solo' });
+};
 N.create = async (name, cfg) => keep(await post('api/games', { name, cfg }));
 N.join = async (code, name) => read()[code] ? code : keep(await post(`api/games/${encodeURIComponent(code)}/join`, { name }));   // already in it: just go back
 N.mine = () => Object.entries(read()).sort((a, b) => b[1].at - a[1].at).map(([code, v]) => ({ code, at:v.at }));
