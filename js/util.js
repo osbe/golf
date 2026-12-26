@@ -2,6 +2,7 @@
 const G = {};                       // the game's one global namespace
 G.clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 G.lerp = (a, b, t) => a + (b - a) * t;
+G.file = f => document.querySelector(`link[rel=later][href^="js/${f}.js"]`)?.href || `js/${f}.js`;   // the address of a file that is fetched when it is needed, with its mark
 G.smooth = (a, b, v) => { const t = G.clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 G.rng = seed => () => {             // mulberry32: repeatable random numbers
   seed = seed + 0x6D2B79F5 | 0;

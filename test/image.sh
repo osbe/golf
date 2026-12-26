@@ -5,7 +5,7 @@ id=$(docker run -d --read-only --tmpfs /data:uid=1000,gid=1000 --tmpfs /backup:u
 trap 'docker logs "$id"; docker rm -f "$id" > /dev/null' EXIT
 at=http://$(docker port "$id" 8000/tcp)
 for _ in $(seq 30); do curl -fsS "$at/healthz" 2> /dev/null && break; sleep 1; done
-want=$(grep -oPm1 'js/game\.js\?v=\K[0-9]+' index.html)
+want=$(grep -oPm1 'name="version" content="\K[0-9]+' index.html)
 curl -fsS "$at/golf/api/hello" | grep -F "\"v\":$want}"
 # every file the page and the server need is in the image
 for f in $(grep -oP '(src|href)="\K[^"#:]+(?=")' index.html); do curl -fsS -o /dev/null "$at/golf/$f" || { echo "missing: $f"; exit 1; }; done

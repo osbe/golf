@@ -41,14 +41,14 @@ A.toggle = () => { A.on = !A.on; if (out) out.gain.value = A.on ? .8 : 0; return
 const tone = (f, len, v, type = 'sine', at = 0, to = f) => { if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); };
 // How many versions of each, so that no two sound the same, and how loud. The people come last, as they take the longest.
 const HAVE = { bounce:[4, .32], whoosh:[3, .1], sand:[3, .42], thud:[3, .4], knock:[3, .45], trunk:[3, .6], leaves:[3, .3], pin:[3, .4], splash:[2, .35], oh:[2, .2], cheer:[2, .2] };
-const CLIPS = { putt:.22, chip:.74, iron:.34, wood:.68, cup:.42, few:.5, some:.42, many:.45 }, VER = document.currentScript?.src.split('?')[1];   // recordings: how loud
+const CLIPS = { putt:.22, chip:.74, iron:.34, wood:.68, cup:.42, few:.5, some:.42, many:.45 };   // recordings: how loud
 const bank = {}; let last = {};
 const add = (n, o) => { const b = ac.createBuffer(o.length, o[0].length, ac.sampleRate); o.forEach((d, c) => b.copyToChannel(d, c)); (bank[n] ||= []).push(b); };
 // A recording can begin with a little silence, more in some browsers than in others: skip it, so that a stroke is heard when the club meets the ball
 const lead = b => { const d = b.getChannelData(0); let m = 0, i = 0; for (const v of d) m = Math.max(m, Math.abs(v)); while (i < d.length && Math.abs(d[i]) < m * .12) i++; return Math.max(0, i / b.sampleRate - .002); };
 let clips = 0;                      // 1 while they load, 2 when they are there
 const fetchClips = () => {
-  if (clips) return; clips = 1; const e = document.createElement('script'); e.src = 'js/clips.js' + (VER ? '?' + VER : ''); if (A.from) e.src = A.from + 'js/clips.js'; e.dataset.later = 1; e.onerror = () => { clips = 0; e.remove(); };   // tried again at the next start
+  if (clips) return; clips = 1; const e = document.createElement('script'); e.src = A.from ? A.from + 'js/clips.js' : G.file('clips'); e.dataset.later = 1; e.onerror = () => { clips = 0; e.remove(); };   // tried again at the next start
   e.onload = async () => { for (const n in CLIPS) for (const c of G.clips[n]) { try { const b = await ac.decodeAudioData(Uint8Array.from(atob(c), q => q.charCodeAt(0)).buffer); b.skip = /few|some|many/.test(n) ? 0 : lead(b); (bank[n] ||= []).push(b); } catch {} } G.clips = null; clips = 2; }; document.head.append(e);
 };
 const stock = async () => {          // in short turns, so that the picture never waits

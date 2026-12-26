@@ -5,7 +5,7 @@ let s, at, t = Date.now(); const up = async (o = {}) => { s = create({ data, now
 const post = async (p, b) => { const r = await fetch(at + 'api/devices' + p, { method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(b) }); return { status:r.status, ...await r.json().catch(() => ({})) }; };
 // A browser with its own storage, and only the parts of the game that need no screen
 const device = (ua, mem = {}, v = 71) => {
-  const st = { getItem:k => mem[k] ?? null, setItem:(k, q) => mem[k] = String(q), removeItem:k => delete mem[k] }, doc = { visibilityState:'visible', currentScript:{ src:'net.js?v=' + v }, addEventListener() {} }, prefs = { name:ua };
+  const st = { getItem:k => mem[k] ?? null, setItem:(k, q) => mem[k] = String(q), removeItem:k => delete mem[k] }, doc = { visibilityState:'visible', querySelector:() => ({ content:String(v) }), addEventListener() {} }, prefs = { name:ua };
   const G = new Function('localStorage', 'document', 'navigator', 'location', 'window', 'addEventListener', 'fetch', 'setInterval', 'WebSocket', 'G0', ['book', 'net', 'league'].map(read).join('\n').replace(/^/, 'const G = G0;\n') + '\nG.net.on = true;\n' + read('link') + '\nreturn G;')(st, doc, { userAgent:ua }, { protocol:'http:', href:at }, {}, () => {}, (u, o) => fetch(at + u, o), () => {}, null, { COURSES:Array.from({ length:10 }, () => ({})), TEES:[1, 2, 3, 4, 5], RIVALS:[1, 2, 3, 4, 5, 6] });
   G.link.prefs = { get:() => ({ ...prefs }), put:o => Object.assign(prefs, o) }; return { ...G, B:G.book, K:G.link, prefs, mem, took:[] };
 };

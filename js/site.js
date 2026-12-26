@@ -119,8 +119,7 @@ G.COURSES = [
 ];
 // A course is fetched when it is needed: to be played, or to stand behind the menu. Afterwards sw.js saves them all.
 G.has = i => !G.COURSES[i].file || !!G[G.COURSES[i].site];
-const VER = typeof document === 'undefined' ? '' : (document.currentScript?.src.split('?')[1] || '');
-const get = c => new Promise((ok, no) => { const e = document.createElement('script'); e.dataset.later = 1; e.src = `js/${c.file}.js` + (VER && '?' + VER); e.onload = () => { e.remove(); G[c.site] ? ok() : no(); }; e.onerror = () => { e.remove(); no(); }; document.head.append(e); });
+const get = c => new Promise((ok, no) => { const e = document.createElement('script'); e.dataset.later = 1; e.src = G.file(c.file); e.onload = () => { e.remove(); G[c.site] ? ok() : no(); }; e.onerror = () => { e.remove(); no(); }; document.head.append(e); });
 G.need = i => {                      // twice, as a phone can lose its connection for a moment
   const c = G.COURSES[i]; if (G.has(i)) return Promise.resolve();
   return c.coming ||= get(c).catch(() => new Promise(f => setTimeout(f, 1500)).then(() => get(c))).catch(() => { throw Object.assign(new Error('The course could not be loaded'), { course:i }); }).finally(() => { c.coming = null; });

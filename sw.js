@@ -2,16 +2,20 @@
 // The page registers it as sw.js?v=NN. Each version saves all of its own files, or nothing at all, and then removes the version before, so old and new are never mixed.
 const V = new URL(location).searchParams.get('v') || '0', NAME = 'golf-files-' + V, HOME = new URL('./', location).href;
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);   // where the game is written: always ask for the files first, as they change without a new number
-const saved = async u => (await caches.open(NAME)).match(u, { ignoreVary:true });
+const saved = u => caches.match(u, { cacheName:NAME, ignoreVary:true });   // caches.open would make an empty one again after it was removed
 const text = async u => { const r = await fetch(u, { cache:'no-cache' }); if (!r.ok) throw new Error(u + ' ' + r.status); return r; };
 
-const fill = async () => {           // the files are the ones that the page and the style sheets ask for, so there is no list to keep up to date
-  const page = await text(HOME), html = await page.clone().text(); if (/js\/game\.js\?v=(\d+)/.exec(html)?.[1] !== V) throw new Error('The server has another version');
-  const all = new Set([new URL('js/clips.js?v=' + V, HOME).href]), add = (u, from) => { const x = new URL(u, from); if (x.origin === location.origin && !x.hash) all.add(x.href); };
+const fill = async () => {           // the files are the ones that the page and the style sheets name, so there is no list to keep up to date
+  const page = await text(HOME), html = await page.clone().text(); if (/<meta name="version" content="(\d+)"/.exec(html)?.[1] !== V) throw new Error('The server has another version');
+  const all = new Set(), add = (u, from) => { const x = new URL(u, from); if (x.origin === location.origin && !x.hash) all.add(x.href); }, c = await caches.open(NAME), before = (await caches.keys()).filter(k => k.startsWith('golf-files-') && k !== NAME);
+  const take = async u => {          // a file with the same mark is the same file, so it is copied from the version before. Only the rest is fetched
+    if (/\?v=/.test(u) && !LOCAL) for (const k of before) { const r = await (await caches.open(k)).match(u, { ignoreVary:true }); if (r) return c.put(u, r); }
+    await c.add(u);
+  };
   for (const m of html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)) add(m[1], HOME);
-  for (const u of [...all]) if (/\.css\b/.test(u)) for (const m of (await (await text(u)).text()).matchAll(/url\(([^)#]+)\)/g)) if (!m[1].startsWith('data:')) add(m[1].replace(/["']/g, ''), u);
-  for (const u of [...all]) if (/\/courses\.js\b/.test(u)) for (const m of (await (await text(u)).text()).matchAll(/"file":"([a-z]+)"/g)) add(`js/${m[1]}.js?v=${V}`, HOME);   // the courses, which the page fetches when they are needed
-  const c = await caches.open(NAME); await c.addAll([...all]); await c.put(HOME, page);   // the page last: it is only used once all the rest is there
+  const css = [...all].filter(u => /\.css\b/.test(u)); await Promise.all(css.map(take)); for (const u of css) for (const m of (await (await saved(u)).text()).matchAll(/url\(([^)#]+)\)/g)) if (!m[1].startsWith('data:')) add(m[1].replace(/["']/g, ''), u);
+  await Promise.all([...all].filter(u => !css.includes(u)).map(take));
+  if (await (await text(HOME)).text() !== html) throw new Error('The server got another version meanwhile'); await c.put(HOME, page);   // the page last: it is only used once all the rest is there
 };
 addEventListener('install', e => e.waitUntil(fill().then(() => skipWaiting(), async x => { await caches.delete(NAME); throw x; })));
 addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('golf-files-') && k !== NAME) await caches.delete(k); await clients.claim(); })()));
