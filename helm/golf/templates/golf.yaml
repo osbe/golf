@@ -181,7 +181,7 @@ spec:
                 requests: { cpu: 10m, memory: 16Mi }
                 limits: { memory: 64Mi }
               volumeMounts:
-                - { name: games, mountPath: /data, readOnly: true }
+                - { name: games, mountPath: /data }   # it only writes .backup there, when a copy is done
                 - { name: backup, mountPath: /backup }
           volumes:
             - name: games

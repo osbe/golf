@@ -228,4 +228,6 @@ kubectl -n production get cronjob,job
 kubectl -n production create job --from=cronjob/golf-backup golf-backup-now && kubectl -n production logs -f job/golf-backup-now
 ```
 
+`api/health` on the server says how many hours old the latest good copy is, so that a check from outside can warn when the backup, or the whole server, has stopped.
+
 To restore, stop the server (`kubectl -n production scale deploy/golf --replicas=0`), empty the folder of the volume `golf-games` on the Pi, unpack the copy there with `tar -xzf`, and start it again with `--replicas=1`. The files must belong to user 1000.
