@@ -1,16 +1,16 @@
 // What every hole shares: how each surface plays, the grid of heights, and where the flag goes. js/site.js shapes the holes.
 G.SURF = {                          // how each surface plays
   // e: bounce · grab: share of forward speed a hard landing loses · mu: grip on the spin
-  // roll: slowing in m/s² · drag: extra slowing per m/s, from long grass · rush: the same, but only for the speed above 2 m/s, a brisk putt: a ball that comes running in skips and digs · pow/spin/var: effect on the shot hit from it
-  tee:     { label:'Tee',         e:.40, grab:.18, mu:.40, roll:1.2, drag:.20, pow:1,   spin:1,   var:.008 },
-  fairway: { label:'Fairway',     e:.38, grab:.20, mu:.40, roll:1.3, drag:.25, pow:1,   spin:1,   var:.012 },
-  green:   { label:'Green',       e:.33, grab:.32, mu:.42, roll:.55, drag:0,   pow:1,   spin:1,   var:.006, rush:.4 },
-  fringe:  { label:'Fringe',      e:.34, grab:.30, mu:.42, roll:.90, drag:.12, pow:1,   spin:1,   var:.012 },
-  semi:    { label:'First cut',   e:.30, grab:.34, mu:.32, roll:2.2, drag:.60, pow:.95, spin:.85, var:.025 },
-  rough:   { label:'Rough',       e:.24, grab:.46, mu:.18, roll:3.0, drag:1.2, pow:.87, spin:.6,  var:.045 },
-  deep:    { label:'Heavy rough', e:.15, grab:.62, mu:.12, roll:5.0, drag:2.4, pow:.72, spin:.45, var:.08 },
-  bunker:  { label:'Bunker',      e:.07, grab:.80, mu:.10, roll:8,   drag:3,   pow:.72, spin:.8,  var:.05 },
-  water:   { label:'Water',       e:0,   grab:1,   mu:1,   roll:9,   drag:3,   pow:.5,  spin:.5,  var:.1 },
+  // roll: slowing in m/s² · drag: extra slowing per m/s, from long grass · rush: the same, but only for the speed above 2 m/s, a brisk putt: a ball that comes running in skips and digs · pow/spin/var: effect on the shot hit from it · bump: how uneven it is to roll on, see knock in physics.js
+  tee:     { label:'Tee',         e:.40, grab:.18, mu:.40, roll:1.2, drag:.20, pow:1,   spin:1,   var:.008, bump:.012 },
+  fairway: { label:'Fairway',     e:.38, grab:.20, mu:.40, roll:1.3, drag:.25, pow:1,   spin:1,   var:.012, bump:.02 },
+  green:   { label:'Green',       e:.33, grab:.32, mu:.42, roll:.55, drag:0,   pow:1,   spin:1,   var:.006, bump:.012, rush:.4 },
+  fringe:  { label:'Fringe',      e:.34, grab:.30, mu:.42, roll:.90, drag:.12, pow:1,   spin:1,   var:.012, bump:.012 },
+  semi:    { label:'First cut',   e:.30, grab:.34, mu:.32, roll:2.2, drag:.60, pow:.95, spin:.85, var:.025, bump:.03 },
+  rough:   { label:'Rough',       e:.24, grab:.46, mu:.18, roll:3.0, drag:1.2, pow:.87, spin:.6,  var:.045, bump:.05 },
+  deep:    { label:'Heavy rough', e:.15, grab:.62, mu:.12, roll:5.0, drag:2.4, pow:.72, spin:.45, var:.08, bump:.06 },
+  bunker:  { label:'Bunker',      e:.07, grab:.80, mu:.10, roll:8,   drag:3,   pow:.72, spin:.8,  var:.05, bump:.03 },
+  water:   { label:'Water',       e:0,   grab:1,   mu:1,   roll:9,   drag:3,   pow:.5,  spin:.5,  var:.1, bump:0 },
 };
 
 G.Hole = class {
