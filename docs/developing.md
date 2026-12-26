@@ -52,6 +52,7 @@ Each browser works out its own shots and sends the finished ones, so nothing is 
 - `server/server.js`: the multiplayer server. It serves the game, creates and joins games, passes scores on and saves the games, each in a file, for 14 days after the last stroke
 - `server/tours.js`: the monthly tours on the server, each in a file
 - `server/club.js`: the numbers for the clubhouse, in one file
+- `server/visits.js`: counts visits, and `server/visits.html` shows them to the owner
 - `server/devices.js`: the rounds of linked devices, in one file for each player, and the codes that link them
 - `js/replay.js`: which cameras a replay uses, and where they stand
 - `js/scene.js`: land, grass, sea, sky, light and mist, trees, birds, flag and divots
@@ -78,6 +79,16 @@ Each browser works out its own shots and sends the finished ones, so nothing is 
 - `sw.js`: saves the game on the device and starts it without a connection
 
 Saved rounds know their course by its place in `G.COURSES`, so add new courses at the end of the list in `tools/courses.js`, and run it. Do that also when a course file has changed. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
+
+**Visits.** `server/visits.js` counts visitors, rounds begun and finished, the sites people came from, and how often a limit stopped someone. It saves one line of totals a day for a year, and nothing that tells who it was. The owner sees them on a page with a secret link. This writes the link, on the Pi:
+
+```bash
+sudo kubectl -n production exec deploy/golf -- node server/visits.js
+```
+
+Anyone with the link can see the page. For a new link, remove `visits-key.txt` in the server's data folder and restart the server.
+
+**Load.** `node tools/load.js 200` lets 200 players play online against a server on your own computer, and shows how quick it is. The server takes 300 connected players at most, see `LIMIT` in `server/server.js`.
 
 **Languages.** English stands in the code and in `index.html`, and is the key to the Swedish in `js/sv.js`. Write a text as `tr('Next')` or ``tr`Hole ${n} at ${name}` ``, and add `"Hole {} at {}": "Hål {} på {}"`. `node test/swedish.js` lists texts without Swedish, and Swedish that is no longer used. The language is read when the page loads, so changing it reloads the page. The server answers in English, and the page translates.
 
@@ -173,6 +184,12 @@ node test/month.js
 ```
 
 This plays a monthly tour against the server, over a change of month and with a lost connection.
+
+```bash
+node test/visits.js
+```
+
+This checks that visits are counted without anything that tells who it was, and that only the owner's link shows them.
 
 ```bash
 node test/link.js

@@ -4,7 +4,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'golf-')), cfg = { course:1, 
 let s, at;
 const up = async (o = {}) => { s = create({ data, base:'/golf', grace:50, ...o }); await new Promise(f => s.server.listen(0, '127.0.0.1', f)); at = `http://127.0.0.1:${s.server.address().port}`; };
 const post = async (p, b, h = { 'content-type':'application/json' }) => { const r = await fetch(at + '/golf/api/games' + p, { method:'POST', headers:h, body:typeof b === 'string' ? b : JSON.stringify(b) }); return { status:r.status, ...await r.json().catch(() => ({})) }; };
-const line = async (code, token, origin = at) => { const w = new WebSocket(at.replace('http', 'ws') + '/golf/ws', { origin }), got = []; w.on('message', d => got.push(JSON.parse(d))); w.on('close', c => w.code = c); w.on('error', () => w.bad = true); await new Promise(f => { w.on('open', f); w.on('error', f); }); if (!w.bad) { w.say = m => w.send(JSON.stringify(m)); w.say({ t:'hi', code, token }); await sleep(60); } w.got = got; w.last = t => got.filter(m => m.t === t).at(-1); return w; };
+const line = async (code, token, origin = at) => { const w = new WebSocket(at.replace('http', 'ws') + '/golf/ws', { origin }), got = []; w.on('message', d => got.push(JSON.parse(d))); w.on('close', c => w.code = c); w.on('error', () => w.bad = true); await new Promise(f => { w.on('open', f); w.on('error', f); }); if (!w.bad) { w.say = m => w.send(JSON.stringify(m)); w.say({ t:'hi', code, token }); for (let i = 0; i < 300 && !got.length && !w.code; i++) await sleep(10); await sleep(60); } w.got = got; w.last = t => got.filter(m => m.t === t).at(-1); return w; };
 (async () => {
   await up();
   // the game itself, and nothing else from the disk
