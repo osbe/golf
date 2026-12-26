@@ -658,5 +658,5 @@ G.SV = {
   "lost|by": "förlorade med",
   "{} wins {}|match": "{} vinner med {}",
   "{} & {}": "{}&{}",
-  "E": "par"
+  "E": "E"
 };
