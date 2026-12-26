@@ -53,7 +53,7 @@ const start = async () => {
   keepFiles(); await findNet(b?.code);
   const hot = window.claude?.hot; hot?.snapshot?.(() => ({ playing:play.phase !== 'menu' })); const back = d => { if (d?.playing && B.open().some(playable)) { splash.end(); $('resume').click(); } }; hot?.ready ? hot.ready(back) : back(hot?.data);
 };
-G.debug = { tick:(dt, n = 1) => { while (n--) { update(dt); if (play.phase === 'load') return; film(dt); } S.render(dt, play.wind); }, press, release, get:() => ({ phase:play.phase, P:play.P, R:play.R, st:play.st, club:play.club, dir:play.dir, hole:play.hole, t:play.t, surf:play.surf }), look:(p, l) => { cam.p.set(...p); cam.l.set(...l); }, put:(x, z) => { play.P.ball = { x, z }; play.P.strokes = 1; turn(); }, draw:() => S.render(0, play.wind) };
+G.debug = { tick:(dt, n = 1) => { while (n--) { update(dt); if (play.phase === 'load') return; film(dt); } S.render(dt, play.wind); }, press, release, get:() => ({ phase:play.phase, P:play.P, R:play.R, st:play.st, club:play.club, dir:play.dir, hole:play.hole, t:play.t, surf:play.surf }), look:(p, l) => { cam.p.set(...p); cam.l.set(...l); }, put:(x, z, n = 1) => { play.P.ball = { x, z }; play.P.strokes = n; turn(); }, draw:() => S.render(0, play.wind) };
 if (window.THREE) { splash.to(.25); $('menu').inert = true; setTimeout(start, 30); } else { splash.end(); $('fail').hidden = false; $('fail').textContent = tr('The 3D library could not be loaded. Check the connection and reload.'); }
 
 G.start = { ask, onward, pace, rest, sharp, splash };

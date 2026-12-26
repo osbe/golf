@@ -43,6 +43,7 @@ const hud0 = () => { $('hint').textContent = ''; };
 const nextUp = left => { const off = left.filter(p => !p.strokes);
   return off.length ? off.sort((a, b) => (a.last ?? 0) - (b.last ?? 0) || a.id - b.id)[0] : left.find(p => tapFor(p)) || left.sort((a, b) => dist(b.ball, play.hole.pin) - dist(a.ball, play.hole.pin))[0]; };
 const tapFor = p => !play.R.lesson && p.strokes ? G.tapin(play.hole, p.ball, play.R.level === 0, play.R.level === 0 && !p.cpu) : null;   // whoever has only a tap-in left finishes at once
+const tapWord = () => { const s = play.P.strokes + 1, w = [tr('Albatross'), tr('Eagle'), tr('Birdie'), tr('Par'), tr('Bogey'), tr('Double bogey')][s - play.hole.par + 3]; return w ? w.toLowerCase() : tr`${s} strokes`; };
 const SKILL = [2.6, 1.8, 1.4];
 let mind = null;                    // a computer player's thinking, a few milliseconds per frame
 const turn = () => {
@@ -57,7 +58,7 @@ const turn = () => {
   if (play.club.splash && !play.P.cpu) $('hint').textContent = tr('Splash: swing big, the sand takes most of it') + (play.R.level ? tr('. Early is heavy and short, late is thin and long') : '');
   if (play.R.players.length > 1) toast(tr`${play.P.name} to play`, 0, 1500);
   play.P.plan = null; mind = play.P.cpu ? G.ponder(play.hole, play.P.ball, play.wind, Math.random, SKILL[play.R.level], G.RIVALS[play.P.rival || 0]) : null;
-  if (play.tap = tapFor(play.P)) { mind = null; play.phase = 'tap'; body.className = 'wait'; play.dir = play.tap.dir; useClub(play.tap.club.i); S.pline.visible = S.showGrid = false; $('hint').textContent = ''; behind(); snap(); }
+  if (play.tap = tapFor(play.P)) { mind = null; play.phase = 'tap'; body.className = 'wait'; play.dir = play.tap.dir; useClub(play.tap.club.i); S.pline.visible = S.showGrid = false; $('hint').textContent = ''; behind(); snap(); toast(play.R.players.length > 1 ? tr`${play.P.name} taps in for ${tapWord()}` : tr`Tapping in for ${tapWord()}`, 0, 2200); }
 };
 const fans = (kind, v, else_) => { if (!G.crowd.on) { if (else_) G.audio.play('clap', else_); return; } play.shot.fans = [kind, v, play.st.x, play.st.z]; G.crowd.react(kind, v, play.st.x, play.st.z); };   // the gallery at a tournament, or a few hands clapping
 const missed = () => { const s = play.shot, d = dist(play.st, play.hole.pin); if (!play.st.putt || s.sigh) return; s.near = Math.min(s.near ?? d, d); if (s.near < (s.from < 5 ? .5 : .25) && d > s.near + .02) sigh(); };   // a putt has just gone close past the hole: they see it then, not when the ball stops
