@@ -70,7 +70,7 @@ Each browser works out its own shots and sends the finished ones, so nothing is 
   - `js/teach.js`: the three lessons for someone new
   - `js/start.js`: starts the game, finds new versions, and draws every picture
 - `js/sound.js`: makes the sounds of voices, ball and ground, in code. Open `test/sounds.html` to hear every sound
-- `js/clips.js`: recordings of strokes and applause, loaded when the first round begins
+- `js/clips.js`: recordings of strokes, applause and the ball in the cup, loaded when the first round begins
 - `js/audio.js`: plays them, and makes the wind, sea and birds
 - `js/util.js`: shared maths
 - `js/lang.js`: the game in English or Swedish

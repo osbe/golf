@@ -39,5 +39,5 @@ The code is under the [MIT licence](LICENSE). The map data in the course files, 
 - Copernicus DEM GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved
 - Mapzen Terrain Tiles, hosted on AWS
 - [three.js](https://threejs.org), MIT licence, and the fonts Barlow and Barlow Condensed, SIL Open Font License in `fonts/OFL.txt`
-- Strokes and applause: recordings by Scottrex05, yukon456, fluctuating_frequency, 170129, mattheos, MaoDin204, craigsmith and kywr on [Freesound](https://freesound.org), and by Sandermotions and Thore on [Wikimedia Commons](https://commons.wikimedia.org). All are CC0 or public domain. `js/clips.js` has a link to each
+- Strokes, applause and the ball in the cup: recordings by Scottrex05, zolopher, yukon456, MioMeg, inbeeld, fluctuating_frequency, mattheos, MaoDin204, craigsmith and kywr on [Freesound](https://freesound.org), and by Sandermotions and Thore on [Wikimedia Commons](https://commons.wikimedia.org). All are CC0 or public domain. `js/clips.js` has a link to each
 - High Resolution Canopy Height Maps by Meta and World Resources Institute, CC BY 4.0

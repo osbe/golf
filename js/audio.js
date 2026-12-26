@@ -1,4 +1,4 @@
-// Plays the sounds, each in a few versions. js/clips.js has recordings of strokes and applause, js/sound.js makes the rest when the first round begins. The air and the birds are made here, on the spot.
+// Plays the sounds, each in a few versions. js/clips.js has recordings of strokes, applause and the ball in the cup, js/sound.js makes the rest when the first round begins. The air and the birds are made here, on the spot.
 {
 let ac, out, noise, amb, sc = { site:false, wind:2, mood:{ t:.4, mist:0, dull:0 } }; const A = G.audio = { on:true };
 A.start = () => {
@@ -40,8 +40,8 @@ const call = () => {
 A.toggle = () => { A.on = !A.on; if (out) out.gain.value = A.on ? .8 : 0; return A.on; };
 const tone = (f, len, v, type = 'sine', at = 0, to = f) => { if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); };
 // How many versions of each, so that no two sound the same, and how loud. The people come last, as they take the longest.
-const HAVE = { bounce:[4, .32], whoosh:[3, .1], cup:[3, .42], sand:[3, .42], thud:[3, .4], knock:[3, .45], trunk:[3, .6], leaves:[3, .3], pin:[3, .4], splash:[2, .35], oh:[2, .2], cheer:[2, .2] };
-const CLIPS = { putt:.4, chip:.5, iron:.7, wood:.8, few:.5, some:.42, many:.45 }, VER = document.currentScript?.src.split('?')[1];   // recordings: how loud
+const HAVE = { bounce:[4, .32], whoosh:[3, .1], sand:[3, .42], thud:[3, .4], knock:[3, .45], trunk:[3, .6], leaves:[3, .3], pin:[3, .4], splash:[2, .35], oh:[2, .2], cheer:[2, .2] };
+const CLIPS = { putt:.22, chip:.74, iron:.34, wood:.68, cup:.42, few:.5, some:.42, many:.45 }, VER = document.currentScript?.src.split('?')[1];   // recordings: how loud
 const bank = {}; let last = {};
 const add = (n, o) => { const b = ac.createBuffer(o.length, o[0].length, ac.sampleRate); o.forEach((d, c) => b.copyToChannel(d, c)); (bank[n] ||= []).push(b); };
 // A recording can begin with a little silence, more in some browsers than in others: skip it, so that a stroke is heard when the club meets the ball
@@ -61,6 +61,7 @@ const hear = (n, v = 1, bend = .03) => {
 A.ready = () => clips === 2 && Object.keys(CLIPS).every(n => bank[n]?.length) && Object.keys(HAVE).every(n => bank[n]?.length === HAVE[n][0]);   // for tests
 // The bigger the crowd and the better the shot, the more people you hear, not only louder ones. v: 0 to 1
 const PLAY = {
+  cup:v => hear('cup', v, .05),
   putt:v => hear('putt', .3 + .9 * v), clap:v => v > 1.5 ? hear('some', .9) : hear('few', .5 + .4 * v), claps:v => v < .3 ? hear('few', .5 + v) : v < .6 ? hear('some', .35 + v) : hear('many', .3 + .7 * v), cheer:v => { hear('cheer', .25 + .75 * v); hear(v < .45 ? 'some' : 'many', .45 + .55 * v); }, oh:v => hear('oh', .3 + .7 * v), tick:() => tone(900, .03, .06, 'square'),
 };
 A.play = (n, v = 1) => { if (!ac || !A.on) return; (PLAY[n] || (v => hear(n, v)))(v); };
