@@ -20,4 +20,12 @@ for (const n of ['Pitching wedge', 'Gap wedge', 'Sand wedge', 'Lob wedge']) { co
   assert.equal(G.tapin(...at(0, .32)), null); assert.equal(G.tapin({ ...at(0, 0)[0], surf:() => 'fringe' }, { x:0, z:.2 }), null);
 }
 const seven = spun('7 iron'); assert(seven.back < .1 && seven.end > 2 && seven.end < spun('7 iron', { err:.2 }).end, 'a 7 iron: ' + seven.end);
+{ // nothing is quite even: a perfect stroke is not always the same one, short putts are safe, and Novice has none of it
+  for (const [k, q] of Object.entries(G.SURF)) assert(q.bump >= 0, k + ' says how uneven it is');
+  const sd = a => { const m = a.reduce((x, y) => x + y) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length); }, runs = (n, f) => Array.from({ length:n }, (_, i) => { const r = G.rng(i * 7919 + 1); r(); return f(r); });
+  const iron = runs(600, r => G.sim(G.launch({ x:0, z:0, dir:0, club:club('7 iron'), power:1, surf:'fairway', hole:green, rnd:r }), green, null, r)), side = sd(iron.map(s => s.x)), long = sd(iron.map(s => s.z)); assert(side > .8 && side < 2.5 && long > 1 && long < 3, `7 iron ${side} ${long}`);
+  const holed = (d, easy) => { const h = { ...green, pin:{ x:0, y:0, z:-d } }, c = G.CLUBS.find(q => q.putter && q.range >= d * 1.25); return runs(600, r => G.sim(G.launch({ x:0, z:0, dir:0, club:c, power:(d + .4) / c.range, surf:'green', hole:h, rnd:easy ? () => .5 : r }), h, null, r, easy, 1 / 240).mode === 'cup').filter(Boolean).length / 600; };
+  const near = [1, 2, 3, 5, 8, 12].map(d => holed(d)); assert(near[1] > .99 && near[2] > .95 && near[3] > .7 && near[3] < .95 && near[4] > .45 && near[4] < .75 && near[5] < .6, 'perfect putts holed: ' + near); assert.equal(holed(12, true), 1, 'Novice');
+  const still = [1, 2].map(() => G.sim(hit('7 iron', green), green)); assert(still[0].x === 0 && still[0].z === still[1].z, 'the caddie works without chance');
+}
 console.log(`3 wood runs ${wood.toFixed(0)} m onto the green, 5 iron ${iron.toFixed(0)} m, wedge ${wedge.toFixed(0)} m. A pure sand wedge comes back ${spun('Sand wedge').back.toFixed(1)} m. greens ok`);

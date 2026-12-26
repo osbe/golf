@@ -90,24 +90,29 @@ G.launch = ({ x, z, dir, club, power, err = 0, curve = 0, height = 0, len = 1, s
   const y = hole.hAt(x, z) + R, lie = G.SURF[surf], wob = () => (rnd() + rnd() + rnd() - 1.5) * 1.3;
   const s = { x, y, z, y0:y, t:0, mode:'air', wx:0, wy:0, wz:0, ev:[], dry:{ x, z }, x0:x, z0:z, putt:!!club.putter };
   if (club.putter) {
-    const d = club.range * power * (1 + wob() * .012), v = pace(d), a = dir + err * .02;
+    const d = club.range * power * (1 + wob() * .012), v = pace(d), a = dir + err * .02 + wob() * PUTT;
     return Object.assign(s, { mode:'roll', vx:Math.sin(a) * v, vz:-Math.cos(a) * v, vy:0 });
   }
   if (club.touch) curve = height = 0; s.bite = biteOf(club, surf, err);
-  const over = club.touch ? 0 : Math.max(0, power - 1); let k = factor(G.shape(club, curve, height).tab, power * G.liePower(club, surf) * (1 + wob() * lie.var)) * (club.splash ? 1 : 1 - .04 * err * err), low = 0;
+  const over = club.touch ? 0 : Math.max(0, power - 1); let k = factor(G.shape(club, curve, height).tab, power * G.liePower(club, surf) * (1 + wob() * (lie.var + PURE))) * (club.splash ? 1 : 1 - .04 * err * err), low = 0;
   if (club.splash) { k *= Math.sqrt(err < 0 ? 1 + .6 * err : 1 + .4 * err); low = Math.max(0, err) * .4; err *= .25; }   // too early digs in behind the ball: heavy, short. Too late takes no sand: thin, low and long
   err *= 1 + over * 7;
   k *= PACE[height + 1]; if (!club.touch) k *= len; const v = club.v * k, up = club.a * (club.splash ? 1 - low : surf === 'bunker' ? 1.12 : 1) * LOFT[height + 1], spin = club.spin * SPIN[height + 1] * lie.spin;
-  const a = dir + err * .075 + wob() * lie.var * .5 - (curve && shaped(club, curve, height, k, up, spin).turn);   // a draw or a fade starts beside the line and bends back to it
+  const a = dir + err * .075 + wob() * (lie.var * .5 + PURE) - (curve && shaped(club, curve, height, k, up, spin).turn);   // a draw or a fade starts beside the line and bends back to it
   s.vx = Math.sin(a) * Math.cos(up) * v; s.vz = -Math.cos(a) * Math.cos(up) * v; s.vy = Math.sin(up) * v;
   const w = spin * k, tilt = err * .42 + curve * BEND;   // tilted spin axis bends the flight
   s.wx = Math.cos(a) * Math.cos(tilt) * w; s.wz = Math.sin(a) * Math.cos(tilt) * w; s.wy = -Math.sin(tilt) * w;
   return s;
 };
 
+// Nothing is quite even. PURE: how much a perfect strike varies, in length and in line. PUTT: the same for the line of a putt, in radians. KICK: how much the ground leans at random where a ball lands.
+// knock: every EACH metres of roll the ball gets a small push to the side and in speed, more when it is slow. With rnd = .5 there is no chance at all, so the caddie's advice and the aim stay clean, and on the Novice level (easy) the ground is even.
+const PURE = .008, PUTT = .004, KICK = .03, EACH = .4;
+const knock = (s, v, bump, rnd) => { const a = (rnd() + rnd() - 1) * bump * Math.min(2, 1.5 / v), k = 1 + (rnd() - .5) * bump, x = s.vx; s.vx = (x - s.vz * a) * k; s.vz = (s.vz + x * a) * k; };
+
 const say = (s, type, v = 0) => s.ev.push({ type, v, x:s.x, y:s.y, z:s.z });
-const bounce = (s, hole, h) => {
-  const S = G.SURF[hole.surf(s.x, s.z)], [gx, gz] = hole.grad(s.x, s.z); s.y = h + R;
+const bounce = (s, hole, h, rnd) => {   // rnd: none on even ground
+  const S = G.SURF[hole.surf(s.x, s.z)]; let [gx, gz] = hole.grad(s.x, s.z); s.y = h + R; if (rnd) { gx += (rnd() + rnd() - 1) * KICK; gz += (rnd() + rnd() - 1) * KICK; }
   let l = Math.hypot(gx, 1, gz), nx = -gx / l, ny = 1 / l, nz = -gz / l;
   // Turf gives: a fast ball digs a mark whose face leans back at it.
   const sp = Math.hypot(s.vx, s.vy, s.vz), hv = Math.hypot(s.vx, s.vz) || 1e-6, lean = Math.min(.3, .27 * sp / 18.6 * Math.atan2(-s.vy, hv) / .77) * .8;
@@ -140,7 +145,7 @@ G.step = (s, dt, hole, wind, rnd, easy) => {
     if (hole.out(s.x, s.z)) { s.mode = 'rest'; return; }
     if (s.y - R <= Math.max(h, lv)) {
       if (h < lv) { s.y = lv; say(s, 'splash', Math.hypot(s.vx, s.vy, s.vz)); s.mode = 'water'; return; }
-      bounce(s, hole, h);
+      bounce(s, hole, h, easy ? null : rnd);
     }
     if (s.y - pin.y < 2.2 && Math.hypot(s.x - pin.x, s.z - pin.z) < .035 && !s.hitPin) {
       s.hitPin = 1; say(s, 'pin'); s.vx *= -.18; s.vz *= -.18; s.vy *= .4; s.bite = 0; s.wx *= .2; s.wy *= .2; s.wz *= .2;   // the stick takes the spin too
@@ -160,6 +165,7 @@ G.step = (s, dt, hole, wind, rnd, easy) => {
     if (v < .035 && pull <= (S.roll + slow) * 1.05) { s.mode = 'rest'; return; }
     s.vx -= g * 5 / 7 * gx * dt; s.vz -= g * 5 / 7 * gz * dt;
     if (v > 1e-4) { const f = Math.max(0, 1 - (slowing(S, v) + slow) / v * dt); s.vx *= f; s.vz *= f; }
+    if (!easy && (s.run = (s.run || 0) + v * dt) > EACH) { s.run = 0; knock(s, v, S.bump, rnd); }
     s.x += s.vx * dt; s.z += s.vz * dt;
     const h = hole.hAt(s.x, s.z), lv = hole.level(s.x, s.z); s.y = h + R;
     if (h > lv + .1) s.dry = { x:s.x, z:s.z };
@@ -258,7 +264,7 @@ G.ponder = function* (hole, ball, wind, rnd, skill, me = G.RIVALS[0]) {  // a co
   const ideas = [], n = r => (r() + r() + r() - 1.5) * skill * own, wide = surf === 'green' ? .012 : .02;
   const value = (o, r) => { const s = G.sim(G.launch({ ...ball, ...o, len, surf, hole, rnd:r }), hole, wind, r);
     return s.mode === 'cup' ? 0 : s.mode === 'water' ? 1.3 + worth(hole, s.dry) : hole.oob(s.x, s.z) ? 2.2 + worth(hole, ball) : worth(hole, s); };
-  const attempt = (club, dir, power, curve = 0, height = 0) => { const o = { club, dir, power, curve, height }, v = value(o, G.rng(7)); ideas.push({ ...o, v }); if (v < best.v) best = ideas.at(-1); };
+  const attempt = (club, dir, power, curve = 0, height = 0) => { const o = { club, dir, power, curve, height }, v = value(o, surf === 'green' ? () => .5 : G.rng(7)); ideas.push({ ...o, v }); if (v < best.v) best = ideas.at(-1); };
   if (surf === 'green') {
     const club = sug.club, a0 = G.heading(ball, hole.pin), p0 = (D + .35) / club.range;
     for (const k of [1, .85, 1.15, .7, 1.3, 1.5]) for (let i = -9; i <= 9; i++) yield attempt(club, a0 + i * Math.min(.03, .05 / Math.max(D, .5) + .012), Math.min(1, p0 * k));

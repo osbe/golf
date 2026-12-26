@@ -9,6 +9,8 @@ New to the game? Press Learn to play on the first page, or under Settings: three
 
 How far you swing sets the tempo. A short backswing comes down slowly, so the snap is easy. Swing past full, into the red, for up to 10% more length: the club comes down fast, the snap is hard to time, and a miss bends more. Novice has no red area, as there is no snap to risk.
 
+Nothing is quite even. Even a perfect strike varies a little in length and line, the ground can kick the ball a touch to the side where it lands, and a rolling ball gets small knocks on the way: least on greens, most in long grass. A perfect putt from two metres as good as always drops, but one from eight metres can miss. Novice has none of this.
+
 What a miss costs also depends on the shot. The same small miss bends more with a driver or from heavy rough than with a wedge from the fairway. After a miss, the meter colours the gap between the line and your tap, from yellow for a small miss to red for a big one, and says early or late. Only good strokes get a message on the screen.
 
 **Shape the shot** with the Shape button, or A and D for a draw (bends left) or a fade (bends right), and W and S for a higher or lower ball. A bent shot starts beside your line and comes back to it, so aim where you want it to land: a driver swings about 8 metres wide on the way. Low shots fly under branches and wind and roll more, high shots stop faster. All of them are harder to time. Every shot starts out straight, and chips, splashes and putts can't be shaped.

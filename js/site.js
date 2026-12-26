@@ -27,8 +27,8 @@ const nearest = (list, x, z, m = 14) => { let d = 99; for (const b of list) if (
 const lineD = (list, x, z, m = 5) => { let d = 99; for (const b of list) if (inside(b, x, z, m)) { let q = 1e18; const p = b.p; for (let i = 1; i < p.length; i++) { const a = p[i - 1], e = p[i], k = segQ(x, z, a[0], a[1], e[0], e[1]); if (k < q) q = k; } d = Math.min(d, Math.sqrt(q) - (b.w || 0)); } return d; };
 const cross = (a, b, c, d) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
 
-G.SURF.path = { label:'Path', e:.58, grab:.08, mu:.35, roll:.95, drag:.04, pow:.95, spin:.9, var:.03 };
-G.SURF.woods = { label:'Woods', e:.20, grab:.50, mu:.18, roll:3.8, drag:1.3, pow:.76, spin:.5, var:.07 };
+G.SURF.path = { label:'Path', e:.58, grab:.08, mu:.35, roll:.95, drag:.04, pow:.95, spin:.9, var:.03, bump:.02 };
+G.SURF.woods = { label:'Woods', e:.20, grab:.50, mu:.18, roll:3.8, drag:1.3, pow:.76, spin:.5, var:.07, bump:.06 };
 
 G.SiteHole = class extends G.Hole {
   init(n, opt = {}) {
