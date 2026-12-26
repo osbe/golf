@@ -58,8 +58,8 @@ const turn = () => {
   play.P.plan = null; mind = play.P.cpu ? G.ponder(play.hole, play.P.ball, play.wind, Math.random, SKILL[play.R.level], G.RIVALS[play.P.rival || 0]) : null;
 };
 const fans = (kind, v, else_) => { if (!G.crowd.on) { if (else_) G.audio.play('clap', else_); return; } play.shot.fans = [kind, v, play.st.x, play.st.z]; G.crowd.react(kind, v, play.st.x, play.st.z); };   // the gallery at a tournament, or a few hands clapping
-const missed = () => { const s = play.shot, d = dist(play.st, play.hole.pin); if (!play.st.putt || s.sigh) return; s.near = Math.min(s.near ?? d, d); if (s.near < (s.from < 5 ? .5 : .25) && d > s.near + .02) { s.sigh = true; sigh(); } };   // a putt has just gone close past the hole: they see it then, not when the ball stops
-const sigh = () => fans('oh', .6 + .3 * (play.shot.from < 2.5));
+const missed = () => { const s = play.shot, d = dist(play.st, play.hole.pin); if (!play.st.putt || s.sigh) return; s.near = Math.min(s.near ?? d, d); if (s.near < (s.from < 5 ? .5 : .25) && d > s.near + .02) sigh(); };   // a putt has just gone close past the hole: they see it then, not when the ball stops
+const sigh = () => { if (play.shot.sigh) return; play.shot.sigh = true; fans('oh', !play.st.putt || play.shot.from < 2.5 ? .9 : .6); };   // once for each shot
 const teeClap = () => { if (play.phase === 'flight' && play.st.off && play.st.t > .6) { G.crowd.react('clap', play.st.off, play.P.ball.x, play.P.ball.z); play.st.off = 0; } };
 const result = () => {
   wrapShot();
@@ -72,7 +72,7 @@ const result = () => {
   else if (play.hole.oob(b.x, b.z)) { play.P.strokes++; play.P.ball = { ...was }; toast(tr('Out of bounds. Play again with a penalty stroke'), 1, 2800); }
   else {
     play.P.ball = b; const s = play.hole.surf(b.x, b.z), d = dist(b, play.hole.pin);
-    toast(play.st.putt ? tr`${near(d)} left` : tr`${D(dist(was, b))}, ${tr(G.SURF[s].label).toLowerCase()}. ${near(d)} to the pin`); if (!play.st.putt && s === 'green' && d < 8) fans(d < 1 ? 'cheer' : 'clap', d < 3 ? .8 : .45, d < 3 ? .7 : 0); else if (play.st.putt && play.shot.from < 5) { if (!play.shot.sigh) sigh(); } else if (play.st.putt && d < .7) fans('clap', .3);
+    toast(play.st.putt ? tr`${near(d)} left` : tr`${D(dist(was, b))}, ${tr(G.SURF[s].label).toLowerCase()}. ${near(d)} to the pin`); if (!play.st.putt && s === 'green' && d < 8) fans(d < 1 && !play.shot.sigh ? 'cheer' : 'clap', d < 3 ? .8 : .45, d < 3 ? .7 : 0); else if (play.st.putt && play.shot.from < 5) sigh(); else if (play.st.putt && d < .7) fans('clap', .3);
   }
   if (!play.P.holed && play.P.strokes >= play.hole.par + 7) { play.P.holed = true; play.P.scores[play.R.i] = play.P.last = play.P.strokes; toast(tr`Picked up at ${play.P.strokes}`, 1); }
   if (play.st.mode === 'cup') { const n = play.P.strokes - play.hole.par, far = play.shot.from; if (!play.st.putt || far > 2.5 || n < 0) feel('yes', n < -1 || !play.st.putt || far > 12 ? 1 : n < 0 || far > 6 ? .75 : .45); } else if (play.st.mode === 'water' || play.hole.oob(b.x, b.z)) feel('oh', 1); else if (play.st.putt && play.shot.from < 3) feel('oh', .8);
@@ -184,7 +184,7 @@ $('bAgain').onclick = $('bTv').onclick = e => { e.currentTarget.blur(); replay()
 const next = () => { if (play.phase !== 'rest') return; play.phase = 'go'; if (play.R.lesson) G.teach.next(); else turn(); };
 const events = () => { for (const e of play.st.ev.splice(0)) { play.shot.ev.push({ ...e, q:play.st.t }); if (!play.shot.land && (e.type === 'bounce' || e.type === 'splash' || e.type === 'leaves')) play.shot.land = play.st.t;
   if (e.type === 'bounce' && play.st.drive) { play.st.drive = false; play.carry = { x:e.x, y:e.y, z:e.z, t:0 }; $('carryD').textContent = D(Math.hypot(e.x - play.st.x0, e.z - play.st.z0)); }
-  noise(e); if (e.type === 'splash') fans('oh', .9); } };
+  noise(e); if (e.type === 'splash') fans('oh', .9); else if (e.type === 'lip') sigh(); } };
 const noise = e => { const a = G.audio, s = play.hole.surf(e.x, e.z);
   if (e.type === 'bounce') { if (s === 'bunker') { a.play('sand', .5); S.burst(e, 'sand', .7); } else if (s === 'path') { if (e.v > .4) a.play('knock', clamp(e.v / 12)); } else if (s === 'rough' || s === 'deep' || s === 'woods') { if (e.v > .7) a.play('thud', clamp(e.v / 14)); } else if (e.v > .7) a.play('bounce', clamp(e.v / 18)); }
   else if (e.type === 'splash') { a.play('splash'); S.burst(e, 'water', 1.6); S.ball.visible = false; } else if (e.type === 'leaves') a.play('leaves'); else if (e.type === 'wood') a.play('trunk'); else if (e.type === 'pin') { a.play('pin'); } else if (e.type === 'cup') { a.play('cup'); S.ball.visible = false; } };
