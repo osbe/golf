@@ -89,6 +89,7 @@ Each browser works out its own shots and sends the finished ones, so nothing is 
 - `js/util.js`: shared maths
 - `js/lang.js`: the game in English or Swedish
 - `js/sv.js`: the Swedish texts
+- `js/ja.js`: the Japanese texts, with the same keys as `js/sv.js`
 - `js/three.js`: three.js 0.149.0, unchanged
 - `sw.js`: saves the game on the device and starts it without a connection
 
@@ -96,7 +97,7 @@ What else has to change when you change something is in [what moves with what](c
 
 Saved rounds know their course by its place in `G.COURSES`, so add new courses at the end of the list in `tools/courses.js`, and run it. Add the name in `server/visits.html` too, and run `node tools/version.js server`. Do that also when a course file has changed. Eighteen Islands, the first course, is no longer played, but its name and pars stay in the list so that old rounds still show.
 
-**Languages.** English stands in the code and in `index.html`, and is the key to the Swedish in `js/sv.js`. Write a text as `tr('Next')` or ``tr`Hole ${n} at ${name}` ``, and add `"Hole {} at {}": "Hål {} på {}"`. `node test/swedish.js` lists texts without Swedish, and Swedish that is no longer used. The language is read when the page loads, so changing it reloads the page. The server answers in English, and the page translates.
+**Languages.** English stands in the code and in `index.html`, and is the key to the Swedish in `js/sv.js`. Write a text as `tr('Next')` or ``tr`Hole ${n} at ${name}` ``, and add `"Hole {} at {}": "Hål {} på {}"`. `node test/swedish.js` lists texts without Swedish, and Swedish that is no longer used. The Japanese in `js/ja.js` has the same keys, and `node test/japanese.js` checks it the same way. The language is read when the page loads, so changing it reloads the page. The server answers in English, and the page translates.
 
 **Saved files.** `sw.js` saves each version whole, by its number, and takes the list of files from `index.html` and the style sheets. Each file there has a mark of what is in it, as in `game.js?v=3f9a12c4`, so a new version fetches only the files that have changed and copies the rest from the version before. A file that is fetched later, such as a course, is named with `<link rel="later">`, and `G.file` gives its address. The start page is always asked for first. On localhost all files are, so you see your changes at once.
 

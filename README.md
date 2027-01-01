@@ -17,7 +17,7 @@ Have you played one of the courses for real? Then you can also [make a film of y
 - **Many ways to play**: stroke play, match play, skins, tournaments with a gallery, a tour over all eight Blekinge courses, and an away match against Småland.
 - **Online with friends**, up to 30 in a game. Everyone plays when it suits them, and you see how the others did on a hole when you have finished it yourself. Then you can watch their shots. There is also a new tour every month.
 - **Your rounds**, with scorecards, statistics and replays. Begin a round on the computer and finish it on the phone.
-- **Works without a connection** after the first start, and can be installed as an app. In English and Swedish.
+- **Works without a connection** after the first start, and can be installed as an app. In English, Swedish and Japanese.
 
 <p>
   <img src="docs/phone-menu.jpg" width="32%" alt="The first page on a phone: single player, multiplayer and Learn to play">

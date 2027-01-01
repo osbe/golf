@@ -109,7 +109,7 @@ const opts = () => {
 };
 const segs = () => {
   if (play.phase === 'menu') draw();
-  seg('lang', ['English', 'Svenska'], +(G.lang === 'sv'), i => { const l = i ? 'sv' : 'en'; if (l === G.lang) return; set.lang = l; keep(); location.reload(); });   // the texts are read when the page loads
+  seg('lang', ['English', 'Svenska', '日本語'], ['en', 'sv', 'ja'].indexOf(G.lang), i => { const l = ['en', 'sv', 'ja'][i]; if (l === G.lang) return; set.lang = l; keep(); location.reload(); });   // the texts are read when the page loads
   seg('units', [tr('Yards'), tr('Metres')], +(set.units === 'm'), i => set.units = i ? 'm' : 'yd'); seg('sound', [tr('Off'), tr('On')], set.sound, i => { if (+G.audio.on !== i) G.audio.toggle(); set.sound = i; }); seg('again', [tr('Off'), tr('Great shots')], set.again, i => set.again = i); seg('qual', [tr('Fast'), tr('Balanced'), tr('Finest')], set.qual, i => { set.qual = i; G.start.pace.reset(i); G.start.sharp(); }); $('qualN').textContent = [tr('For phones and older computers. It runs smoothly and saves the battery.'), tr('Finer grass, shadows and trees, for most computers.'), tr('Everything at its best, for a fast graphics card.')][set.qual];
 };
 const rows = () => {                // friends on this device: two people, and up to two more who can be computer players

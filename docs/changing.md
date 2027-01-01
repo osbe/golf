@@ -8,7 +8,7 @@ Find what you are changing, and do what stands beside it. Then run the tests nam
 | --- | --- | --- |
 | Any file in `js` or `css` | `node tools/version.js`, once for each release | `node test/version.js` |
 | A new file in `js` | A script tag in `index.html`, after the files it uses. A line in [the list of files](developing.md#the-files) | `node test/version.js`, `node test/docs.js` |
-| A text the player sees | Its Swedish in `js/sv.js`, and remove Swedish that is no longer used | `node test/swedish.js` |
+| A text the player sees | Its Swedish in `js/sv.js` and its Japanese in `js/ja.js`, and remove texts that are no longer used | `node test/swedish.js`, `node test/japanese.js` |
 | Clubs, flight, bounce or roll: `js/physics.js`, `js/course.js` | The table of [how a ball rolls](developing.md#how-a-ball-flies-and-rolls), and the lessons in `js/teach.js` if they count on it | `node test/sim.js 3 1`, `node test/green.js` |
 | What `js/physics.js`, `js/course.js`, `js/site.js` or `js/rivals.js` needs from other files | The list of files for the computer's players in `js/field.js`. They play in a web worker, without the page | `node test/browser.js` |
 | The hole and the flagstick: `over`, `caught` and `stick` in `js/physics.js` | How often putts drop on each level. `EDGE` is a little wider than the hole looks to keep that as it was. `G.fall` is only for the eye | `node test/green.js`, and a round with putts on Novice and Pro |

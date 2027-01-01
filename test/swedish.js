@@ -17,7 +17,7 @@ const code = (s, i, end, from) => {  // reads code from i up to an unmatched }, 
   if (end) throw new Error(from + ': a text without an end'); return i;
 };
 const text = (s, i, ours, from) => { let k = ''; for (i++; s[i] !== '`'; i++) { if (s[i] === '\\') { k += s.slice(i, i + 2); i++; } else if (s.startsWith('${', i)) { i = code(s, i + 2, true, from); k += '{}'; } else k += s[i]; } if (ours) need(un(k), from); return i; };
-for (const f of fs.readdirSync(path.join(__dirname, '../js')).filter(f => f.endsWith('.js') && !['three.js', 'sv.js', 'lang.js', 'courses.js'].includes(f))) code(read('js/' + f), 0, false, 'js/' + f);
+for (const f of fs.readdirSync(path.join(__dirname, '../js')).filter(f => f.endsWith('.js') && !['three.js', 'sv.js', 'ja.js', 'lang.js', 'courses.js'].includes(f))) code(read('js/' + f), 0, false, 'js/' + f);
 const inCode = n;
 
 // The page itself, but for names

@@ -6,7 +6,7 @@ const { $, FOES, MATES, SIDES, TEAM, THERE, TOUR, days, esc, many, parOf, rel, s
 
 // ---- Tournament ----
 const live = new Set(); play.due = []; let played = 0, newsT;    // live: who in the field has finished the hole you are on. due: when the others will
-const place = e => e.out ? '–' : (e.tie ? 'T' : '') + e.pos, nth = n => n + (G.lang === 'sv' ? n % 10 && n % 10 < 3 && (n % 100 < 11 || n % 100 > 12) ? ':a' : ':e' : ['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'), spot = n => G.lang === 'sv' && ['', 'etta', 'tvåa', 'trea', 'fyra', 'femma', 'sexa', 'sjua', 'åtta', 'nia', 'tia'][n] || nth(n), placed = e => e.tie ? tr`tied ${spot(e.pos)}` : spot(e.pos);
+const place = e => e.out ? '–' : (e.tie ? 'T' : '') + e.pos, nth = n => G.lang === 'ja' ? String(n) : n + (G.lang === 'sv' ? n % 10 && n % 10 < 3 && (n % 100 < 11 || n % 100 > 12) ? ':a' : ':e' : ['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'), spot = n => G.lang === 'ja' ? n + '位' : G.lang === 'sv' && ['', 'etta', 'tvåa', 'trea', 'fyra', 'femma', 'sexa', 'sjua', 'åtta', 'nia', 'tia'][n] || nth(n), placed = e => G.lang === 'ja' ? (e.tie ? '同' : '') + spot(e.pos) : e.tie ? tr`tied ${spot(e.pos)}` : spot(e.pos);
 const extra = () => play.R.i >= play.R.n && !play.R.net && !play.R.league && !play.R.team;      // a playoff
 const fieldOut = () => {             // send the field out on this hole, and on the next so that nobody has to wait
   live.clear(); played = 0; play.due = []; news(''); if (extra()) return;

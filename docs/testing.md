@@ -154,9 +154,10 @@ These check that every file has the right mark, that the server has a new versio
 
 ```bash
 node test/swedish.js
+node test/japanese.js
 ```
 
-This lists texts without Swedish, and Swedish that is no longer used.
+These list texts without Swedish or Japanese, and texts that are no longer used.
 
 ```bash
 node test/backup.js
