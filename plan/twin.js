@@ -73,6 +73,7 @@ T.solve = (h, bag, w) => {
 // job: { course: its place in G.COURSES, n: hole from 0, tee, bag, wind }. The flag is in the middle of the green
 T.middle = h => { const g = h.main, p = [[g.x, g.z], [h.pin.x, h.pin.z]].find(p => h.ownD(...p) < -1) || [h.pin.x, h.pin.z]; h.pin = { x:p[0], z:p[1], y:h.hAt(...p) }; return h; };
 T.blow = (h, [v, from]) => { const a = from * Math.PI / 180, o = h.loc(0, 0), p = h.loc(-Math.sin(a) * v, -Math.cos(a) * v); return { x:p[0] - o[0], z:p[1] - o[1] }; };   // the wind as the hole lies
+T.feel = (h, wind) => { const b = T.blow(h, wind), a = Math.atan2(b.x, -b.z) - Math.atan2(h.pin.x, -h.pin.z); return wind[0] ? ['with you', 'with you and from the left', 'from the left', 'against you and from the left', 'against you', 'against you and from the right', 'from the right', 'with you and from the right'][(Math.round(a / Math.PI * 4) % 8 + 8) % 8] : ''; };   // the same in words, for one who stands on the tee and looks at the flag
 T.work = j => { const h = T.middle(G.COURSES[j.course].make(j.n, 3, Math.max(0, G.TEES.findIndex(t => t[0] === j.tee)))); return T.solve(h, j.bag, T.blow(h, j.wind)); };
 
 // ---- The page's side ---- hands out one hole at a time to some workers. done(n, hole) after each. Answers with a way to stop
