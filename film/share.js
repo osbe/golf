@@ -1,11 +1,11 @@
 // Rounds that are shared between a phone, a computer and the generator, over the same kind of server as the game uses. The same code runs in the page and in the generator. Knows nothing about the screen.
-// Also the player's clubs and plans, see twin.js. An older page or program leaves them alone.
+// The player's clubs and plans come the same way, see plan/twin.js. Here they are only kept as they came, and cleaned by the page that reads them.
 // The server keeps them as it keeps linked devices for the game (server/devices.js), in a place of their own. Every round is sent whole when it has changed, and the latest one counts, so it does not matter in which order things arrive.
 // A shared round has more than round.js says. live: 1 in a hole that is being played, see page/live.js. id. film: { auto: 1 to film each hole when it is ready, ask: when the whole film was asked for, look: size, fps, fine and tracer, gen: the device that films it, or nothing for the first one, skip: holes from 0 that are not filmed ahead, as they were stopped }
 // A generator tells how it goes in an item of its own, gen- and the number of its device: { v, card, times, rounds:{ id: { state, part, text, holes: those that are filmed, made: the name of the film, ask: the one it was asked for, hole: the one that is being filmed, left: seconds that are left, first: how many films come before it } } }
 {
 const S = G.share = { V:1 }, W = G.round, num = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e5, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, spot = p => Array.isArray(p) && p.length === 2 && p.every(num) ? [p[0], p[1]] : undefined, bare = o => { for (const k in o) if (o[k] === undefined) delete o[k]; return o; };
-S.ROUND = /^r-[a-z0-9-]{6,30}$/; S.GEN = /^gen-\d{1,6}$/; S.id = () => `r-${Date.now().toString(36)}-${Array.from(crypto.getRandomValues(new Uint8Array(5)), v => (v % 36).toString(36)).join('')}`;
+S.ROUND = /^r-[a-z0-9-]{6,30}$/; S.GEN = /^gen-\d{1,6}$/; S.TWIN = /^twin(-[a-z]+)?$/; S.id = () => `r-${Date.now().toString(36)}-${Array.from(crypto.getRandomValues(new Uint8Array(5)), v => (v % 36).toString(36)).join('')}`;
 // Only what a round should hold, always in the same order, or null. It comes from outside, so nothing is taken for granted
 S.clean = r => {
   try { if (W.wrong(r) || r.holes.some(q => q.shots.length > 30)) return null; } catch { return null; } const f = r.film && typeof r.film === 'object' ? r.film : null, l = f?.look && typeof f.look === 'object' ? f.look : {};
@@ -43,8 +43,8 @@ S.device = ({ load, keep, name, news = () => {}, now = Date.now }) => {
       const a = await post('sync', { key, since:me.since || 0, items }); if (me.key !== key) return; if (a.reset) { me.since = 0; for (const q of Object.values(me.items)) delete q.sent; continue; }
       if (!a.full) for (const q of items) { const m = me.items[q.id]; if (m) m.sent = q.at; }   // it may have changed meanwhile, and is then sent again
       for (const q of Array.isArray(a.items) ? a.items : []) {
-        const was = me.items[q.id], gen = S.GEN.test(q.id); const twin = G.twin?.ID.test(q.id); if (!gen && !twin && !S.ROUND.test(q.id) || !int(q.at, 0, 1e14) || was && (was.k === 2 ? q.k !== 2 || q.at <= was.at : q.k !== 2 && q.at <= was.at)) { if (was && was.at === q.at) was.sent = q.at; continue; }
-        let d; try { d = JSON.parse(q.d); } catch { continue; } if (q.k !== 2 && !(d = gen ? S.told(d) : twin ? G.twin.part(q.id, d) : S.clean(d))) continue; me.items[q.id] = { ...(was?.x ? { x:was.x } : {}), k:q.k === 2 ? 2 : 0, at:q.at, d:q.k === 2 ? null : d, sent:q.at }; all.add(q.id);
+        const was = me.items[q.id], gen = S.GEN.test(q.id), twin = S.TWIN.test(q.id); if (!gen && !twin && !S.ROUND.test(q.id) || !int(q.at, 0, 1e14) || was && (was.k === 2 ? q.k !== 2 || q.at <= was.at : q.k !== 2 && q.at <= was.at)) { if (was && was.at === q.at) was.sent = q.at; continue; }
+        let d; try { d = JSON.parse(q.d); } catch { continue; } if (q.k !== 2 && !(d = gen ? S.told(d) : twin ? d && typeof d === 'object' && d : S.clean(d))) continue; me.items[q.id] = { ...(was?.x ? { x:was.x } : {}), k:q.k === 2 ? 2 : 0, at:q.at, d:q.k === 2 ? null : d, sent:q.at }; all.add(q.id);
       }
       me.since = a.rev; me.last = now(); seen(a); D.note = a.full ? 'There is no more room on the server' : ''; save(); if (!a.more && !full.size && (a.full || !Object.values(me.items).some(q => q.sent !== q.at && JSON.stringify(q.d ?? {}).length < 40000))) break;
     } } catch (e) { if (me.key !== key) return; if (e.status === 403) { D.forget(); D.note = 'This device is no longer linked'; } else D.note = e.message; }

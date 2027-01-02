@@ -17,8 +17,8 @@ Find what you are changing, and do what stands beside it. Then run the tests nam
 | Something fetched from another address, or a script inside the page | The browser rules in `tools/files.js` | `node test/browser.js` |
 | Replays, the camera, the swing or the sounds: `js/replay.js`, `js/view.js`, `js/golfer.js`, `js/audio.js`, and replays in `js/game.js` | `film/render/screen.js` uses them to make [films of real rounds](../film/README.md) | `node test/film.js`, and a film with `--small` |
 | How the 3D scene is drawn, its materials or shaders: `js/scene.js`, `js/golfer.js`, `js/crowd.js` | `film/render/look.js` builds on them to draw [films](../film/README.md) in a better way | A film with `--small`. It stops with an error if a shader no longer fits |
-| What a shared round holds, or how it is sent: `film/share.js`, `server/devices.js` | The page on GitHub Pages is new at once, but the server and other people's film programs may be older. Raise `S.V` in `film/share.js` if an older one would not understand | `node test/online.js`, `node test/link.js` |
-| The sums of the plan, `film/twin.js`, or the flight in `js/physics.js` that it uses | Plans that are saved already stay as they were. Look at holes that you know, as luck moves an average by up to a tenth of a stroke | `node test/twin.js`, `node test/browser.js pictures plan` |
+| What a shared round holds, or how it is sent: `film/share.js`, `server/devices.js`. Also the clubs and plans in `plan/twin.js` | The page on GitHub Pages is new at once, but the server and other people's film programs may be older. Raise `S.V` in `film/share.js` if an older one would not understand | `node test/online.js`, `node test/link.js` |
+| The sums of [the plan](../plan/README.md), `plan/twin.js`, or the flight in `js/physics.js` that it uses | Plans that are saved already stay as they were. Look at holes that you know, as luck moves an average by up to a tenth of a stroke | `node test/twin.js`, `node test/browser.js pictures plan` |
 | Keys, touches or a page in the menu | [How to play](playing.md) | `node test/browser.js` |
 
 ## Courses

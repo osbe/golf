@@ -1,6 +1,6 @@
-// The player's twin: hits thousands of shots on a hole with the player's own clubs, distances and misses, and finds a safe and a bold way to the green. No part of a film depends on it.
+// The player's twin: hits thousands of shots on a hole with the player's own clubs, distances and misses, and finds a safe and a bold way to the green.
 // The same file runs twice, as js/field.js does: in the page, and as a worker beside it that does the sums. The worker's name carries the addresses of the files it needs.
-// What is saved, in the page, on the computer and on the server: { v, bag:[{ club, carry, miss, wide, long }], changed: when the bag was, tee, wind:[m/s, degrees it comes from], plans:{ course:{ at, tee, wind, holes:[one for each, or null] } } }
+// What is saved, in the page and on the server: { v, bag:[{ club, carry, miss, wide, long }], changed: when the bag was, tee, wind:[m/s, degrees it comes from], plans:{ course:{ at, tee, wind, holes:[one for each, or null] } } }
 // carry, miss (to the right, left is less than 0), wide and long in metres. Two balls of three end within wide to each side and long in length. null: not known, and then those of a middling golfer count.
 // LEVEL: clubs that are closer than this on average are as good, as luck alone moves the average that much
 // A hole: { ways:[{ kind, avg, bird, par, dbl, wet, ob, shots:[{ club, carry, to, oval, left, lie, fair, next }] }], rest:[{ club, avg, bird, dbl, pen }] }. bird, par, dbl, wet and ob in per cent. to: where the balls lie on average, lie: what is there, fair: how many of them lie on the fairway or the green, oval: two arms from there around two of three, in the course's own metres
@@ -23,7 +23,7 @@ T.clean = d => {
 };
 
 // On the way to the server it is in parts, as it takes 40000 letters for each: twin is the clubs, and twin- with the file of a course is the plan for it
-T.ID = /^twin(-[a-z]+)?$/; T.parts = d => { const { plans, ...bag } = d; return { twin:bag, ...Object.fromEntries(G.LIST.filter(c => plans[c.name]).map(c => ['twin-' + c.file, { v:T.V, plan:plans[c.name] }])) }; };
+T.ID = G.share?.TWIN; T.parts = d => { const { plans, ...bag } = d; return { twin:bag, ...Object.fromEntries(G.LIST.filter(c => plans[c.name]).map(c => ['twin-' + c.file, { v:T.V, plan:plans[c.name] }])) }; };
 T.whole = items => T.clean({ ...items.twin, plans:Object.fromEntries(G.LIST.filter(c => items['twin-' + c.file]).map(c => [c.name, items['twin-' + c.file].plan])) }); T.part = (id, d) => T.parts(T.whole({ [id]:d }))[id] || null; T.time = p => p?.plan?.at || p?.changed || 0;   // part: one of them, cleaned. time: when it was made
 
 // ---- The short game ---- rough numbers for a middling golfer, as the slopes of the greens are not measured. A list says how likely each number of strokes is, from 0

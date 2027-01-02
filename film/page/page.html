@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="/film/page.css">
 </head>
 <body>
-<header><h1>Film your round</h1><button type="button" id="tRounds" data-i="rounds">All rounds</button><nav hidden><button type="button" id="tMap" data-i="map">Holes</button><button type="button" id="tFilm" data-i="film">Film</button><button type="button" id="tCard" data-i="card">Scorecard</button></nav><p id="which1"></p><span id="saved" role="status"></span><button type="button" id="tPlan" data-i="plan">Plan</button><button type="button" id="tLink" data-i="link" class="online" hidden>Devices</button></header>
+<header><h1>Film your round</h1><button type="button" id="tRounds" data-i="rounds">All rounds</button><nav hidden><button type="button" id="tMap" data-i="map">Holes</button><button type="button" id="tFilm" data-i="film">Film</button><button type="button" id="tCard" data-i="card">Scorecard</button></nav><p id="which1"></p><span id="saved" role="status"></span><button type="button" id="tLink" data-i="link" class="online" hidden>Devices</button></header>
 <button type="button" id="now" hidden></button>
 <main id="rounds" hidden><div class="top"><h2>Your rounds</h2><div class="row"><label class="online" id="load" hidden>Open a file<input type="file" id="lFile" accept=".json,application/json"></label><button type="button" id="new" class="main">New round</button></div></div><ul id="rL"></ul></main>
 <main id="card" hidden>
@@ -51,18 +51,6 @@
     <div id="quick"><h3>Quick preview</h3><p class="note">Small and with little detail, to check the balls and the cameras first.</p><div class="row"><select id="part" aria-label="What to preview"></select><button type="button" id="try">Preview</button></div><p id="pT" class="note"></p></div>
   </div></details></aside>
 </main>
-<main id="plan" hidden>
-  <div id="plHoles" class="strip" role="group" aria-label="Holes in the plan"></div>
-  <section><canvas id="plView" role="img" aria-label="Map of the hole with the shots of the plan"></canvas><div id="plAll"></div></section>
-  <aside>
-    <div id="plHole"><h2 id="plT"></h2><div id="plWays"></div><p id="plLevel" class="note"></p></div>
-    <p id="plS" role="status"></p>
-    <details id="plNew"><summary>Make a plan</summary><form id="plForm">
-      <label>Course<select id="plCourse"></select></label><label>Tee<select id="plTee"></select></label><label>Wind, m/s<input id="plWind" type="number" min="0" max="25" step="1" value="0"></label><label>It comes from<select id="plFrom"></select></label>
-      <button class="main" id="plGo">Make the plan</button><button type="button" id="plStop" hidden>Stop</button></form></details>
-    <details id="plBag"><summary>Your clubs</summary><p class="note">Write how far each club carries, in metres. Leave out those you don't have. The rest can be empty. Usual miss is to the right, or with a minus to the left. Spread is how far to each side, and how much too short or long, two balls of three end. The grey numbers are those of a middling golfer.</p><div id="plClubs"></div></details>
-  </aside>
-</main>
 <main id="link" hidden>
   <h2>Devices</h2><p id="lS" role="status"></p>
   <section id="lNew">
@@ -76,6 +64,6 @@
   </section>
 </main>
 <script src="/js/util.js"></script><script src="/js/lang.js"></script><script src="/js/course.js"></script><script src="/js/rivals.js"></script><script src="/js/physics.js"></script><script src="/js/courses.js"></script><script src="/js/site.js"></script>
-<script src="/film/round.js"></script><script src="/film/shots.js"></script><script src="/film/twin.js"></script><script src="/film/ground.js"></script><script src="/film/plan.js"></script><script src="/film/card.js"></script><script src="/film/live.js"></script><script src="/film/page.js"></script>
+<script src="/film/round.js"></script><script src="/film/shots.js"></script><script src="/film/ground.js"></script><script src="/film/card.js"></script><script src="/film/live.js"></script><script src="/film/page.js"></script>
 </body>
 </html>

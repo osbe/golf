@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan your round</title>
+<meta name="theme-color" content="#0d3a29">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header><h1>Plan your round</h1><nav aria-label="Pages"><button type="button" id="tPlan">Plan</button><button type="button" id="tBag">Your clubs</button><button type="button" id="tLink">Devices</button></nav><span id="saved" role="status"></span></header>
+<main id="plan" hidden>
+  <div id="plHoles" class="strip" role="group" aria-label="Holes in the plan"></div>
+  <section><canvas id="plView" role="img" aria-label="Map of the hole with the shots of the plan"></canvas><div id="plAll"></div></section>
+  <aside>
+    <div id="plHole"><h2 id="plT"></h2><div id="plWays"></div><p id="plLevel" class="note"></p></div>
+    <p id="plS" role="status"></p>
+    <details id="plNew"><summary>Make a plan</summary><form id="plForm">
+      <label>Course<select id="plCourse"></select></label><label>Tee<select id="plTee"></select></label><label>Wind, m/s<input id="plWind" type="number" min="0" max="25" step="1" value="0"></label><label>It comes from<select id="plFrom"></select></label>
+      <button class="main" id="plGo">Make the plan</button><button type="button" id="plStop" hidden>Stop</button></form></details>
+  </aside>
+</main>
+<main id="bag" class="text" hidden>
+  <h2>Your clubs</h2>
+  <p>Write how far each club carries, in metres, and leave out those you don't have. The rest can be empty. The grey numbers are those of a middling golfer.</p>
+  <div id="plClubs"></div>
+  <p class="note">Usual miss is to the right, or with a minus to the left. Spread is how far to each side, and how much too short or long, two balls of three end.</p>
+  <h3>From Trackman, or another file</h3>
+  <p>Open a CSV file with your shots. In Trackman Performance Studio you get one from the shots in Shot History, as a table. The app on the phone can't make one. A list with a row for each club works too, with the columns Club and Carry.</p>
+  <div class="row"><label class="open">Open a file<input type="file" id="inFile" accept=".csv,.txt,.tsv,text/csv,text/plain"></label><button type="button" id="outFile">Save my clubs as a file</button></div>
+  <details><summary>Or paste the rows</summary><textarea id="inText" rows="5" spellcheck="false" aria-label="Rows from a file or a spreadsheet"></textarea></details>
+  <p id="inS" role="status"></p>
+  <section id="inNew" hidden><label>The distances in the file are in<select id="inUnit"><option value="m">Metres</option><option value="yd">Yards</option></select></label><div id="inL"></div><p class="note">In metres. Clubs that are not in the file stay as they are.</p><div class="row"><button type="button" class="main" id="inUse">Use these distances</button><button type="button" id="inNot">Cancel</button></div></section>
+</main>
+<main id="link" class="text" hidden>
+  <h2>Devices</h2><p id="lS" role="status"></p>
+  <section id="lNew">
+    <p>Save your clubs and plans on a server, and you can make a plan on the computer and read it on the phone. Without one they stay in this browser. It is the same kind of server as the golf game uses, and the same link as in Film your round. Whoever runs it can read what you save.</p>
+    <form id="lUse"><label>Address of the server<input id="lAt" list="lKnown" placeholder="https://" autocomplete="off" autocapitalize="none" spellcheck="false"><datalist id="lKnown"></datalist></label><label>Its password, if it has one<input id="lPass" type="password" autocomplete="off"></label>
+      <p><button type="button" id="lBegin" class="main">Save there</button></p><h3>Is another device linked already?</h3><label>Code from your other device<input id="lCode" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label><p><button>Link this device</button></p></form>
+  </section>
+  <section id="lOn" hidden>
+    <p id="lWhere"></p><ul id="lList"></ul><h3>Link one more</h3><p>Open this page on the other phone or computer, and write the code under Devices there.</p><p><button type="button" id="lShow" class="main">Show a code</button></p>
+    <div id="lNow" hidden><p>The code works once, within ten minutes: <strong id="lIs"></strong></p></div>
+  </section>
+</main>
+<script src="../js/util.js"></script><script src="../js/lang.js"></script><script src="../js/course.js"></script><script src="../js/rivals.js"></script><script src="../js/physics.js"></script><script src="../js/courses.js"></script><script src="../js/site.js"></script>
+<script src="../film/round.js"></script><script src="../film/share.js"></script><script src="../film/links.js"></script><script src="../film/ground.js"></script><script src="twin.js"></script><script src="clubs.js"></script><script src="page.js"></script>
+</body>
+</html>

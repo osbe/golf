@@ -78,7 +78,7 @@ This plays a whole round on a phone, with a real server and a computer that fetc
 node test/twin.js
 ```
 
-This checks the [plan for a course](../film/README.md#a-plan-for-a-course): that clubs and plans are saved and sent whole, that the wind blows the right way, and that the advice makes sense on two holes that are well known.
+This checks the sums of [Plan your round](../plan/README.md): that distances are read from a file as they should be, that clubs and plans are saved and sent whole, that the wind blows the right way, and that the advice makes sense on two holes that are well known.
 
 ```bash
 node test/pack.js

@@ -11,6 +11,7 @@ A 3D golf game for the browser, with real courses in and around Blekinge. It is 
 | `test` | The tests, also in a real browser |
 | `tools` | Building courses from map data, and raising versions |
 | `film` | Film your round: a program of its own, which makes films of real rounds. It shares `js` with the game |
+| `plan` | Plan your round: a page of its own, which says what clubs to hit on a real course. It shares `js` with the game, and the link between devices with `film` |
 | `helm` | The chart that runs the server in Kubernetes |
 | `docs` | The guides |
 
@@ -24,6 +25,7 @@ A 3D golf game for the browser, with real courses in and around Blekinge. It is 
 | Release, or work on the server's surroundings | [Hosting](docs/hosting.md) |
 | Know what the game does for the player | [How to play](docs/playing.md) |
 | Make a film of a real round, or change how that is done | [A film of a real round](film/README.md) |
+| Plan a real round, or change how that is done | [Plan your round](plan/README.md) |
 | Add or correct a course | [Research a new course](docs/new-course.md), then [building a course](tools/README.md) |
 
 ## Working rules

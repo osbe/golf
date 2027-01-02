@@ -48,7 +48,11 @@ node golf-film.mjs
 
 A page opens where you place the balls and ask for the film. A whole round in the best quality takes hours, so make a quick preview first. You can close the page while the film is made.
 
-The page is also at **https://osbe.github.io/golf/film/**. There you can mark each shot on your phone while you play, with the GPS if you like, and the computer at home films each hole as it is ready. It can also [make a plan for a course](film/README.md#a-plan-for-a-course) before you play it, with your own clubs and distances. [The guide](film/README.md) has the rest.
+The page is also at **https://osbe.github.io/golf/film/**. There you can mark each shot on your phone while you play, with the GPS if you like, and the computer at home films each hole as it is ready. [The guide](film/README.md) has the rest.
+
+## Plan your own round
+
+**https://osbe.github.io/golf/plan/** tells you which clubs to hit on each hole of one of the courses, before you play it for real. You write how far you hit your clubs, and a twin of you plays the course thousands of times and finds a safe and a bold way to the green. [The guide](plan/README.md) says how it works.
 
 ## Run the game yourself
 

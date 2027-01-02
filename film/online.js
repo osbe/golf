@@ -1,6 +1,6 @@
 // Fetches rounds from a server, and films them while they are still being played: each hole when it is ready, and then the whole film. It only calls out, so nobody has to reach this computer. Runs in the generator, see share.js for what is sent.
 // A round that comes is saved among the others with its id in it, so it can be seen and changed on the page here too. A change made here is sent back.
-const fs = require('fs'), path = require('path'), G = require('./engine.js'), S = G.share, W = G.round, { read, store, twin, putTwin } = require('./rounds.js'), { USUAL, CALL } = require('./options.js'), { read:read0, write } = require('./queue.js');
+const fs = require('fs'), path = require('path'), G = require('./engine.js'), S = G.share, W = G.round, { read, store } = require('./rounds.js'), { USUAL, CALL } = require('./options.js'), { read:read0, write } = require('./queue.js');
 const FILE = '.online', PACE = 10000, STILL = 45000, LAST = 120000, TRIES = 2;   // STILL: a hole is filmed when nobody has changed it for so long, as the last ball may be moved a little. LAST: the same for the film, if nobody asks for it
 const device = (dir, name) => { const f = path.join(dir, FILE), was = read0(f)?.key; return S.device({ name, load:() => read0(f), keep:m => { const q = read0(f); if (name || q?.key === was) write(f, m, 0o600); } }); };   // name: for the command that links. Otherwise it must not write over a link that was made meanwhile
 
@@ -19,16 +19,10 @@ const online = (dir, q, { plan = require('./generator.js').plan, have = require(
     const D = device(dir); if (!D.on()) return false; const there = files(), json = r => JSON.stringify(S.clean(r));
     // what was changed on the page here. x.json: the round as it was written here, or fetched
     for (const [id, e] of Object.entries(there)) { const m = D.me.items[id]; if (m && m.k !== 2 && m.x?.json && json(e.r) !== m.x.json && json(e.r) !== json(m.d)) { D.put(id, S.clean(e.r)); D.me.items[id].x.json = json(e.r); } }
-    clubs(D, true); tell(D, there); await D.sync(); if (D.note !== said) { said = D.note; console.log(said ? `The server with your rounds: ${said}` : 'The server with your rounds answers again'); } if (!D.on()) return false;
+    tell(D, there); await D.sync(); if (D.note !== said) { said = D.note; console.log(said ? `The server with your rounds: ${said}` : 'The server with your rounds answers again'); } if (!D.on()) return false;
     for (const { id, r } of D.rounds()) { const m = D.me.items[id], x = m.x ||= {}, e = there[id], t = json(r), had = x.json; if (had === t) continue; x.json = t; if (had && !e) continue;   // the file was taken away here, so it is not put back
       const file = e?.f && path.join(dir, e.f), f = store(dir, e?.f, r, !!file && q.list().some(j => j.file === file && !q.over(j))); if (!e) console.log(`A new round: ${f}`); there[id] = { f, r, at:now() }; }
-    clubs(D); films(D, there); D.save(); if (tell(D, there)) await D.sync(); return true;
-  };
-  // The player's clubs and plans, part by part. out: what was changed here, before the server is asked. Otherwise what came from there. x.json: the part as it was the last time they were the same. Without it the newest one counts
-  const clubs = (D, out) => {
-    const T = G.twin, here = twin(dir), mine = here ? T.parts(here) : {}, all = { ...mine }; let news = false; for (const id of new Set([...Object.keys(mine), ...Object.keys(D.me.items).filter(id => T.ID.test(id) && D.me.items[id].d)])) {
-      const m = D.me.items[id], a = JSON.stringify(mine[id]), b = JSON.stringify(m?.d); if (a === b) { m.x = { json:a }; continue; } const ours = a && (!b || (m.x ? a !== m.x.json : T.time(mine[id]) > T.time(m.d)));
-      if (out && ours) { D.put(id, mine[id]); D.me.items[id].x = { json:a }; } else if (!out && !ours) { all[id] = m.d; m.x = { json:b }; news = true; } } if (news) putTwin(dir, T.whole(all));
+    films(D, there); D.save(); if (tell(D, there)) await D.sync(); return true;
   };
   const films = (D, there) => {
     let mark = ''; for (const { id, r } of D.rounds()) {

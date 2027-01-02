@@ -1,14 +1,13 @@
 // The page when it is on GitHub Pages, and not opened by the program: it answers what page.js asks for, as site.js does on the computer. Rounds are saved in this browser, and on a server if there is one, see share.js. It also has the part of the page where devices are linked.
 {
 const S = G.share, W = G.round, KEY = 'film-rounds', $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const NAME = () => { const u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || /Mac/.test(u) && navigator.maxTouchPoints > 1 ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows PC' : /Mac/.test(u) ? 'Mac' : 'Computer'; };
 G.file = f => document.querySelector(`link[rel=later][href^="../js/${f}.js"]`)?.href || `../js/${f}.js`;   // the courses are fetched when they are needed, and lie beside this folder. As in js/util.js
 const O = G.online = { came() {}, note() {} };   // came(ids): rounds from another device. note(): something about the link has changed
-const D = S.device({ name:NAME(), load:() => read(KEY), keep:m => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { throw new Error('This browser has no room for it, or does not let the page save'); } }, news:ids => { O.came(ids); O.note(); links(); } });
+const D = S.device({ name:G.links.device(), load:() => read(KEY), keep:m => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { throw new Error('This browser has no room for it, or does not let the page save'); } }, news:ids => { O.came(ids); O.note(); links(); } });
 addEventListener('storage', e => { if (e.key === KEY) D.again(); });   // changed in another tab of this browser
 const round = id => { const q = D.me.items[id]; return q && q.k !== 2 ? q.d : null; }, look = () => ({ size:'3840x2160', fps:60, fine:2, tracer:'none', ...read('film-look') }), film = (id, o) => { const r = round(id); if (!r) throw new Error('This round is no longer there'); D.put(id, S.clean({ ...r, film:{ ...r.film, ...o } })); soon(); };
 let wait = 0; const soon = () => { clearTimeout(wait); wait = setTimeout(() => D.sync(), 1200); };   // a few changes go together
-const mins = at => { const m = Math.round((Date.now() - at) / 60000); return m < 8 ? '' : m < 90 ? `${m} minutes` : m < 2880 ? `${Math.round(m / 60)} hours` : `${Math.round(m / 1440)} days`; };   // '' if it was heard from just now. The server only notes it every five minutes
+const { mins } = G.links;
 const spans = l => { const out = []; for (const n of l) { const e = out.at(-1); if (e && e[1] === n - 1) e[1] = n; else out.push([n, n]); } return out.map(([a, b]) => a === b ? a : `${a} to ${b}`).join(', '); };
 // How the film of a round goes, in words
 const rough = l => { const nr = S.apart(l.map(({ id, r }) => ({ id, course:r.course, date:r.date, name:r.name }))); return Object.fromEntries(l.map(({ id }, i) => [id, nr[i]])); };   // what tells rounds with the same name apart
@@ -26,23 +25,11 @@ O.ask = async (to, b) => {
     const id = b?.file, r = id && round(id), h = r && how(id, r), g = r ? D.gen(r) : D.gens()[0], all = D.rounds(), nr = rough(all), jobs = all.flatMap(({ id:i, r }) => { const h = how(i, r), g = D.gen(r), e = g?.rounds?.[i]; if (!h.busy) return []; const l = r.film?.look || look(); return [{ id:i, file:i, here:i === id, round:{ course:r.course, date:r.date, name:r.name, nr:nr[i] }, state:h.part == null ? 'waiting' : 'filming', part:h.part || 0, early:h.early || 0, hole:e.hole, left:e.left, first:e.first, off:h.off, filmed:e.holes, text:'', card:g.card, ...l }]; }).sort((a, b) => (b.state === 'filming') - (a.state === 'filming') || (a.first ?? 99) - (b.first ?? 99));
     return { only:null, films:[], times:g?.times || {}, look:look(), asked:[], film:r?.film || null, have:{ filmed:r && g?.rounds?.[id]?.holes || [] }, nr:nr[id] || '', how:h, gens:D.gens(), gen:g?.id, card:g?.card, jobs };
   }
-  if (to === 'twin') { const l = Object.entries(D.me.items).filter(([id, q]) => G.twin.ID.test(id) && q.d); return l.length ? G.twin.whole(Object.fromEntries(l.map(([id, q]) => [id, q.d]))) : null; } if (to === 'twinsave') { for (const [id, d] of Object.entries(G.twin.parts(G.twin.clean(b)))) if (JSON.stringify(D.me.items[id]?.d) !== JSON.stringify(d)) D.put(id, d); return soon(); }   // the clubs and the plans, see twin.js
   if (to === 'make') return film(b.file, { ask:Date.now(), look:{ ...look(), ...b.look } }); if (to === 'stop') { film(b.id, S.halt(round(b.id)?.film, b.all === false ? b.early - 1 : null)); return {}; } if (to === 'film') return film(b.file, b.film); if (to === 'delete') { D.put(b.file, null, 2); return soon(); } throw new Error('Not here');
 };
 O.sent = id => !D.on() ? 'Saved in this browser' : D.me.items[id]?.sent === D.me.items[id]?.at ? 'Saved' : D.note ? `Saved in this browser. ${D.note}` : 'Saved. Sending...'; O.sync = () => D.sync();
 
-// ---- Devices ----
-const say = (t, bad) => { $('lS').textContent = t; $('lS').className = bad ? 'bad' : ''; }, doing = f => async e => { e?.preventDefault?.(); say('One moment...'); for (const b of $('link').querySelectorAll('button')) b.disabled = true; try { say(await f() || ''); } catch (x) { say(x.message, true); } for (const b of $('link').querySelectorAll('button')) b.disabled = false; links(); O.note(); };
-const server = () => { const at = S.tidy($('lAt').value); if (!at) throw new Error('Write the address of the server. It begins with https'); return [at, $('lPass').value]; };
-const known = (read('golf-servers')?.list || []).filter(q => typeof q?.at === 'string' && S.tidy(q.at)); if (known.length) { const fill = () => { const o = known.find(o => S.tidy(o.at) === S.tidy($('lAt').value)); if (o) { $('lPass').value = o.key || ''; own = true; } else if (own) { $('lPass').value = ''; own = false; } }; let own = false; $('lAt').value = known[0].at; fill(); $('lKnown').innerHTML = known.map(q => `<option value="${esc(q.at)}">${esc(q.name || '')}</option>`).join(''); $('lAt').oninput = fill; $('lPass').oninput = () => own = false; }   // the servers that the game knows in this browser. own: the password came from there, so it must not go to any other server
-const links = () => {
-  const on = D.on(), gens = D.gens(); $('lNew').hidden = on; $('lOn').hidden = !on; if (!on) return; $('lWhere').textContent = `Your rounds are saved on ${D.me.at.replace(/^https?:\/\//, '')}.${D.note ? ' ' + D.note + '.' : ''}`;
-  $('lList').innerHTML = (D.me.devices || []).map(d => `<li><span>${esc(d.name)}${d.id === D.me.you ? ', this one' : ''}<small>${gens.some(g => g.id === d.id) ? 'Makes films. ' : ''}${mins(d.at) ? `Last heard from ${mins(d.at)} ago` : 'Heard from just now'}</small></span><button type="button" data-id="${d.id}">${d.id === D.me.you ? 'Unlink' : 'Remove'}</button></li>`).join('');
-};
-$('lBegin').onclick = doing(async () => { await D.begin(...server()); return D.note; }); $('lUse').onsubmit = doing(async () => { await D.use(...server(), $('lCode').value); $('lCode').value = ''; return D.note; });
-$('lShow').onclick = doing(async () => { const c = await D.code(), t = c.replace(/^(.)(.{4})(.*)$/, '$1-$2-$3'); $('lNow').hidden = false; $('lIs').textContent = t; $('lCmd').textContent = `node golf-film.mjs link ${D.me.at} ${t}\nnode golf-film.mjs`; });
-$('lList').onclick = e => { const b = e.target.closest('button'), id = +b?.dataset.id; if (b && confirm(id === D.me.you ? 'Unlink this device? The rounds stay in this browser.' : 'Remove this device?')) doing(() => D.remove(id))(); };
-links(); setInterval(() => { if (document.visibilityState === 'visible') D.sync(); }, 15000); document.addEventListener('visibilitychange', () => D.sync()); addEventListener('online', () => D.sync()); D.sync();
+const links = G.links(D, { what:'rounds', note:() => O.note(), show:t => $('lCmd').textContent = `node golf-film.mjs link ${D.me.at} ${t}\nnode golf-film.mjs` });
 // Opens without a connection the next time, see sw.js. And the browser is asked not to clear the rounds away when it needs room
 { const v = document.querySelector('meta[name=mark]')?.content; if (v && navigator.serviceWorker) navigator.serviceWorker.register('sw.js?v=' + v).catch(() => {}); navigator.storage?.persist?.().catch(() => {}); }
 }

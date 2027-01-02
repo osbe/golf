@@ -1,6 +1,6 @@
-// Lets the page of Film your round open without a connection, as sw.js does for the game. The browser runs it beside the page and asks it for every file. Only on GitHub Pages.
+// Lets the page of Film your round open without a connection, as sw.js does for the game. The plan has a copy, see tools/pages.js. The browser runs it beside the page and asks it for every file. Only on GitHub Pages.
 // The page registers it as sw.js?v= and the mark in the page. Each version saves all files that the page names, also the courses, or nothing at all, and then removes the version before.
-const V = new URL(location).searchParams.get('v') || '0', KIND = 'golf-film-', NAME = KIND + V, HOME = new URL('./', location).href, saved = u => caches.match(u, { cacheName:NAME, ignoreVary:true });
+const V = new URL(location).searchParams.get('v') || '0', HOME = new URL('./', location).href, KIND = `golf-${HOME.split('/').at(-2)}-`, NAME = KIND + V, saved = u => caches.match(u, { cacheName:NAME, ignoreVary:true });
 const get = async u => { const r = await fetch(u, { cache:'no-cache' }); if (!r.ok) throw new Error(u + ' ' + r.status); return r; };
 const fill = async () => {
   const page = await get(HOME), html = await page.clone().text(); if (!html.includes(`<meta name="mark" content="${V}">`)) throw new Error('The page is another version'); const c = await caches.open(NAME), before = (await caches.keys()).filter(k => k.startsWith(KIND) && k !== NAME), all = new Set();
