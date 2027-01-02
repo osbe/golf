@@ -7,7 +7,7 @@ It is a page of its own, at **https://osbe.github.io/golf/plan/**. Nothing has t
 ## Before you play
 
 1. **Your clubs.** Write how far each one carries, or [open a file](#your-distances-from-a-file). If you know them, also write your usual miss and your spread. Otherwise those of a middling golfer are used.
-2. **Plan, and then Make a plan.** Choose the course, the tee and the wind. Keep the page open while it works. It takes about a minute on a fast computer, and longer on a phone.
+2. **Plan, and then Make a plan.** Choose the course, the tee and the wind. Keep the page open while it works: a ball rolls towards a flag, as far as the holes that are ready. It takes about a minute on a fast computer, and longer on a phone.
 3. **Read it.** **All** shows the whole round on one page, which can also be printed. Press a hole for its map. The ovals hold two balls of three.
 
 Make the plan at home, and open the page on the phone before you go. Then it works on the course without a connection too.

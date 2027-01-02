@@ -14,11 +14,11 @@
 <body>
 <header><h1>Plan your round</h1><nav aria-label="Pages"><button type="button" id="tPlan">Plan</button><button type="button" id="tBag">Your clubs</button><button type="button" id="tLink">Devices</button></nav><span id="saved" role="status"></span></header>
 <main id="plan" hidden>
+  <div id="plSay"><p id="plS" role="status"></p><div id="plRoll" aria-hidden="true" hidden><i></i></div></div>
   <div id="plHoles" class="strip" role="group" aria-label="Holes in the plan"></div>
   <section><canvas id="plView" role="img" aria-label="Map of the hole with the shots of the plan"></canvas><div id="plAll"></div></section>
   <aside>
     <div id="plHole"><h2 id="plT"></h2><div id="plWays"></div><p id="plLevel" class="note"></p></div>
-    <p id="plS" role="status"></p>
     <details id="plNew"><summary>Make a plan</summary><form id="plForm">
       <label>Course<select id="plCourse"></select></label><label>Tee<select id="plTee"></select></label><label>Wind, m/s<input id="plWind" type="number" min="0" max="25" step="1" value="0"></label><label>It comes from<select id="plFrom"></select></label>
       <button class="main" id="plGo">Make the plan</button><button type="button" id="plStop" hidden>Stop</button></form></details>
