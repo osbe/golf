@@ -230,6 +230,8 @@ The page and what makes the films are two programs, which only have the folder o
 | `film/engine.js` | Loads what the film shares with the game, from the folder `js` |
 | `film/round.js` | What is in the file of a round, and the balls and clubs that are suggested |
 | `film/shots.js` | Finds the shots |
+| `film/ground.js` | Draws the ground of a hole on a map. [Plan your round](../plan/README.md) uses it too |
+| `film/links.js` | The part of the page where devices are linked, also for the plan |
 | `film/page/page.html`, `film/page/page.js`, `film/page/page.css` | The page with the holes, the scorecard and the films |
 | `film/page/online.js` | The page on GitHub Pages: saves in the browser and on the server, and shows the devices. `tools/pages.js` puts it there |
 | `film/page/live.js` | A hole that is marked while it is played, and the GPS |

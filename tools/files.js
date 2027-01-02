@@ -8,7 +8,7 @@ const rules = (html, to) => `default-src 'none'; script-src ${["'self'", ...insi
 const files = ({ root = path.join(__dirname, '..'), origin = '' } = {}) => {
   const cache = new Map();
   return (req, res, p) => {
-    const name = p || 'index.html'; if (!/^((js|css)\/[a-z]+\.(js|css)|icons\/icon-\d+\.png|fonts\/[a-z0-9-]+\.woff2|index\.html|app\.webmanifest|sw\.js)$/.test(name)) return false;
+    const name = p === 'plan/' ? 'plan/index.html' : p || 'index.html'; if (!/^((js|css)\/[a-z]+\.(js|css)|icons\/icon-\d+\.png|fonts\/[a-z0-9-]+\.woff2|plan\/(index\.html|[a-z]+\.(js|css)|app\.webmanifest)|film\/(round|share|links|ground)\.js|index\.html|app\.webmanifest|sw\.js)$/.test(name)) return false;
     const f = path.join(root, name); let st; try { st = fs.statSync(f); } catch { return false; }
     let c = cache.get(name); if (c?.at !== st.mtimeMs) { const raw = fs.readFileSync(f), sum = crypto.createHash('sha256').update(raw).digest('hex'); cache.set(name, c = { at:st.mtimeMs, raw, gz:zlib.gzipSync(raw), tag:`"${sum}"`, mark:sum.slice(0, 8), rules:rules(name === 'index.html' ? raw.toString() : '', 'https: wss: http: ws:') }); }
     // kept for ever only if the mark in the address is that of the file: an open page of an older version may ask for one that has changed since
