@@ -75,6 +75,12 @@ node test/online.js
 This plays a whole round on a phone, with a real server and a computer that fetches it and pretends to film. It checks that each hole is filmed once and at the right time, that a change films it again, and that nothing is lost when the server is away. It also checks that a hole that is still being played is never filmed, and that the GPS has the right middle for each course.
 
 ```bash
+node test/twin.js
+```
+
+This checks the [plan for a course](../film/README.md#a-plan-for-a-course): that clubs and plans are saved and sent whole, that the wind blows the right way, and that the advice makes sense on two holes that are well known.
+
+```bash
 node test/pack.js
 ```
 

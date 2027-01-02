@@ -1,6 +1,6 @@
 // A small web server for this computer only. The page has one, and the generator has one that its hidden browser reads the game from and sends the pictures to
 const fs = require('fs'), path = require('path'), http = require('http'), { pipeline } = require('stream'), { files } = require('../tools/files.js');
-const TYPES = { html:'text/html; charset=utf-8', mp4:'video/mp4', jpg:'image/jpeg', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8' }, OWN = Object.fromEntries(['page/page.js', 'page/page.css', 'page/card.js', 'page/live.js', 'round.js', 'shots.js', 'render/cameras.js', 'render/look.js', 'render/screen.js'].map(f => [path.basename(f), f]));
+const TYPES = { html:'text/html; charset=utf-8', mp4:'video/mp4', jpg:'image/jpeg', js:'text/javascript; charset=utf-8', css:'text/css; charset=utf-8' }, OWN = Object.fromEntries(['page/page.js', 'page/page.css', 'page/card.js', 'page/live.js', 'page/ground.js', 'page/plan.js', 'round.js', 'shots.js', 'twin.js', 'render/cameras.js', 'render/look.js', 'render/screen.js'].map(f => [path.basename(f), f]));
 
 // Sends a file, or the piece of it that was asked for, as a video is fetched in pieces when somebody jumps in it
 const range = (t, size) => { const [, a, b] = /^bytes=(\d*)-(\d*)$/.exec(t || '') || []; if (a == null || !a && !b) return null; const lo = a ? +a : Math.max(0, size - b), hi = a && b ? Math.min(+b, size - 1) : size - 1; return lo <= hi && lo < size ? [lo, hi] : false; };   // null: all of it. false: there is no such piece

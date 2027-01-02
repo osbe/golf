@@ -1,0 +1,11 @@
+// Draws the ground of a hole, for the map of a round and for the plan: fairways, greens, sand, water, houses, trees and the line of out of bounds. From the shapes of the course, so it is sharp however close it is.
+// X: what to draw on. at: from a place on the hole to one in the picture. s: points for each metre. w, H: the size of the picture
+G.ground = (X, h, at, s, w, H) => {
+  const shape = (b, close = true) => { X.beginPath(); b.p.forEach((p, i) => X[i ? 'lineTo' : 'moveTo'](...at(...p))); if (close) X.closePath(); }; X.lineJoin = X.lineCap = 'round';
+  const line = (l, c, wide, dash = []) => { X.strokeStyle = c; X.lineWidth = wide; X.setLineDash(dash); for (const b of l) { shape(b, false); X.stroke(); } X.setLineDash([]); }, area = (l, c) => { X.fillStyle = c; for (const b of l) { shape(b); X.fill(); } };
+  for (const b of h.fair) { shape(b); X.strokeStyle = '#6fa04f'; X.lineWidth = 4.4 * s; X.stroke(); } area(h.fair, '#86bb5e'); area(h.tees, '#9ccb74'); line(h.paths, '#bcae93', 2.2 * s); for (const p of h.ponds) { X.beginPath(); for (const f of [p, ...(p.isles || [])]) { f.p.forEach((a, i) => X[i ? 'lineTo' : 'moveTo'](...at(...a))); X.closePath(); } X.fillStyle = '#4d97b0'; X.fill('evenodd'); } line(h.ditch, '#4d97b0', 1.1 * s);
+  for (const b of h.greens) { shape(b); X.strokeStyle = '#94cc6b'; X.lineWidth = 3.2 * s; X.stroke(); } area(h.greens, '#b6e68a'); area(h.bunkers, '#efdfb4'); X.fillStyle = '#efe9dc'; X.strokeStyle = '#6b6256'; X.lineWidth = 1; for (const q of h.houses) { X.save(); X.translate(...at(q.x, q.z)); X.rotate(q.t); X.beginPath(); X.rect(-q.a / 2 * s, -q.b / 2 * s, q.a * s, q.b * s); X.fill(); X.stroke(); X.restore(); }
+  X.fillStyle = '#1f4a2499'; for (const t of h.trees) { const [x, y] = at(t.x, t.z), r = t.r * s; if (x < -r || y < -r || x > w + r || y > H + r) continue; X.beginPath(); X.arc(x, y, r, 0, 7); X.fill(); } line(h.oobs.map(p => ({ p })), '#fff', 2, [7, 6]);
+};
+// The flag
+G.flag = (X, [x, y]) => { X.strokeStyle = '#14201a'; X.lineWidth = 2; X.beginPath(); X.arc(x, y, 3, 0, 7); X.moveTo(x, y); X.lineTo(x, y - 30); X.stroke(); X.fillStyle = '#e2231a'; X.beginPath(); X.moveTo(x, y - 30); X.lineTo(x + 20, y - 23); X.lineTo(x, y - 16); X.fill(); };

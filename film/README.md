@@ -125,6 +125,20 @@ A hole is filmed when all of its balls are placed and nothing has been changed o
 
 To stop, run `node golf-film.mjs unlink`, or remove the computer under Devices.
 
+## A plan for a course
+
+Going to play a course that is in the game? Press **Plan**, and your twin plays it thousands of times with your clubs, your distances and your misses. You get a safe and, where there is a choice, a bold way to the green on every hole, with clubs and metres.
+
+1. **Your clubs.** Write how far each one carries. If you know them, for example from a launch monitor, also write your usual miss and your spread. Otherwise those of a middling golfer are used.
+2. **Make a plan.** Choose the course, the tee and the wind. Keep the page open while it works. It takes about a minute on a fast computer, and longer on a phone.
+3. **Read it.** **All** shows the whole round on one page, which can also be printed. Press a hole for its map. The ovals hold two balls of three.
+
+The plan is saved, so make it at home and open the page on the phone before you go. Linked devices have the same clubs and plans. Then it works without a connection too.
+
+**Safe** has few strokes, and doubles and penalties count extra. **Bold** is the best of the longer clubs from the tee, and it says if the risk is worth it. Clubs that are closer than a tenth of a stroke are as good, so take the one you trust.
+
+What it does not know: the fine slopes of the greens, how you chip and putt, where the flag is today and how cold it is. So trust the order of the clubs more than the number of strokes. Start with a course you know well, and see if it plays it as you do.
+
 ## Without the page
 
 ```bash
@@ -222,7 +236,7 @@ The page and what makes the films are two programs, which only have the folder o
 | `film/site.js` | What the page can ask for |
 | `film/generator.js` | Makes the films in the queue, one after the other, with a hidden browser and ffmpeg. It can also be started alone |
 | `film/queue.js` | The queue between them, as small files in the folder `.queue` beside the rounds |
-| `film/rounds.js` | The files of the rounds and their films |
+| `film/rounds.js` | The files of the rounds and their films, and `.twin` with the clubs and the plans |
 | `film/share.js` | Keeps rounds the same on the phone, the server and the generator. Used by the page and by the generator |
 | `film/online.js` | Fetches rounds from the server, and decides what can be filmed already. Also the commands `link` and `unlink` |
 | `film/options.js` | The options in the table above |
@@ -230,6 +244,9 @@ The page and what makes the films are two programs, which only have the folder o
 | `film/engine.js` | Loads what the film shares with the game, from the folder `js` |
 | `film/round.js` | What is in the file of a round, and the balls and clubs that are suggested |
 | `film/shots.js` | Finds the shots |
+| `film/twin.js` | The sums behind the plan for a course. Runs in the page, and in workers beside it |
+| `film/page/plan.js` | The page with the plan and the player's clubs |
+| `film/page/ground.js` | Draws the ground of a hole, for both maps |
 | `film/page/page.html`, `film/page/page.js`, `film/page/page.css` | The page with the holes, the scorecard and the films |
 | `film/page/online.js` | The page on GitHub Pages: saves in the browser and on the server, and shows the devices. `tools/pages.js` puts it there |
 | `film/page/live.js` | A hole that is marked while it is played, and the GPS |
@@ -239,7 +256,7 @@ The page and what makes the films are two programs, which only have the folder o
 | `film/render/cameras.js` | Finds places for the cameras, where the ball can be seen and trees are not in the way |
 | `film/render/look.js` | How the film is drawn, on top of the game's own `js/scene.js`. It changes some of the shaders there, and stops with an error if they no longer fit |
 
-A hole is filmed again when something that decides how it looks has changed: `film/round.js`, `film/shots.js`, the folder `film/render`, or the folder `js` of the game. The other files can be changed without that. `node test/film.js`, `node test/balls.js`, `node test/queue.js` and `node test/online.js` test the film, see [the tests](../docs/testing.md).
+A hole is filmed again when something that decides how it looks has changed: `film/round.js`, `film/shots.js`, the folder `film/render`, or the folder `js` of the game. The other files can be changed without that. `node test/film.js`, `node test/balls.js`, `node test/queue.js`, `node test/online.js` and `node test/twin.js` test the film, see [the tests](../docs/testing.md).
 
 To run it from the repository instead, such as when you change it:
 

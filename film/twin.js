@@ -1,0 +1,81 @@
+// The player's twin: hits thousands of shots on a hole with the player's own clubs, distances and misses, and finds a safe and a bold way to the green. No part of a film depends on it.
+// The same file runs twice, as js/field.js does: in the page, and as a worker beside it that does the sums. The worker's name carries the addresses of the files it needs.
+// What is saved, in the page, on the computer and on the server: { v, bag:[{ club, carry, miss, wide, long }], changed: when the bag was, tee, wind:[m/s, degrees it comes from], plans:{ course:{ at, tee, wind, holes:[one for each, or null] } } }
+// carry, miss (to the right, left is less than 0), wide and long in metres. Two balls of three end within wide to each side and long in length. null: not known, and then those of a middling golfer count.
+// LEVEL: clubs that are closer than this on average are as good, as luck alone moves the average that much
+// A hole: { ways:[{ kind, avg, bird, par, dbl, wet, ob, shots:[{ club, carry, to, oval, left, lie, next }] }], rest:[{ club, avg, bird, dbl, pen }] }. bird, par, dbl, wet and ob in per cent. to: where the balls lie on average, oval: two arms from there around two of three, in the course's own metres
+const inWorker = typeof importScripts === 'function';
+if (inWorker) { self.files = JSON.parse(self.name); importScripts(...['util', 'course', 'rivals', 'physics', 'courses', 'site', 'round'].map(f => files[f])); }
+{
+const T = G.twin = { V:1, LEVEL:.1 }, W = G.round, int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, dist = G.dist;
+T.CLUBS = Object.keys(W.CLUBS).filter(c => !['Putter', 'Chip'].includes(c));
+const game = c => G.CLUBS.find(k => k.name === W.CLUBS[c]), usual = c => ({ wide:c.carry * (game(c.club).wood ? .075 : .066), long:c.carry * .055 }); T.usual = usual;
+
+// ---- What is saved ---- it also comes from other devices, so only what should be there is kept, or null
+const spot = (p, n) => Array.isArray(p) && p.length === n && p.every(v => num(v, -1e5, 1e5)), wind = w => spot(w, 2) && num(w[0], 0, 25) && num(w[1], 0, 360) ? [w[0], w[1]] : [0, 0], tee = t => G.TEES.some(e => e[0] === t) ? t : 'yellow', pc = v => int(v, 0, 100) ? v : 0, name = c => T.CLUBS.includes(c);
+const shot = s => s && name(s.club) && num(s.carry, 1, 400) && spot(s.to, 2) && spot(s.oval, 4) && num(s.left, 0, 999) ? { club:s.club, carry:s.carry, to:s.to, oval:s.oval, left:s.left, lie:G.SURF[s.lie] ? s.lie : 'rough', next:(Array.isArray(s.next) ? s.next : []).filter(e => Array.isArray(e) && (name(e[0]) || e[0] === 'Chip' || e[0] === 'Putter') && int(e[1], 0, 100)).slice(0, 3).map(e => [e[0], e[1]]) } : null;
+const way = w => { const l = Array.isArray(w?.shots) ? w.shots.slice(0, 5).map(shot) : []; return l.length && l.every(Boolean) && num(w.avg, 1, 20) ? { kind:w.kind === 'bold' ? 'bold' : 'safe', avg:w.avg, bird:pc(w.bird), par:pc(w.par), dbl:pc(w.dbl), wet:pc(w.wet), ob:pc(w.ob), shots:l } : null; };
+const hole = h => { const l = Array.isArray(h?.ways) ? h.ways.slice(0, 2).map(way) : []; return l.length && l.every(Boolean) ? { ways:l, rest:(Array.isArray(h.rest) ? h.rest : []).filter(e => e && name(e.club) && num(e.avg, 1, 20)).slice(0, 9).map(e => ({ club:e.club, avg:e.avg, bird:pc(e.bird), dbl:pc(e.dbl), pen:pc(e.pen) })) } : null; };
+T.clean = d => {
+  if (!d || typeof d !== 'object') return null; const opt = (v, a, b) => num(v, a, b) ? v : null, seen = new Set(), o = { v:T.V, bag:(Array.isArray(d.bag) ? d.bag : []).filter(c => c && name(c.club) && num(c.carry, 20, 330) && !seen.has(c.club) && seen.add(c.club)).map(c => ({ club:c.club, carry:c.carry, miss:opt(c.miss, -60, 60), wide:opt(c.wide, 1, 80), long:opt(c.long, 1, 80) })), changed:int(d.changed, 0, 1e14) ? d.changed : 0, tee:tee(d.tee), wind:wind(d.wind), plans:{} };
+  for (const c of G.LIST) { const p = d.plans && Object.hasOwn(d.plans, c.name) && d.plans[c.name]; if (p && Array.isArray(p.holes)) o.plans[c.name] = { at:int(p.at, 0, 1e14) ? p.at : 0, tee:tee(p.tee), wind:wind(p.wind), holes:c.holes.map((_, i) => hole(p.holes[i])) }; }
+  return o;
+};
+
+// On the way to the server it is in parts, as it takes 40000 letters for each: twin is the clubs, and twin- with the file of a course is the plan for it
+T.ID = /^twin(-[a-z]+)?$/; T.parts = d => { const { plans, ...bag } = d; return { twin:bag, ...Object.fromEntries(G.LIST.filter(c => plans[c.name]).map(c => ['twin-' + c.file, { v:T.V, plan:plans[c.name] }])) }; };
+T.whole = items => T.clean({ ...items.twin, plans:Object.fromEntries(G.LIST.filter(c => items['twin-' + c.file]).map(c => [c.name, items['twin-' + c.file].plan])) }); T.part = (id, d) => T.parts(T.whole({ [id]:d }))[id] || null; T.time = p => p?.plan?.at || p?.changed || 0;   // part: one of them, cleaned. time: when it was made
+
+// ---- The short game ---- rough numbers for a middling golfer, as the slopes of the greens are not measured. A list says how likely each number of strokes is, from 0
+const M = 13, none = () => new Float64Array(M), mean = d => d.reduce((s, p, i) => s + p * i, 0), sum = (d, a, b = M) => { let s = 0; for (let i = Math.max(0, a); i < b; i++) s += d[i]; return s; }, NEAR = 45;
+const putts = d => { const o = none(), one = G.clamp(1.05 * Math.exp(-d / 2.6), .02, .99); o[1] = one; o[3] = Math.min(G.clamp((d - 3) * .019, 0, .45), 1 - one); o[2] = 1 - o[1] - o[3]; return o; };
+const short = (d, s) => { const o = none(), bad = { fringe:0, fairway:0, semi:.03, deep:.2, bunker:.25 }[s] ?? .1, k = Math.min(1, d / NEAR); o[2] = Math.max(.02, .3 - .2 * k - bad); o[4] = .1 + .12 * k + bad; o[5] = .02 + bad * .35; o[3] = 1 - o[2] - o[4] - o[5]; return o; };
+const guess = (d, s, far) => { const o = none(), m = Math.min(M - 2, 2.35 + d / (far * .68) + ({ rough:.25, deep:.6, bunker:.5, woods:.7 }[s] || 0)), i = Math.floor(m); o[i] = 1 - m + i; o[i + 1] = m - i; return o; };   // a place that has not been worked out
+
+// ---- One hole ---- h: the hole, with the flag where it should be. w: the wind on it. Works out the best shot from places all over the hole, those nearest the flag first, and then tries the tee with every club
+const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.28318 * r()), CELL = 14, MISHIT = .07, DT = 1 / 60;
+T.bag = bag => { const l = bag.map(c => { const u = usual(c), g = game(c.club), k = c.carry / g.carry; return { club:c.club, g, carry:c.carry, power:Math.min(1, k), len:Math.max(1, k) ** (1 / 1.4), a:Math.atan((c.wide ?? u.wide) / c.carry), d:(c.long ?? u.long) / c.carry }; }).sort((a, b) => b.carry - a.carry), s = l.at(-1); if (s) for (const k of [.82, .65, .5]) if (s.carry * k >= NEAR) l.push({ ...s, carry:s.carry * k, power:s.power * k, a:s.a * 1.1, d:s.d * 1.3, part:1 }); return l; };   // the shortest club is also swung shorter
+T.solve = (h, bag, w) => {
+  const B = T.bag(bag), far = B[0].carry, pin = h.pin, home = { x:0, z:0 }, cells = new Map(), key = p => Math.round(p.x / CELL) + ',' + Math.round(p.z / CELL), pts = []; { const L = h.line(); for (let k = 1; k < L.length; k++) { const a = L[k - 1], b = L[k], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5); for (let i = k > 1 ? 1 : 0; i <= n; i++) pts.push({ x:G.lerp(a[0], b[0], i / n), z:G.lerp(a[1], b[1], i / n) }); } }   // pts: the middle of the hole, every five metres
+  const off = p => pts.reduce((m, q) => Math.min(m, dist(p, q)), 1e9), hit = (b, c, dir, r) => { const mis = r() < MISHIT; return G.sim(G.launch({ x:b.x, z:b.z, club:c.g, dir:dir + gauss(r) * c.a * (mis ? 1.5 : 1), power:G.clamp(c.power * (1 + gauss(r) * c.d) * (mis ? .7 : 1), .05, 1.09), len:c.len, surf:h.surf(b.x, b.z), hole:h, rnd:r }), h, w, r, false, DT); };
+  const left = p => { const s = h.surf(p.x, p.z), d = dist(p, pin); return s === 'green' ? putts(d) : d < NEAR ? short(d, s) : round(p, s) || guess(d, s, far); };
+  const round = (p, s) => {          // the four places around it, mostly those with the same lie. It evens out the luck
+    const u = p.x / CELL, v = p.z / CELL, i = Math.floor(u), j = Math.floor(v), o = none(); let all = 0; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const q = cells.get((i + a) + ',' + (j + b)); if (!q) continue; const k = (.05 + Math.abs(1 - a - u + i) * Math.abs(1 - b - v + j)) * (q.s === s ? 1 : .1); all += k; for (let n = 0; n < M; n++) o[n] += q.v[n] * k; } if (all) for (let n = 0; n < M; n++) o[n] /= all; return all ? o : null; };
+  // n balls with one club in one direction: how likely each number of strokes is, and with full where they end
+  const play = (b, c, dir, n, seed, full) => {
+    const o = none(), r = G.rng(seed), at = [], lies = {}, next = {}; let ob = 0, wet = 0; for (let i = 0; i < n; i++) {
+      const s = hit(b, c, dir, r); if (s.mode === 'cup') { o[1]++; continue; } const sea = s.mode === 'water'; if (!sea && (h.oob(s.x, s.z) || h.edge(s.x, s.z, 2))) { ob++; continue; } const p = sea ? G.drop(h, s.dry, b) : s, v = left(p), k0 = sea ? 2 : 1; wet += sea; for (let k = 0; k < M; k++) o[Math.min(M - 1, k + k0)] += v[k];
+      if (full && !sea) { at.push([s.x, s.z]); const f = h.surf(s.x, s.z), c = f === 'green' ? 'Putter' : dist(s, pin) < NEAR ? 'Chip' : cells.get(key(s))?.c.club; lies[f] = (lies[f] || 0) + 1; if (c) next[c] = (next[c] || 0) + 1; }
+    }
+    for (let k = 0; k < M; k++) o[k] = o[k] / n + (k > 1 ? ob / n * o[k - 2] : 0); const all = sum(o, 0) || 1; if (ob === n) o[M - 1] = all; for (let k = 0; k < M; k++) o[k] /= all;   // out of bounds: a penalty, and again from the same place
+    const a = { c, dir, o, m:mean(o) }; if (!full) return a; const top = l => Object.entries(l).sort((a, b) => b[1] - a[1]); return { ...a, ob:ob / n, wet:wet / n, at, lie:top(lies)[0]?.[0] || 'rough', next:top(next).slice(0, 3).map(([c, k]) => [c, Math.round(k / n * 100)]) };
+  };
+  const best = (l, f, n, seed, keep) => l.map(e => play(f, e.c, e.dir, n, seed)).sort((a, b) => a.m - b.m).slice(0, keep);
+  const along = (b, c) => { let i0 = 0, m = 1e9; pts.forEach((p, i) => { const d = dist(b, p); if (d < m) { m = d; i0 = i; } }); let to = pts[Math.min(pts.length - 1, i0 + 1)]; for (let i = i0 + 1; i < pts.length; i++) if (dist(b, pts[i]) <= c.carry * 1.07) to = pts[i]; return G.heading(b, to); };   // towards the middle of the hole, as far on as the club goes
+  const ideas = (b, l, turns) => l.flatMap(c => { const a = along(b, c), q = [a]; if (dist(b, pin) < c.carry * 1.25) { const p = G.heading(b, pin); if (Math.abs(Math.atan2(Math.sin(p - a), Math.cos(p - a))) > .02) q.push(p); } return q.flatMap(a => turns.map(t => ({ c, dir:a + t }))); });
+  const decide = (p, k = 1) => { const d = dist(p, pin), s = h.surf(p.x, p.z), l = B.filter(c => c.club !== 'Driver' && !(s === 'bunker' && c.g.wood)), ok = l.filter(c => c.carry <= d * 1.2 && c.carry >= Math.min(d * .7, far * .5)); const [b] = best(best(ideas(p, ok.length ? ok : l.slice(-1), [-.06, 0, .06]), p, 5 * k, 3, 6), p, 20 * k, 11, 1); return { c:b.c, dir:b.dir, s, v:play(p, b.c, b.dir, 32 * k, 29).o }; };   // the last count is with new luck, or the best would only be the luckiest
+  const X = pts.map(p => p.x), Z = pts.map(p => p.z), places = []; for (let i = Math.floor((Math.min(...X) - 55) / CELL); i <= (Math.max(...X) + 55) / CELL; i++) for (let j = Math.floor((Math.min(...Z) - 55) / CELL); j <= (Math.max(...Z) + 55) / CELL; j++) { const p = { x:i * CELL, z:j * CELL }; if (dist(p, pin) >= NEAR - CELL && dist(p, home) > far * .25 && off(p) < 52 && !h.edge(p.x, p.z, 4) && !h.oob(p.x, p.z) && h.surf(p.x, p.z) !== 'water') places.push(p); }
+  for (const p of h.par > 3 ? places.sort((a, b) => dist(a, pin) - dist(b, pin)) : places.filter(p => dist(p, pin) < 90)) cells.set(key(p), decide(p));
+  // The tee
+  const D = dist(home, pin), full = B.filter(c => !c.part), can = full.filter(c => h.par > 3 ? c.carry >= far * .55 && c.carry <= D * 1.15 : c.carry >= D * .7 && c.carry <= D * 1.3), turns = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map(i => i * .037), pct = v => Math.round(v * 100);
+  const all = (can.length ? can : full.slice(0, 1)).map(c => { const [b] = best(best(ideas(home, [c], turns), home, 50, 9, 3), home, 250, 17, 1); return play(home, c, b.dir, 800, 77, true); }).filter(a => a.at.length > 9).sort((a, b) => a.m - b.m); if (!all.length) return null;
+  const bird = a => sum(a.o, 0, h.par), dbl = a => sum(a.o, h.par + 2), pen = a => a.wet + a.ob, calm = a => a.m + dbl(a) + 1.5 * pen(a), safe = all.filter(a => a.m < all[0].m + .25).sort((a, b) => calm(a) - calm(b))[0], bold = h.par > 3 ? all.find(a => a.c.carry > safe.c.carry + 9 && a.m < all[0].m + .35) : null;   // safe: few strokes, and doubles and penalties count extra. Bold: the best of the longer clubs from the tee, if it doesn't cost too much
+  const r1 = v => Math.round(v * 10) / 10, mark = a => {     // one shot as it is saved. The oval from how the balls lie around the middle of them
+    const n = a.at.length, x = a.at.reduce((s, p) => s + p[0], 0) / n, z = a.at.reduce((s, p) => s + p[1], 0) / n; let xx = 0, xz = 0, zz = 0; for (const [u, v] of a.at) { xx += (u - x) ** 2 / n; xz += (u - x) * (v - z) / n; zz += (v - z) ** 2 / n; } const t = Math.atan2(2 * xz, xx - zz) / 2, c = Math.cos(t), s = Math.sin(t), p = Math.sqrt(Math.max(0, xx * c * c + 2 * xz * c * s + zz * s * s)) * 1.5, q = Math.sqrt(Math.max(0, xx * s * s - 2 * xz * c * s + zz * c * c)) * 1.5, o = h.world(x, z), e = h.world(x + c * p, z + s * p), f = h.world(x - s * q, z + c * q);
+    return { at:{ x, z }, s:{ club:a.c.club, carry:Math.round(a.c.carry), to:o.map(r1), oval:[e[0] - o[0], e[1] - o[1], f[0] - o[0], f[1] - o[1]].map(r1), left:Math.round(dist({ x, z }, pin)), lie:a.lie, next:a.next } }; };
+  const ways = [['safe', safe], ...(bold ? [['bold', bold]] : [])].map(([kind, a]) => { let m = mark(a); const shots = [m.s]; while (shots.length < 4 && dist(m.at, pin) >= NEAR && h.surf(m.at.x, m.at.z) !== 'water') { const q = decide(m.at, 3), e = play(m.at, q.c, q.dir, 300, 41, true); if (e.at.length < 10) break; m = mark(e); shots.push(m.s); } return { kind, avg:+a.m.toFixed(2), bird:pct(bird(a)), par:pct(sum(a.o, 0, h.par + 1)), dbl:pct(dbl(a)), wet:pct(a.wet), ob:pct(a.ob), shots }; });
+  return { ways, rest:all.map(a => ({ club:a.c.club, avg:+a.m.toFixed(2), bird:pct(bird(a)), dbl:pct(dbl(a)), pen:pct(pen(a)) })).slice(0, 7) };
+};
+// job: { course: its place in G.COURSES, n: hole from 0, tee, bag, wind }. The flag is in the middle of the green
+T.middle = h => { const g = h.main, p = [[g.x, g.z], [h.pin.x, h.pin.z]].find(p => h.ownD(...p) < -1) || [h.pin.x, h.pin.z]; h.pin = { x:p[0], z:p[1], y:h.hAt(...p) }; return h; };
+T.blow = (h, [v, from]) => { const a = from * Math.PI / 180, o = h.loc(0, 0), p = h.loc(-Math.sin(a) * v, -Math.cos(a) * v); return { x:p[0] - o[0], z:p[1] - o[1] }; };   // the wind as the hole lies
+T.work = j => { const h = T.middle(G.COURSES[j.course].make(j.n, 3, Math.max(0, G.TEES.findIndex(t => t[0] === j.tee)))); return T.solve(h, j.bag, T.blow(h, j.wind)); };
+
+// ---- The page's side ---- hands out one hole at a time to some workers. done(n, hole) after each. Answers with a way to stop
+T.ask = (j, holes, done, wrong) => {
+  const src = f => [...document.scripts].find(s => new URL(s.src || 'x:').pathname?.endsWith(`/${f}.js`)).src, c = G.COURSES[j.course], files = Object.fromEntries(['util', 'course', 'rivals', 'physics', 'courses', 'site', 'round'].map(f => [f, src(f)])); files[c.file] = new URL(G.file(c.file), location).href;
+  const todo = [...holes], all = [], stop = () => { for (const w of all) w.terminate(); todo.length = 0; }, n = G.clamp((navigator.hardwareConcurrency || 4) - 2, 1, 10);
+  for (let i = 0; i < Math.min(n, holes.length); i++) { const w = new Worker(src('twin'), { name:JSON.stringify(files) }), next = () => { if (todo.length) w.postMessage({ ...j, n:todo.shift(), file:c.file }); else w.terminate(); }; all.push(w); w.onmessage = e => { done(e.data.n, e.data.hole); next(); }; w.onerror = e => { stop(); wrong(new Error(e.message || 'The plan could not be worked out')); }; next(); } return stop;
+};
+if (inWorker) onmessage = e => { const j = e.data; if (!G.has(j.course)) importScripts(files[j.file]); postMessage({ n:j.n, hole:T.work(j) }); };
+}
