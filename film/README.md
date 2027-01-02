@@ -135,7 +135,7 @@ Going to play a course that is in the game? Press **Plan**, and your twin plays 
 
 The plan is saved, so make it at home and open the page on the phone before you go. Linked devices have the same clubs and plans. Then it works without a connection too.
 
-**Safe** has few strokes, and doubles and penalties count extra. **Bold** is the best of the longer clubs from the tee, and it says if the risk is worth it. Clubs that are closer than a tenth of a stroke are as good, so take the one you trust.
+Every shot is meant for the fairway of the hole, or for the green. It says how many of your balls end there. **Safe** has few strokes, and doubles, penalties and balls beside the fairway count extra. **Bold** is the best of the longer clubs from the tee, and it says if the risk is worth it. Clubs that are closer than a tenth of a stroke are as good, so take the one you trust.
 
 What it does not know: the fine slopes of the greens, how you chip and putt, where the flag is today and how cold it is. So trust the order of the clubs more than the number of strokes. Start with a course you know well, and see if it plays it as you do.
 
